@@ -5,7 +5,7 @@
  */
 'use strict';
 
-var VERSION = '1.0.0';
+var VERSION = '1.0.1';
 var CACHE_PREFIX = 'dobae-pwa-';
 var STATIC_CACHE = CACHE_PREFIX + 'static-' + VERSION;
 var RUNTIME_CACHE = CACHE_PREFIX + 'runtime-' + VERSION;

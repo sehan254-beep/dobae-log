@@ -590,6 +590,40 @@ input { font: inherit; }
   font-weight: 600;
 }
 
+
+/* multi type (평형) cards */
+.type-list { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.type-card { background: var(--fill); border-radius: 14px; padding: 12px; min-width: 0; }
+.type-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.type-card-title { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.type-del { width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 999px; background: var(--card); color: var(--red); }
+.type-del .glyph { width: 18px; height: 18px; }
+.type-card .field { min-width: 0; }
+.type-card .field + .field, .type-card .field + .field-grid, .type-card .field-grid + .field, .type-card .field-grid + .field-grid { margin-top: 10px; }
+.type-card .field-grid { margin-top: 10px; gap: 6px; }
+.type-card .label { margin-bottom: 6px; font-size: 12.5px; }
+.type-card .input { background: var(--card); min-height: 44px; padding: 8px 12px; font-size: 15px; }
+.type-card .money-input .input { padding-right: 34px; }
+.type-card .suffix { right: 12px; font-size: 12.5px; }
+.type-card .seg-btn { background: var(--card); min-height: 44px; font-size: 13.5px; }
+.type-card .seg-btn[aria-pressed="true"] { background: var(--key); color: var(--on-key); }
+.type-sub { margin: 8px 0 0; font-size: 12px; font-weight: 600; color: var(--quiet); line-height: 1.45; }
+.type-add-btn { margin-top: 8px; }
+.work-type-card { background: var(--fill); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.work-type-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 2px 0; }
+.work-type-title { font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; min-width: 0; }
+.work-type-amt { font-size: 13px; font-weight: 700; white-space: nowrap; flex: none; }
+.work-type-card .work-block { background: var(--card); }
+.work-type-all { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 46px; margin-top: 4px; border: 0; border-radius: 12px; background: var(--key); color: var(--on-key); font-size: 14px; font-weight: 700; }
+.work-type-all .glyph { width: 18px; height: 18px; }
+.work-quick.one-col { grid-template-columns: 1fr; }
+.alloc-type { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--card); }
+.alloc-type-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--fill); }
+.alloc-type-title { font-size: 13px; font-weight: 700; }
+.alloc-type-total { font-size: 12.5px; font-weight: 600; color: var(--quiet); white-space: nowrap; }
+.alloc-total-block { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--card); }
+.alloc-total-title { font-size: 13px; font-weight: 700; padding-bottom: 4px; border-bottom: 1px solid var(--fill); }
+
 /* panel (bottom sheet on phone, side card on wide) */
 .panel {
   position: fixed;
@@ -1467,70 +1501,15 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
             <label class="label" for="inNewDate">시작일</label>
             <input class="input" id="inNewDate" type="date">
           </div>
-          <div class="field-grid">
-            <div class="field">
-              <label class="label" for="inNewPyeongs">평수 <span class="opt">(평)</span></label>
-              <div class="money-input">
-                <input class="input" id="inNewPyeongs" type="text" inputmode="decimal" autocomplete="off" placeholder="0">
-                <span class="suffix">평</span>
-              </div>
-            </div>
-            <div class="field">
-              <label class="label" for="inNewUnit">평단가 <span class="opt">(원)</span></label>
-              <div class="money-input">
-                <input class="input" id="inNewUnit" type="text" inputmode="numeric" autocomplete="off" placeholder="0">
-                <span class="suffix">원</span>
-              </div>
-            </div>
-          </div>
           <div class="field">
-            <label class="label" for="inNewUnits">세대수 <span class="opt">(세대)</span></label>
-            <div class="money-input">
-              <input class="input" id="inNewUnits" type="text" inputmode="numeric" autocomplete="off" placeholder="1">
-              <span class="suffix">세대</span>
-            </div>
+            <div class="label">평형 <span class="opt">(평수별로 따로 입력)</span></div>
+            <div class="type-list" id="newTypeList"></div>
+            <button type="button" class="btn-add-exp type-add-btn" id="btnNewAddType">
+              <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>
+              <span>평형 추가</span>
+            </button>
+            <p class="hint rate-hint">평수가 다르면 [평형 추가]로 나눠 입력하세요. 새 평형은 직전 평형의 평단가·비율·작업 범위를 이어받아요.</p>
           </div>
-          <div class="field">
-            <div class="label" id="lblNewScope">작업 범위</div>
-            <div class="seg seg-3" id="newScopeSeg" role="group" aria-labelledby="lblNewScope">
-              <button type="button" class="seg-btn" id="newScopeAll" data-scope="all" aria-pressed="true">전체</button>
-              <button type="button" class="seg-btn" id="newScopeCeiling" data-scope="ceiling" aria-pressed="false">천장만</button>
-              <button type="button" class="seg-btn" id="newScopeWall" data-scope="wall" aria-pressed="false">벽만</button>
-            </div>
-          </div>
-          <div class="field-grid">
-            <div class="field">
-              <label class="label" for="inNewRateCeiling">천장 <span class="opt">(%)</span></label>
-              <div class="money-input">
-                <input class="input" id="inNewRateCeiling" type="text" inputmode="numeric" autocomplete="off" placeholder="37">
-                <span class="suffix">%</span>
-              </div>
-            </div>
-            <div class="field">
-              <label class="label" for="inNewRateWall">벽 <span class="opt">(%)</span></label>
-              <div class="money-input">
-                <input class="input" id="inNewRateWall" type="text" inputmode="numeric" autocomplete="off" placeholder="69">
-                <span class="suffix">%</span>
-              </div>
-            </div>
-          </div>
-          <div class="field-grid">
-            <div class="field">
-              <label class="label" for="inNewRateRoom">방천장 <span class="opt">(천장 중 %)</span></label>
-              <div class="money-input">
-                <input class="input" id="inNewRateRoom" type="text" inputmode="numeric" autocomplete="off" placeholder="60">
-                <span class="suffix">%</span>
-              </div>
-            </div>
-            <div class="field">
-              <label class="label" for="inNewRateLiving">거실천장 <span class="opt">(천장 중 %)</span></label>
-              <div class="money-input">
-                <input class="input" id="inNewRateLiving" type="text" inputmode="numeric" autocomplete="off" placeholder="40">
-                <span class="suffix">%</span>
-              </div>
-            </div>
-          </div>
-          <p class="hint rate-hint">기본값은 천장 37% · 방천장 60% · 거실천장 40% · 벽 69%예요. 바꾼 비율은 이 현장에 저장돼요.</p>
           <div class="field">
             <label class="label" for="inNewContract">총공사비</label>
             <div class="money-input">
@@ -1640,7 +1619,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
                 <span class="section-count" id="workUnitsNote"></span>
               </div>
               <div class="work-list" id="workList"></div>
-              <div class="work-quick">
+              <div class="work-quick" id="workQuick">
                 <button type="button" class="btn-work-all" id="btnWorkAll">
                   <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>
                   <span>오늘 1세대 전체 (+1)</span>
@@ -1742,70 +1721,15 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
               <label class="label" for="inDate">시작일</label>
               <input class="input" id="inDate" type="date">
             </div>
-            <div class="field-grid">
-              <div class="field">
-                <label class="label" for="inPyeongs">평수 <span class="opt">(평)</span></label>
-                <div class="money-input">
-                  <input class="input" id="inPyeongs" type="text" inputmode="decimal" autocomplete="off" placeholder="0">
-                  <span class="suffix">평</span>
-                </div>
-              </div>
-              <div class="field">
-                <label class="label" for="inUnit">평단가 <span class="opt">(원)</span></label>
-                <div class="money-input">
-                  <input class="input" id="inUnit" type="text" inputmode="numeric" autocomplete="off" placeholder="0">
-                  <span class="suffix">원</span>
-                </div>
-              </div>
-            </div>
             <div class="field">
-              <label class="label" for="inUnits">세대수 <span class="opt">(세대)</span></label>
-              <div class="money-input">
-                <input class="input" id="inUnits" type="text" inputmode="numeric" autocomplete="off" placeholder="1">
-                <span class="suffix">세대</span>
-              </div>
+              <div class="label">평형 <span class="opt">(평수별로 따로 입력)</span></div>
+              <div class="type-list" id="siteTypeList"></div>
+              <button type="button" class="btn-add-exp type-add-btn" id="btnSiteAddType">
+                <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>
+                <span>평형 추가</span>
+              </button>
+              <p class="hint rate-hint">평수가 다르면 [평형 추가]로 나눠 입력하세요. 비율을 바꾸면 총공사비(자동 계산일 때)와 공정별 배분·1세대 단가가 다시 계산돼요.</p>
             </div>
-            <div class="field">
-              <div class="label" id="lblScope">작업 범위</div>
-              <div class="seg seg-3" id="scopeSeg" role="group" aria-labelledby="lblScope">
-                <button type="button" class="seg-btn" id="scopeAll" data-scope="all" aria-pressed="true">전체</button>
-                <button type="button" class="seg-btn" id="scopeCeiling" data-scope="ceiling" aria-pressed="false">천장만</button>
-                <button type="button" class="seg-btn" id="scopeWall" data-scope="wall" aria-pressed="false">벽만</button>
-              </div>
-            </div>
-            <div class="field-grid">
-              <div class="field">
-                <label class="label" for="inRateCeiling">천장 <span class="opt">(%)</span></label>
-                <div class="money-input">
-                  <input class="input" id="inRateCeiling" type="text" inputmode="numeric" autocomplete="off" placeholder="37">
-                  <span class="suffix">%</span>
-                </div>
-              </div>
-              <div class="field">
-                <label class="label" for="inRateWall">벽 <span class="opt">(%)</span></label>
-                <div class="money-input">
-                  <input class="input" id="inRateWall" type="text" inputmode="numeric" autocomplete="off" placeholder="69">
-                  <span class="suffix">%</span>
-                </div>
-              </div>
-            </div>
-            <div class="field-grid">
-              <div class="field">
-                <label class="label" for="inRateRoom">방천장 <span class="opt">(천장 중 %)</span></label>
-                <div class="money-input">
-                  <input class="input" id="inRateRoom" type="text" inputmode="numeric" autocomplete="off" placeholder="60">
-                  <span class="suffix">%</span>
-                </div>
-              </div>
-              <div class="field">
-                <label class="label" for="inRateLiving">거실천장 <span class="opt">(천장 중 %)</span></label>
-                <div class="money-input">
-                  <input class="input" id="inRateLiving" type="text" inputmode="numeric" autocomplete="off" placeholder="40">
-                  <span class="suffix">%</span>
-                </div>
-              </div>
-            </div>
-            <p class="hint rate-hint">비율을 바꾸면 총공사비(자동 계산일 때)와 공정별 배분·1세대 단가가 다시 계산돼요.</p>
             <div class="field">
               <label class="label" for="inContract">총공사비</label>
               <div class="money-input">
@@ -1817,24 +1741,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 
             <div class="field">
               <div class="label">공정별 배분</div>
-              <div class="alloc-box" aria-live="polite">
-                <div class="alloc-line" id="allocLineCeiling">
-                  <div class="alloc-l"><span class="alloc-name" id="allocCeilName">천장 (37%)</span><span class="alloc-per" id="allocCeilPer">1세대당 0원</span></div>
-                  <span class="calc-v" id="allocCeiling">0원</span>
-                </div>
-                <div class="alloc-line alloc-sub" id="allocLineRoom">
-                  <div class="alloc-l"><span class="alloc-name" id="allocRoomName">방천장 (천장의 60%, 총공사비의 22.2%)</span><span class="alloc-per" id="allocRoomPer">1세대당 0원</span></div>
-                  <span class="calc-v" id="allocRoom">0원</span>
-                </div>
-                <div class="alloc-line alloc-sub" id="allocLineLiving">
-                  <div class="alloc-l"><span class="alloc-name" id="allocLivingName">거실천장 (천장의 40%, 총공사비의 14.8%)</span><span class="alloc-per" id="allocLivingPer">1세대당 0원</span></div>
-                  <span class="calc-v" id="allocLiving">0원</span>
-                </div>
-                <div class="alloc-line" id="allocLineWall">
-                  <div class="alloc-l"><span class="alloc-name" id="allocWallName">벽 (69%)</span><span class="alloc-per" id="allocWallPer">1세대당 0원</span></div>
-                  <span class="calc-v" id="allocWall">0원</span>
-                </div>
-              </div>
+              <div class="alloc-box" id="allocBox" aria-live="polite"></div>
               <p class="hint" id="allocHint">총공사비 기준으로 비율대로 자동 배분돼요.</p>
             </div>
 
@@ -2125,8 +2032,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     { key: 'wall', label: '벽' }
   ];
 
-  function visibleWorkProcs(site) {
-    var sc = normalizeScope(site && site.scope);
+  function visibleWorkProcs(t) {
+    var sc = normalizeScope(t && t.scope);
     var out = [];
     for (var i = 0; i < WORK_PROCS.length; i++) {
       var p = WORK_PROCS[i];
@@ -2137,16 +2044,152 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     return out;
   }
 
-  function unitsOf(site) {
-    var u = Number(site && site.units);
+  function unitsOfType(t) {
+    var u = Number(t && t.units);
     if (!isFinite(u) || u < 1) u = 1;
     return Math.max(1, Math.round(u));
   }
 
+  function typeDisplayName(t) {
+    var n = t && typeof t.name === 'string' ? t.name.trim() : '';
+    if (n) return n;
+    var p = Number(t && t.pyeongs);
+    if (t && t.pyeongs !== null && t.pyeongs !== undefined && isFinite(p) && p > 0) return fmtPyeong(p) + '평';
+    return '평형';
+  }
+
+  function normalizeType(o) {
+    if (!o || typeof o !== 'object') return null;
+    var id = typeof o.id === 'string' && o.id ? o.id : '';
+    var name = typeof o.name === 'string' ? o.name.trim().slice(0, 20) : '';
+    var pyeongs = null;
+    if (typeof o.pyeongs === 'number' && isFinite(o.pyeongs) && o.pyeongs >= 0) pyeongs = round2(o.pyeongs);
+    else if (typeof o.pyeongs === 'string' && o.pyeongs.trim() !== '') {
+      var pn = parseFloat(o.pyeongs.replace(/,/g, '.'));
+      if (isFinite(pn) && pn >= 0) pyeongs = round2(pn);
+    }
+    var unitPrice = null;
+    if (typeof o.unitPrice === 'number' && isFinite(o.unitPrice) && o.unitPrice >= 0) unitPrice = Math.round(o.unitPrice);
+    else if (typeof o.unitPrice === 'string' && o.unitPrice.trim() !== '') {
+      var up = parseFloat(o.unitPrice.replace(/,/g, ''));
+      if (isFinite(up) && up >= 0) unitPrice = Math.round(up);
+    }
+    var units = 1;
+    if (typeof o.units === 'number' && isFinite(o.units) && o.units >= 1) units = Math.round(o.units);
+    else if (typeof o.units === 'string' && o.units.trim() !== '') {
+      var un = parseFloat(o.units);
+      if (isFinite(un) && un >= 1) units = Math.round(un);
+    }
+    return {
+      id: id,
+      name: name,
+      pyeongs: pyeongs,
+      unitPrice: unitPrice,
+      units: units,
+      scope: normalizeScope(o.scope),
+      rates: normalizeRates(o.rates)
+    };
+  }
+
+  function cloneType(t) {
+    return {
+      id: (t && typeof t.id === 'string' && t.id) ? t.id : makeId('ty'),
+      name: t && typeof t.name === 'string' ? t.name.trim().slice(0, 20) : '',
+      pyeongs: (t && typeof t.pyeongs === 'number' && isFinite(t.pyeongs)) ? round2(t.pyeongs) : null,
+      unitPrice: (t && typeof t.unitPrice === 'number' && isFinite(t.unitPrice)) ? Math.round(t.unitPrice) : null,
+      units: unitsOfType(t),
+      scope: normalizeScope(t && t.scope),
+      rates: cloneRates(t && t.rates)
+    };
+  }
+
+  function makeNewType(prev, fallbackRates) {
+    return {
+      id: makeId('ty'),
+      name: '',
+      pyeongs: null,
+      unitPrice: prev ? prev.unitPrice : null,
+      units: 1,
+      scope: prev ? normalizeScope(prev.scope) : 'all',
+      rates: cloneRates(prev ? prev.rates : fallbackRates)
+    };
+  }
+
+  function legacyTypeFromSite(site) {
+    var p = site && site.pyeongs;
+    var nm = (p !== null && p !== undefined && isFinite(Number(p))) ? fmtPyeong(p) + '평' : '';
+    var u = 1;
+    var rawU = site && site.units;
+    if (typeof rawU === 'number' && isFinite(rawU) && rawU >= 1) u = Math.round(rawU);
+    else if (typeof rawU === 'string' && rawU.trim() !== '') {
+      var un = parseFloat(rawU);
+      if (isFinite(un) && un >= 1) u = Math.round(un);
+    }
+    return {
+      id: 'default',
+      name: nm,
+      pyeongs: (typeof p === 'number' && isFinite(p) && p >= 0) ? round2(p) : null,
+      unitPrice: (typeof site.unitPrice === 'number' && isFinite(site.unitPrice) && site.unitPrice >= 0) ? Math.round(site.unitPrice) : null,
+      units: u,
+      scope: normalizeScope(site && site.scope),
+      rates: normalizeRates(site && site.rates)
+    };
+  }
+
+  function typesOf(site) {
+    if (site && Array.isArray(site.types) && site.types.length) return site.types;
+    return [legacyTypeFromSite(site)];
+  }
+
+  function findType(site, typeId) {
+    var types = typesOf(site);
+    for (var i = 0; i < types.length; i++) {
+      if (types[i].id === typeId) return types[i];
+    }
+    return null;
+  }
+
+  function totalUnitsOf(site) {
+    var types = typesOf(site);
+    var n = 0;
+    for (var i = 0; i < types.length; i++) n += unitsOfType(types[i]);
+    return n;
+  }
+
+  function typeContract(t) {
+    if (!t) return 0;
+    if (t.pyeongs === null || t.pyeongs === undefined || t.unitPrice === null || t.unitPrice === undefined) return 0;
+    var p = Number(t.pyeongs), u = Number(t.unitPrice);
+    if (!isFinite(p) || !isFinite(u) || p <= 0 || u <= 0) return 0;
+    var auto = autoContract(p, u, unitsOfType(t), t.scope, t.rates);
+    return auto === null ? 0 : auto;
+  }
+
+  function sumTypeContract(types) {
+    var sum = 0;
+    if (!Array.isArray(types)) return 0;
+    for (var i = 0; i < types.length; i++) sum += typeContract(types[i]);
+    return sum;
+  }
+
+  function typesHeadline(site) {
+    var types = typesOf(site);
+    if (!types.length) return '';
+    var first = typeDisplayName(types[0]);
+    if (types.length === 1) return first;
+    return first + ' 외 ' + (types.length - 1) + '개';
+  }
+
+  function typesMetaText(site) {
+    var types = typesOf(site);
+    if (types.length <= 1) return typeDisplayName(types[0] || {}) + ' · ' + unitsOfType(types[0] || {}) + '세대';
+    return typeDisplayName(types[0]) + ' 외 ' + (types.length - 1) + '개 · 총 ' + totalUnitsOf(site) + '세대';
+  }
+
   // share of the contract attributed to each process, by scope & rates
-  function rateWeights(site) {
-    var r = normalizeRates(site && site.rates);
-    var sc = normalizeScope(site && site.scope);
+  function rateWeights(t) {
+    var r = normalizeRates(t && t.rates);
+    var sc = normalizeScope(t && t.scope);
     if (sc === 'ceiling') {
       return { ceiling: 1, roomCeil: r.roomCeil / 100, livingCeil: r.livingCeil / 100, wall: 0 };
     }
@@ -2162,10 +2205,47 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     };
   }
 
-  function workRates(site) {
-    var c = Math.round(Number(site && site.contract) || 0);
-    var n = unitsOf(site);
-    var w = rateWeights(site);
+  // contract value attributed to each type (manual contract is split by type base value)
+  function siteTypeValues(site) {
+    var types = typesOf(site);
+    var raw = [];
+    var sum = 0;
+    for (var i = 0; i < types.length; i++) {
+      var c = typeContract(types[i]);
+      raw.push(c);
+      sum += c;
+    }
+    var out = [];
+    var manual = !!(site && site.contractManual);
+    var contract = Math.round(Number(site && site.contract) || 0);
+    if (manual) {
+      if (sum > 0) {
+        for (var j = 0; j < types.length; j++) out.push(contract * raw[j] / sum);
+      } else {
+        var tu = totalUnitsOf(site);
+        for (var k = 0; k < types.length; k++) out.push(tu > 0 ? contract * unitsOfType(types[k]) / tu : 0);
+      }
+    } else {
+      out = raw;
+    }
+    return out;
+  }
+
+  function typeValueOf(site, t) {
+    var types = typesOf(site);
+    for (var i = 0; i < types.length; i++) {
+      if (types[i] === t || types[i].id === (t && t.id)) {
+        var vals = siteTypeValues(site);
+        return vals[i] || 0;
+      }
+    }
+    return typeContract(t);
+  }
+
+  function typeWorkRates(site, t) {
+    var c = typeValueOf(site, t);
+    var n = unitsOfType(t);
+    var w = rateWeights(t);
     return {
       ceiling: (c * w.ceiling) / n,
       roomCeil: (c * w.roomCeil) / n,
@@ -2176,15 +2256,36 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 
   function emptyWork() { return { roomCeil: 0, livingCeil: 0, wall: 0 }; }
 
+  function normalizeWorkObj(w) {
+    var out = emptyWork();
+    if (w && typeof w === 'object') {
+      for (var i = 0; i < WORK_PROCS.length; i++) {
+        var k = WORK_PROCS[i].key;
+        var v = Number(w[k]);
+        if (isFinite(v) && v > 0) out[k] = round2(v);
+      }
+    }
+    return out;
+  }
+
   function hasWorkValues(w) {
     if (!w || typeof w !== 'object') return false;
     return (Number(w.roomCeil) || 0) > 0 || (Number(w.livingCeil) || 0) > 0 || (Number(w.wall) || 0) > 0;
   }
 
-  function dayWork(site, date) {
+  function hasAnyWork(rec) {
+    if (!rec || !rec.workByType || typeof rec.workByType !== 'object') return false;
+    for (var id in rec.workByType) {
+      if (!Object.prototype.hasOwnProperty.call(rec.workByType, id)) continue;
+      if (hasWorkValues(rec.workByType[id])) return true;
+    }
+    return false;
+  }
+
+  function dayTypeWork(site, date, typeId) {
     var rec = site && site.daily ? site.daily[date] : null;
-    var w = (rec && rec.work) ? rec.work : null;
     var out = emptyWork();
+    var w = (rec && rec.workByType && rec.workByType[typeId]) ? rec.workByType[typeId] : null;
     if (w) {
       out.roomCeil = Math.max(0, round2(Number(w.roomCeil) || 0));
       out.livingCeil = Math.max(0, round2(Number(w.livingCeil) || 0));
@@ -2193,20 +2294,25 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     return out;
   }
 
-  function workAmountOf(site, w) {
-    var r = workRates(site);
-    return Math.round(w.roomCeil * r.roomCeil + w.livingCeil * r.livingCeil + w.wall * r.wall);
+  function typeWorkAmountFloat(site, t, w) {
+    var r = typeWorkRates(site, t);
+    return (w.roomCeil || 0) * r.roomCeil + (w.livingCeil || 0) * r.livingCeil + (w.wall || 0) * r.wall;
   }
 
   function dayWorkAmount(site, date) {
-    return workAmountOf(site, dayWork(site, date));
+    var types = typesOf(site);
+    var sum = 0;
+    for (var i = 0; i < types.length; i++) {
+      sum += typeWorkAmountFloat(site, types[i], dayTypeWork(site, date, types[i].id));
+    }
+    return Math.round(sum);
   }
 
-  function workTotals(site) {
+  function typeWorkTotals(site, typeId) {
     var out = emptyWork();
     for (var d in site.daily) {
       if (!Object.prototype.hasOwnProperty.call(site.daily, d)) continue;
-      var w = dayWork(site, d);
+      var w = dayTypeWork(site, d, typeId);
       out.roomCeil += w.roomCeil;
       out.livingCeil += w.livingCeil;
       out.wall += w.wall;
@@ -2217,26 +2323,75 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     return out;
   }
 
-  function progressPct(site, room, living, wall) {
-    var n = unitsOf(site);
-    var w = rateWeights(site);
+  function typeProgressPct(site, t, work) {
+    var n = unitsOfType(t);
+    var w = rateWeights(t);
     var total = w.roomCeil + w.livingCeil + w.wall;
     if (!(total > 0)) return 0;
-    var v = ((Number(room) || 0) * w.roomCeil + (Number(living) || 0) * w.livingCeil + (Number(wall) || 0) * w.wall) / total / n * 100;
+    var v = ((Number(work && work.roomCeil) || 0) * w.roomCeil + (Number(work && work.livingCeil) || 0) * w.livingCeil + (Number(work && work.wall) || 0) * w.wall) / total / n * 100;
     if (!isFinite(v) || v < 0) v = 0;
     return v;
   }
 
-  function workSubText(site, wt) {
-    var n = unitsOf(site);
-    var sc = normalizeScope(site && site.scope);
-    if (sc === 'ceiling') {
-      return '방천장 ' + fmtQty(wt.roomCeil) + '/' + n + ' · 거실천장 ' + fmtQty(wt.livingCeil) + '/' + n + '세대';
+  function progressPctOfWorks(site, works) {
+    var types = typesOf(site);
+    var vals = siteTypeValues(site);
+    var totalVal = 0;
+    for (var i = 0; i < vals.length; i++) totalVal += vals[i];
+    var acc = 0, wsum = 0;
+    for (var j = 0; j < types.length; j++) {
+      var weight = totalVal > 0 ? vals[j] : unitsOfType(types[j]);
+      if (!(weight > 0)) continue;
+      acc += typeProgressPct(site, types[j], works[j]) * weight;
+      wsum += weight;
     }
-    if (sc === 'wall') {
-      return '벽 ' + fmtQty(wt.wall) + '/' + n + '세대';
+    var v = wsum > 0 ? acc / wsum : 0;
+    if (!isFinite(v) || v < 0) v = 0;
+    if (v > 100) v = 100;
+    return v;
+  }
+
+  function cumulativeWorks(site) {
+    var types = typesOf(site);
+    var arr = [];
+    for (var i = 0; i < types.length; i++) arr.push(typeWorkTotals(site, types[i].id));
+    return arr;
+  }
+
+  function todayWorks(site, date) {
+    var types = typesOf(site);
+    var arr = [];
+    for (var i = 0; i < types.length; i++) arr.push(dayTypeWork(site, date, types[i].id));
+    return arr;
+  }
+
+  function progressPct(site) {
+    return progressPctOfWorks(site, cumulativeWorks(site));
+  }
+
+  function dayProgressPct(site, date) {
+    return progressPctOfWorks(site, todayWorks(site, date));
+  }
+
+  function workSubText(site) {
+    var types = typesOf(site);
+    function partFor(t, wt) {
+      var n = unitsOfType(t);
+      var sc = normalizeScope(t.scope);
+      if (sc === 'ceiling') {
+        return '방천장 ' + fmtQty(wt.roomCeil) + '/' + n + ' · 거실천장 ' + fmtQty(wt.livingCeil) + '/' + n + '세대';
+      }
+      if (sc === 'wall') {
+        return '벽 ' + fmtQty(wt.wall) + '/' + n + '세대';
+      }
+      return '방천장 ' + fmtQty(wt.roomCeil) + '/' + n + ' · 거실천장 ' + fmtQty(wt.livingCeil) + '/' + n + ' · 벽 ' + fmtQty(wt.wall) + '/' + n + '세대';
     }
-    return '방천장 ' + fmtQty(wt.roomCeil) + '/' + n + ' · 거실천장 ' + fmtQty(wt.livingCeil) + '/' + n + ' · 벽 ' + fmtQty(wt.wall) + '/' + n + '세대';
+    if (types.length === 1) return partFor(types[0], typeWorkTotals(site, types[0].id));
+    var parts = [];
+    for (var i = 0; i < types.length; i++) {
+      parts.push(typeDisplayName(types[i]) + ' ' + partFor(types[i], typeWorkTotals(site, types[i].id)));
+    }
+    return parts.join(' | ');
   }
 
   function fmtPct1(v) {
@@ -2338,34 +2493,55 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         etc.push({ label: label, amount: amount });
       }
     }
-    if (!hasAtt && meal <= 0 && etc.length === 0 && !hasWorkValues(o.work)) return null;
-    var work = emptyWork();
-    if (o.work && typeof o.work === 'object') {
-      for (var wi = 0; wi < WORK_PROCS.length; wi++) {
-        var wk = WORK_PROCS[wi].key;
-        var wv = Number(o.work[wk]);
-        if (isFinite(wv) && wv > 0) work[wk] = round2(wv);
+    var workByType = {};
+    var hasTypedWork = false;
+    if (o.workByType && typeof o.workByType === 'object') {
+      for (var tid in o.workByType) {
+        if (!Object.prototype.hasOwnProperty.call(o.workByType, tid)) continue;
+        var tw = normalizeWorkObj(o.workByType[tid]);
+        if (hasWorkValues(tw)) { workByType[tid] = tw; hasTypedWork = true; }
       }
     }
-    return { att: att, meal: meal, etc: etc, work: work, wages: wages };
+    var legacyWork = normalizeWorkObj(o.work);
+    var hasLegacy = hasWorkValues(legacyWork);
+    if (!hasAtt && meal <= 0 && etc.length === 0 && !hasTypedWork && !hasLegacy) return null;
+    return { att: att, meal: meal, etc: etc, wages: wages, workByType: workByType, legacyWork: hasLegacy ? legacyWork : null };
   }
 
   function normalizeSite(id, obj) {
     if (!obj || typeof obj !== 'object') return null;
     var name = typeof obj.name === 'string' ? obj.name : '';
     var date = (typeof obj.date === 'string' && isValidDate(obj.date)) ? obj.date : '';
-    var pyeongs = null;
-    if (typeof obj.pyeongs === 'number' && isFinite(obj.pyeongs) && obj.pyeongs >= 0) pyeongs = round2(obj.pyeongs);
-    var unitPrice = null;
-    if (typeof obj.unitPrice === 'number' && isFinite(obj.unitPrice) && obj.unitPrice >= 0) unitPrice = Math.round(obj.unitPrice);
-    var units = 1;
-    if (typeof obj.units === 'number' && isFinite(obj.units) && obj.units >= 1) units = Math.round(obj.units);
-    else if (typeof obj.units === 'string' && obj.units.trim() !== '') {
-      var un = parseFloat(obj.units);
-      if (isFinite(un) && un >= 1) units = Math.round(un);
-    }
+
+    var contractManual = !!obj.contractManual;
     var contract = Math.round(Number(obj.contract));
     if (!isFinite(contract) || contract < 0) contract = 0;
+
+    var types = [];
+    var seenTypes = {};
+    if (Array.isArray(obj.types) && obj.types.length) {
+      for (var ti = 0; ti < obj.types.length; ti++) {
+        var nt = normalizeType(obj.types[ti]);
+        if (!nt) continue;
+        if (!nt.id || seenTypes[nt.id]) nt.id = makeId('ty');
+        if (seenTypes[nt.id]) nt.id = makeId('ty');
+        seenTypes[nt.id] = true;
+        types.push(nt);
+      }
+    }
+    if (!types.length) {
+      var lt = legacyTypeFromSite(obj);
+      lt.id = 'default';
+      types.push(lt);
+      seenTypes['default'] = true;
+    }
+    var typeIds = {};
+    for (var tkey in seenTypes) {
+      if (Object.prototype.hasOwnProperty.call(seenTypes, tkey)) typeIds[tkey] = true;
+    }
+    var defaultTypeId = typeIds['default'] ? 'default' : types[0].id;
+    if (!contractManual) contract = sumTypeContract(types);
+    var firstType = types[0];
 
     var staff = [];
     var seen = {};
@@ -2405,8 +2581,22 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
           wgs2[wsid2] = rec.wages[wsid2];
         }
         rec.wages = wgs2;
-        if (!anyAtt && rec.meal <= 0 && rec.etc.length === 0 && !hasWorkValues(rec.work)) continue;
-        daily[k] = rec;
+        var wbt = {};
+        var anyWork = false;
+        for (var wtid in rec.workByType) {
+          if (!Object.prototype.hasOwnProperty.call(rec.workByType, wtid)) continue;
+          if (!typeIds[wtid]) continue;
+          wbt[wtid] = rec.workByType[wtid];
+          anyWork = true;
+        }
+        if (rec.legacyWork) {
+          if (!wbt[defaultTypeId]) {
+            wbt[defaultTypeId] = rec.legacyWork;
+            anyWork = true;
+          }
+        }
+        if (!anyAtt && rec.meal <= 0 && rec.etc.length === 0 && !anyWork) continue;
+        daily[k] = { att: rec.att, meal: rec.meal, etc: rec.etc, workByType: wbt, wages: rec.wages };
       }
     }
 
@@ -2426,13 +2616,14 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       id: id,
       name: name,
       date: date,
-      pyeongs: pyeongs,
-      unitPrice: unitPrice,
-      units: units,
+      types: types,
+      pyeongs: firstType.pyeongs,
+      unitPrice: firstType.unitPrice,
+      units: unitsOfType(firstType),
       contract: contract,
-      contractManual: !!obj.contractManual,
-      scope: normalizeScope(obj.scope),
-      rates: normalizeRates(obj.rates),
+      contractManual: contractManual,
+      scope: normalizeScope(firstType.scope),
+      rates: cloneRates(firstType.rates),
       paid: !!obj.paid,
       done: !!obj.done,
       memo: typeof obj.memo === 'string' ? obj.memo : '',
@@ -2680,7 +2871,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
           if (g > 0) { hasAtt = true; gongsu += g; }
         }
       }
-      if (hasAtt || hasWorkValues(rec.work)) days += 1;
+      if (hasAtt || hasAnyWork(rec)) days += 1;
     }
     return { days: days, gongsu: round2(gongsu) };
   }
@@ -2756,16 +2947,19 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   }
 
   function ensureDay(site, date) {
-    if (!site.daily[date]) site.daily[date] = { att: {}, meal: 0, etc: [], work: emptyWork(), wages: {} };
+    if (!site.daily[date]) site.daily[date] = { att: {}, meal: 0, etc: [], workByType: {}, wages: {} };
     var r = site.daily[date];
     if (!r.att) r.att = {};
     if (!Array.isArray(r.etc)) r.etc = [];
     if (!isFinite(Number(r.meal))) r.meal = 0;
     if (!r.wages || typeof r.wages !== 'object') r.wages = {};
-    if (!r.work || typeof r.work !== 'object') r.work = emptyWork();
-    if (!isFinite(Number(r.work.roomCeil))) r.work.roomCeil = 0;
-    if (!isFinite(Number(r.work.livingCeil))) r.work.livingCeil = 0;
-    if (!isFinite(Number(r.work.wall))) r.work.wall = 0;
+    if (r.work && typeof r.work === 'object') {
+      if (!r.workByType || typeof r.workByType !== 'object') r.workByType = {};
+      var legacyId = typesOf(site)[0].id;
+      if (!r.workByType[legacyId]) r.workByType[legacyId] = normalizeWorkObj(r.work);
+      delete r.work;
+    }
+    if (!r.workByType || typeof r.workByType !== 'object') r.workByType = {};
     return r;
   }
 
@@ -2776,7 +2970,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     for (var sid in r.att) {
       if (Object.prototype.hasOwnProperty.call(r.att, sid)) attCount++;
     }
-    if (attCount === 0 && !(Number(r.meal) > 0) && (!r.etc || r.etc.length === 0) && !hasWorkValues(r.work)) {
+    if (attCount === 0 && !(Number(r.meal) > 0) && (!r.etc || r.etc.length === 0) && !hasAnyWork(r)) {
       delete site.daily[date];
     }
   }
@@ -2794,6 +2988,24 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       }
       staff.push({ id: sm.id, name: sm.name, wage: sm.wage, wageHistory: hist });
     }
+    var typeList = typesOf(site);
+    var typesOut = [];
+    for (var ti = 0; ti < typeList.length; ti++) {
+      var tp = typeList[ti];
+      typesOut.push({
+        id: tp.id,
+        name: tp.name || '',
+        pyeongs: (tp.pyeongs === null || tp.pyeongs === undefined) ? null : round2(tp.pyeongs),
+        unitPrice: (tp.unitPrice === null || tp.unitPrice === undefined) ? null : Math.round(tp.unitPrice),
+        units: unitsOfType(tp),
+        scope: normalizeScope(tp.scope),
+        rates: cloneRates(tp.rates)
+      });
+    }
+    var firstType = typeList[0] || { id: 'default', pyeongs: null, unitPrice: null, units: 1, scope: 'all', rates: DEFAULT_RATES };
+    var contract = site.contractManual
+      ? Math.max(0, Math.round(Number(site.contract) || 0))
+      : sumTypeContract(typeList);
     var daily = {};
     for (var d in site.daily) {
       if (!Object.prototype.hasOwnProperty.call(site.daily, d)) continue;
@@ -2807,13 +3019,23 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       if (rec.etc) {
         for (var j = 0; j < rec.etc.length; j++) etc.push({ label: rec.etc[j].label, amount: rec.etc[j].amount });
       }
-      var w = rec.work || {};
-      var work = {
-        roomCeil: Math.max(0, round2(Number(w.roomCeil) || 0)),
-        livingCeil: Math.max(0, round2(Number(w.livingCeil) || 0)),
-        wall: Math.max(0, round2(Number(w.wall) || 0))
+      var workByType = {};
+      for (var wi = 0; wi < typeList.length; wi++) {
+        var w = dayTypeWork(site, d, typeList[wi].id);
+        workByType[typeList[wi].id] = {
+          roomCeil: Math.max(0, round2(Number(w.roomCeil) || 0)),
+          livingCeil: Math.max(0, round2(Number(w.livingCeil) || 0)),
+          wall: Math.max(0, round2(Number(w.wall) || 0))
+        };
+      }
+      var firstW = workByType[firstType.id] || { roomCeil: 0, livingCeil: 0, wall: 0 };
+      var dayOut = {
+        att: att,
+        meal: Math.round(Number(rec.meal) || 0),
+        etc: etc,
+        work: { roomCeil: firstW.roomCeil, livingCeil: firstW.livingCeil, wall: firstW.wall },
+        workByType: workByType
       };
-      var dayOut = { att: att, meal: Math.round(Number(rec.meal) || 0), etc: etc, work: work };
       var wgs = {};
       var anyWg = false;
       if (rec.wages && typeof rec.wages === 'object') {
@@ -2845,13 +3067,14 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     return {
       name: site.name || '',
       date: site.date || '',
-      pyeongs: (site.pyeongs === null || site.pyeongs === undefined) ? null : round2(site.pyeongs),
-      unitPrice: (site.unitPrice === null || site.unitPrice === undefined) ? null : Math.round(site.unitPrice),
-      units: unitsOf(site),
-      contract: Math.max(0, Math.round(Number(site.contract) || 0)),
+      types: typesOut,
+      pyeongs: (firstType.pyeongs === null || firstType.pyeongs === undefined) ? null : round2(firstType.pyeongs),
+      unitPrice: (firstType.unitPrice === null || firstType.unitPrice === undefined) ? null : Math.round(firstType.unitPrice),
+      units: unitsOfType(firstType),
+      contract: contract,
       contractManual: !!site.contractManual,
-      scope: normalizeScope(site.scope),
-      rates: cloneRates(site.rates),
+      scope: normalizeScope(firstType.scope),
+      rates: cloneRates(firstType.rates),
       paid: !!site.paid,
       done: !!site.done,
       memo: site.memo || '',
@@ -3063,17 +3286,35 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     return state.scope === 'all' ? '전체' : (state.viewYear + '-' + pad2(state.viewMonth + 1));
   }
 
+  function csvTypesLabel(site) {
+    var types = typesOf(site);
+    var parts = [];
+    for (var i = 0; i < types.length; i++) parts.push(typeDisplayName(types[i]) + '(' + unitsOfType(types[i]) + '세대)');
+    return parts.join(', ');
+  }
+
+  function csvScopesLabel(site) {
+    var types = typesOf(site);
+    var seen = {};
+    var out = [];
+    for (var i = 0; i < types.length; i++) {
+      var lbl = scopeLabel(types[i].scope);
+      if (!seen[lbl]) { seen[lbl] = true; out.push(lbl); }
+    }
+    return out.join(', ');
+  }
+
   function buildCsv() {
     var list = scopedSites();
     if (!list.length) return null;
-    var head = ['현장명', '시작일', '정산상태', '입금상태', '작업범위', '평수', '평단가(원)', '세대수', '총공사비(원)', '입금액(원)', '남은잔금(원)', '직원인건비(원)', '식대(원)', '기타경비(원)', '총지출(원)', '진행도(%)', '총근무일수', '누적공수(공)', '현재순수익(원)', '예상순수익(원)', '실수령순수익(원)', '중간정산내역', '메모'];
+    var head = ['현장명', '시작일', '정산상태', '입금상태', '작업범위', '평형', '평수', '평단가(원)', '세대수', '총공사비(원)', '입금액(원)', '남은잔금(원)', '직원인건비(원)', '식대(원)', '기타경비(원)', '총지출(원)', '진행도(%)', '총근무일수', '누적공수(공)', '현재순수익(원)', '예상순수익(원)', '실수령순수익(원)', '중간정산내역', '메모'];
     var rows = [csvRow(head)];
     var sum = { contract: 0, paidAmount: 0, remaining: 0, labor: 0, meal: 0, etc: 0, expense: 0, nowNet: 0, net: 0, takeNet: 0, days: 0, gongsu: 0 };
     for (var i = 0; i < list.length; i++) {
       var s = list[i];
       var t = siteTotals(s);
-      var wt = workTotals(s);
-      var pct = progressPct(s, wt.roomCeil, wt.livingCeil, wt.wall);
+      var typeList = typesOf(s);
+      var pct = progressPct(s);
       var wd = workDaysOf(s);
       var settles = [];
       if (Array.isArray(s.settlements)) {
@@ -3088,10 +3329,11 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         s.date || '',
         s.done ? '정산완료' : '진행중',
         s.paid ? '입금완료' : '미수',
-        scopeLabel(s.scope),
-        s.pyeongs === null ? '' : round2(s.pyeongs),
-        s.unitPrice === null ? '' : Math.round(s.unitPrice),
-        unitsOf(s),
+        csvScopesLabel(s),
+        csvTypesLabel(s),
+        typeList.length === 1 && typeList[0].pyeongs !== null ? round2(typeList[0].pyeongs) : '',
+        typeList.length === 1 && typeList[0].unitPrice !== null ? Math.round(typeList[0].unitPrice) : '',
+        totalUnitsOf(s),
         t.contract,
         t.paidAmount,
         t.remaining,
@@ -3113,7 +3355,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       sum.nowNet += t.nowNet; sum.net += t.net; if (t.hasSettle) sum.takeNet += t.takeNet;
       sum.days += wd.days; sum.gongsu += wd.gongsu;
     }
-    rows.push(csvRow(['합계(' + list.length + '곳)', '', '', '', '', '', '', '', sum.contract, sum.paidAmount, sum.remaining, sum.labor, sum.meal, sum.etc, sum.expense, '', sum.days, round2(sum.gongsu), sum.nowNet, sum.net, sum.takeNet, '', '']));
+    rows.push(csvRow(['합계(' + list.length + '곳)', '', '', '', '', '', '', '', '', sum.contract, sum.paidAmount, sum.remaining, sum.labor, sum.meal, sum.etc, sum.expense, '', sum.days, round2(sum.gongsu), sum.nowNet, sum.net, sum.takeNet, '', '']));
     return rows.join('\r\n') + '\r\n';
   }
 
@@ -3235,17 +3477,21 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     var metaEl = document.createElement('span');
     metaEl.className = 'site-meta';
     var meta = dateMetaText(site.date) + ' · ' + (site.done ? '정산완료' : '진행중');
-    if (site.pyeongs !== null && site.pyeongs > 0) meta += ' · ' + fmtPyeong(site.pyeongs) + '평';
-    meta += ' · ' + unitsOf(site) + '세대';
-    if (site.scope === 'ceiling') meta += ' · 천장만';
-    else if (site.scope === 'wall') meta += ' · 벽만';
+    var rowTypes = typesOf(site);
+    if (rowTypes.length > 1) {
+      meta += ' · ' + typesMetaText(site);
+    } else {
+      var rt0 = rowTypes[0];
+      if (rt0.pyeongs !== null && rt0.pyeongs > 0) meta += ' · ' + fmtPyeong(rt0.pyeongs) + '평';
+      meta += ' · ' + unitsOfType(rt0) + '세대';
+      if (normalizeScope(rt0.scope) === 'ceiling') meta += ' · 천장만';
+      else if (normalizeScope(rt0.scope) === 'wall') meta += ' · 벽만';
+    }
     metaEl.textContent = meta;
     head.appendChild(nameEl);
     head.appendChild(metaEl);
 
-    var unitsN = unitsOf(site);
-    var wt = workTotals(site);
-    var pct = progressPct(site, wt.roomCeil, wt.livingCeil, wt.wall);
+    var pct = progressPct(site);
     var prog = document.createElement('span');
     prog.className = 'row-prog';
     var ptop = document.createElement('span');
@@ -3255,7 +3501,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     ppct.textContent = '누적 ' + fmtPct1(pct);
     var psub = document.createElement('span');
     psub.className = 'row-prog-sub';
-    psub.textContent = workSubText(site, wt);
+    psub.textContent = workSubText(site);
     var pdays = document.createElement('span');
     pdays.className = 'row-prog-days';
     pdays.textContent = workDaysText(site);
@@ -3395,75 +3641,176 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     updateSettleSummary(site);
   }
 
-  function contractHintText(pyeongs, unitPrice, units, manual, scope, rates) {
-    var u = Number(units);
-    if (!isFinite(u) || u < 1) u = 1;
-    u = Math.round(u);
-    var sc = normalizeScope(scope);
-    var r = normalizeRates(rates);
-    var auto = null;
-    if (pyeongs !== null && unitPrice !== null && pyeongs > 0 && unitPrice > 0) {
-      auto = autoContract(pyeongs, unitPrice, u, sc, r);
+  function contractHintText(types, manual) {
+    var list = Array.isArray(types) ? types : [];
+    var autoSum = sumTypeContract(list);
+    var anyAuto = false;
+    for (var i = 0; i < list.length; i++) {
+      if (Number(list[i].pyeongs) > 0 && Number(list[i].unitPrice) > 0) anyAuto = true;
     }
     if (manual) {
-      if (auto !== null) return '직접 수정한 금액이에요. 평수·평단가·세대수·작업 범위·비율을 바꾸면 자동 계산(' + fmtWon(auto) + ')으로 돌아가요.';
+      if (anyAuto) return '직접 수정한 금액이에요. 평형 정보를 바꾸면 자동 계산(' + fmtWon(autoSum) + ')으로 돌아가요.';
       return '직접 입력한 금액이에요.';
     }
-    if (auto !== null) {
-      var expr = fmtPyeong(pyeongs) + '평 × ' + fmtNum(unitPrice) + '원 × ' + u + '세대';
+    if (!anyAuto) return '평수·평단가·세대수를 입력하면 자동으로 계산돼요.';
+    if (list.length === 1) {
+      var t = list[0];
+      var r = normalizeRates(t.rates);
+      var sc = normalizeScope(t.scope);
+      var u = unitsOfType(t);
+      var expr = fmtPyeong(t.pyeongs) + '평 × ' + fmtNum(t.unitPrice) + '원 × ' + u + '세대';
       if (sc === 'ceiling') expr += ' × 천장 ' + fmtRate(r.ceiling) + '%';
       else if (sc === 'wall') expr += ' × 벽 ' + fmtRate(r.wall) + '%';
-      return expr + ' = ' + fmtWon(auto);
+      return expr + ' = ' + fmtWon(autoSum);
     }
-    return '평수·평단가·세대수를 입력하면 자동으로 계산돼요.';
+    var parts = [];
+    var totalUnits = 0;
+    var scopeNotes = [];
+    var seenNote = {};
+    for (var j = 0; j < list.length; j++) {
+      var tj = list[j];
+      var uj = unitsOfType(tj);
+      totalUnits += uj;
+      parts.push(typeDisplayName(tj) + ' ' + uj + '세대');
+      var scj = normalizeScope(tj.scope);
+      var rj = normalizeRates(tj.rates);
+      var note = '';
+      if (scj === 'ceiling') note = '천장만 ' + fmtRate(rj.ceiling) + '%';
+      else if (scj === 'wall') note = '벽만 ' + fmtRate(rj.wall) + '%';
+      if (note && !seenNote[note]) { seenNote[note] = true; scopeNotes.push(note); }
+    }
+    var line = parts.join(' + ') + ' = 총 ' + totalUnits + '세대 · 합계 ' + fmtWon(autoSum);
+    if (scopeNotes.length) line += ' (' + scopeNotes.join(' · ') + ' 적용)';
+    return line;
   }
 
   function updateContractHintInfo(site) {
-    $('contractHint').textContent = contractHintText(site.pyeongs, site.unitPrice, unitsOf(site), site.contractManual, site.scope, site.rates);
+    $('contractHint').textContent = contractHintText(typesOf(site), site.contractManual);
+  }
+
+  function updatePanelSub(site) {
+    if (!site) { $('panelSub').textContent = '새 현장 등록'; return; }
+    var types = typesOf(site);
+    $('panelSub').textContent = types.length > 1 ? '현장 상세 · ' + typesMetaText(site) : '현장 상세';
+  }
+
+  function typeSubText(t) {
+    if (!(Number(t.pyeongs) > 0) || !(Number(t.unitPrice) > 0)) return '평수와 평단가를 입력하면 이 평형 공사비가 계산돼요.';
+    var sc = normalizeScope(t.scope);
+    var r = normalizeRates(t.rates);
+    var u = unitsOfType(t);
+    var expr = fmtPyeong(t.pyeongs) + '평 × ' + fmtNum(t.unitPrice) + '원 × ' + u + '세대';
+    if (sc === 'ceiling') expr += ' × 천장 ' + fmtRate(r.ceiling) + '%';
+    else if (sc === 'wall') expr += ' × 벽 ' + fmtRate(r.wall) + '%';
+    return '이 평형 공사비 ' + fmtWon(typeContract(t)) + ' (' + expr + ')';
+  }
+
+  function allocLine(container, opts) {
+    var line = document.createElement('div');
+    line.className = 'alloc-line' + (opts.sub ? ' alloc-sub' : '');
+    var left = document.createElement('div');
+    left.className = 'alloc-l';
+    var name = document.createElement('span');
+    name.className = 'alloc-name';
+    name.textContent = opts.name;
+    left.appendChild(name);
+    if (opts.per) {
+      var per = document.createElement('span');
+      per.className = 'alloc-per';
+      per.textContent = opts.per;
+      left.appendChild(per);
+    }
+    var val = document.createElement('span');
+    val.className = 'calc-v';
+    val.textContent = fmtWon(opts.amount);
+    line.appendChild(left);
+    line.appendChild(val);
+    container.appendChild(line);
+    return line;
   }
 
   function renderAlloc(site) {
-    var sc = normalizeScope(site.scope);
-    var rt = normalizeRates(site.rates);
-    var a = alloc(site.contract, sc, rt);
-    var r = workRates(site);
-    $('allocLineCeiling').hidden = sc === 'wall';
-    $('allocLineRoom').hidden = sc === 'wall';
-    $('allocLineLiving').hidden = sc === 'wall';
-    $('allocLineWall').hidden = sc === 'ceiling';
-    if (sc === 'ceiling') {
-      $('allocCeilName').textContent = '천장 (100%)';
-      $('allocRoomName').textContent = '방천장 (천장의 ' + fmtRate(rt.roomCeil) + '%)';
-      $('allocLivingName').textContent = '거실천장 (천장의 ' + fmtRate(rt.livingCeil) + '%)';
-      $('allocHint').textContent = '천장만 작업이라 총공사비를 방천장·거실천장 비율로 나눠요.';
-    } else if (sc === 'wall') {
-      $('allocWallName').textContent = '벽 (100%)';
-      $('allocHint').textContent = '벽만 작업이라 총공사비 전액이 벽 몫이에요.';
-    } else {
-      $('allocCeilName').textContent = '천장 (' + fmtRate(rt.ceiling) + '%)';
-      $('allocRoomName').textContent = '방천장 (천장의 ' + fmtRate(rt.roomCeil) + '%, 총공사비의 ' + fmtRate(rt.ceiling * rt.roomCeil / 100) + '%)';
-      $('allocLivingName').textContent = '거실천장 (천장의 ' + fmtRate(rt.livingCeil) + '%, 총공사비의 ' + fmtRate(rt.ceiling * rt.livingCeil / 100) + '%)';
-      $('allocWallName').textContent = '벽 (' + fmtRate(rt.wall) + '%)';
-      $('allocHint').textContent = '총공사비 기준으로 비율대로 자동 배분돼요.';
+    var box = $('allocBox');
+    if (!box) return;
+    box.textContent = '';
+    var types = typesOf(site);
+    var totals = { ceiling: 0, room: 0, living: 0, wall: 0 };
+    var anyCeilPart = false;
+    var anyWallPart = false;
+    for (var i = 0; i < types.length; i++) {
+      var t = types[i];
+      var sc = normalizeScope(t.scope);
+      var rt = normalizeRates(t.rates);
+      var value = Math.round(typeValueOf(site, t));
+      var a = alloc(value, sc, rt);
+      var rates = typeWorkRates(site, t);
+      totals.ceiling += a.ceiling;
+      totals.room += a.room;
+      totals.living += a.living;
+      totals.wall += a.wall;
+      if (sc !== 'wall') anyCeilPart = true;
+      if (sc !== 'ceiling') anyWallPart = true;
+
+      var block = document.createElement('div');
+      block.className = 'alloc-type';
+      block.setAttribute('data-type-id', t.id);
+      var head = document.createElement('div');
+      head.className = 'alloc-type-head';
+      var title = document.createElement('span');
+      title.className = 'alloc-type-title';
+      title.textContent = typeDisplayName(t) + ' · ' + unitsOfType(t) + '세대';
+      var total = document.createElement('span');
+      total.className = 'alloc-type-total';
+      total.textContent = '공사비 ' + fmtWon(value);
+      head.appendChild(title);
+      head.appendChild(total);
+      block.appendChild(head);
+
+      if (sc === 'ceiling') {
+        allocLine(block, { name: '천장 (100%)', per: '1세대당 ' + fmtWon(Math.round(rates.ceiling)), amount: a.ceiling });
+        allocLine(block, { name: '방천장 (천장의 ' + fmtRate(rt.roomCeil) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.roomCeil)), amount: a.room, sub: true });
+        allocLine(block, { name: '거실천장 (천장의 ' + fmtRate(rt.livingCeil) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.livingCeil)), amount: a.living, sub: true });
+      } else if (sc === 'wall') {
+        allocLine(block, { name: '벽 (100%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall)), amount: a.wall });
+      } else {
+        allocLine(block, { name: '천장 (' + fmtRate(rt.ceiling) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.ceiling)), amount: a.ceiling });
+        allocLine(block, { name: '방천장 (천장의 ' + fmtRate(rt.roomCeil) + '%, 총공사비의 ' + fmtRate(rt.ceiling * rt.roomCeil / 100) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.roomCeil)), amount: a.room, sub: true });
+        allocLine(block, { name: '거실천장 (천장의 ' + fmtRate(rt.livingCeil) + '%, 총공사비의 ' + fmtRate(rt.ceiling * rt.livingCeil / 100) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.livingCeil)), amount: a.living, sub: true });
+        allocLine(block, { name: '벽 (' + fmtRate(rt.wall) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall)), amount: a.wall });
+      }
+      box.appendChild(block);
     }
-    $('allocCeiling').textContent = fmtWon(a.ceiling);
-    $('allocRoom').textContent = fmtWon(a.room);
-    $('allocLiving').textContent = fmtWon(a.living);
-    $('allocWall').textContent = fmtWon(a.wall);
-    $('allocCeilPer').textContent = '1세대당 ' + fmtWon(Math.round(r.ceiling));
-    $('allocRoomPer').textContent = '1세대당 ' + fmtWon(Math.round(r.roomCeil));
-    $('allocLivingPer').textContent = '1세대당 ' + fmtWon(Math.round(r.livingCeil));
-    $('allocWallPer').textContent = '1세대당 ' + fmtWon(Math.round(r.wall));
+    if (types.length > 1) {
+      var tb = document.createElement('div');
+      tb.className = 'alloc-total-block';
+      var tt = document.createElement('div');
+      tt.className = 'alloc-total-title';
+      tt.textContent = '전체 합계 배분 (' + types.length + '개 평형)';
+      tb.appendChild(tt);
+      if (anyCeilPart) {
+        allocLine(tb, { name: '천장', amount: totals.ceiling });
+        allocLine(tb, { name: '방천장', amount: totals.room, sub: true });
+        allocLine(tb, { name: '거실천장', amount: totals.living, sub: true });
+      }
+      if (anyWallPart) allocLine(tb, { name: '벽', amount: totals.wall });
+      box.appendChild(tb);
+    }
+    if (types.length === 1) {
+      var sc0 = normalizeScope(types[0].scope);
+      if (sc0 === 'ceiling') $('allocHint').textContent = '천장만 작업이라 총공사비를 방천장·거실천장 비율로 나눠요.';
+      else if (sc0 === 'wall') $('allocHint').textContent = '벽만 작업이라 총공사비 전액이 벽 몫이에요.';
+      else $('allocHint').textContent = '총공사비 기준으로 비율대로 자동 배분돼요.';
+    } else {
+      $('allocHint').textContent = '평형별 1세대 단가와 전체 합계 배분이에요. 비율·범위가 다른 평형은 각자 기준으로 계산돼요.';
+    }
   }
 
   function updateProgress(site) {
     var t = siteTotals(site);
-    var n = unitsOf(site);
-    var wt = workTotals(site);
-    var pct = progressPct(site, wt.roomCeil, wt.livingCeil, wt.wall);
+    var pct = progressPct(site);
     $('progPct').textContent = fmtPct1(pct);
     $('progFill').style.width = Math.max(0, Math.min(100, pct)) + '%';
-    $('progSub').textContent = workSubText(site, wt);
+    $('progSub').textContent = workSubText(site);
     $('progDays').textContent = workDaysText(site);
     var nowEl = $('progNowNet');
     nowEl.textContent = fmtWon(t.nowNet);
@@ -3475,21 +3822,22 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 
   function updateToday(site) {
     var s = dayStats(site, state.day);
-    var w = dayWork(site, state.day);
-    var workAmt = workAmountOf(site, w);
+    var workAmt = dayWorkAmount(site, state.day);
     var expense = s.labor + s.meal + s.etc;
     var net = workAmt - expense;
-    var pct = progressPct(site, w.roomCeil, w.livingCeil, w.wall);
+    var pct = dayProgressPct(site, state.day);
     $('todayPct').textContent = '+' + fmtPct1(pct);
     $('todayWork').textContent = fmtWon(workAmt);
     $('todayExpense').textContent = fmtWon(expense);
     var nEl = $('todayNet');
     nEl.textContent = fmtNum(net);
     nEl.className = 'today-net-v' + (net > 0 ? ' pos' : (net < 0 ? ' neg' : ''));
-    $('workUnitsNote').textContent = '총 ' + unitsOf(site) + '세대';
+    var tlist = typesOf(site);
+    if (tlist.length > 1) $('workUnitsNote').textContent = typesHeadline(site) + ' · 총 ' + totalUnitsOf(site) + '세대';
+    else $('workUnitsNote').textContent = '총 ' + unitsOfType(tlist[0]) + '세대';
   }
 
-  function refreshContractInfo(site) {
+    function refreshContractInfo(site) {
     updateContractHintInfo(site);
     renderAlloc(site);
     updateCalc(site);
@@ -3497,6 +3845,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     updateToday(site);
     renderWork(site);
     updateDayTotals(site);
+    updatePanelSub(site);
     renderSummary();
     renderList();
   }
@@ -3966,126 +4315,205 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     return false;
   }
 
+  function buildWorkBlock(site, t, p, val, rateVal, isMulti) {
+    var block = document.createElement('div');
+    block.className = 'work-block';
+    block.setAttribute('data-proc', p.key);
+    block.setAttribute('data-type', t.id);
+
+    var top = document.createElement('div');
+    top.className = 'work-top';
+    var who = document.createElement('div');
+    who.className = 'work-who';
+    var nm = document.createElement('span');
+    nm.className = 'work-name';
+    nm.textContent = p.label;
+    var rate = document.createElement('span');
+    rate.className = 'work-rate';
+    rate.textContent = '1세대당 ' + fmtWon(Math.round(rateVal));
+    who.appendChild(nm);
+    who.appendChild(rate);
+    var amt = document.createElement('span');
+    amt.className = 'work-amt';
+    amt.textContent = fmtWon(Math.round(val * rateVal));
+    top.appendChild(who);
+    top.appendChild(amt);
+
+    var ctrl = document.createElement('div');
+    ctrl.className = 'work-ctrl';
+
+    var minus = document.createElement('button');
+    minus.type = 'button';
+    minus.className = 'work-btn work-step';
+    minus.setAttribute('data-proc', p.key);
+    minus.setAttribute('data-type', t.id);
+    minus.setAttribute('data-delta', '-1');
+    minus.setAttribute('aria-label', (isMulti ? typeDisplayName(t) + ' ' : '') + p.label + ' 1세대 빼기');
+    minus.textContent = '-1';
+
+    var count = document.createElement('div');
+    count.className = 'work-count';
+    var inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = 'work-input';
+    inp.setAttribute('inputmode', 'decimal');
+    inp.setAttribute('autocomplete', 'off');
+    inp.setAttribute('placeholder', '0');
+    inp.setAttribute('aria-label', (isMulti ? typeDisplayName(t) + ' ' : '') + p.label + ' 오늘 완료 세대수');
+    inp.setAttribute('data-proc', p.key);
+    inp.setAttribute('data-type', t.id);
+    inp.value = val > 0 ? fmtQty(val) : '';
+    var suf = document.createElement('span');
+    suf.className = 'suffix';
+    suf.textContent = '세대';
+    count.appendChild(inp);
+    count.appendChild(suf);
+
+    var half = document.createElement('button');
+    half.type = 'button';
+    half.className = 'work-btn work-step';
+    half.setAttribute('data-proc', p.key);
+    half.setAttribute('data-type', t.id);
+    half.setAttribute('data-delta', '0.5');
+    half.setAttribute('aria-label', (isMulti ? typeDisplayName(t) + ' ' : '') + p.label + ' 0.5세대 더하기');
+    half.textContent = '+0.5';
+
+    var plus = document.createElement('button');
+    plus.type = 'button';
+    plus.className = 'work-btn work-step';
+    plus.setAttribute('data-proc', p.key);
+    plus.setAttribute('data-type', t.id);
+    plus.setAttribute('data-delta', '1');
+    plus.setAttribute('aria-label', (isMulti ? typeDisplayName(t) + ' ' : '') + p.label + ' 1세대 더하기');
+    plus.textContent = '+1';
+
+    ctrl.appendChild(minus);
+    ctrl.appendChild(count);
+    ctrl.appendChild(half);
+    ctrl.appendChild(plus);
+
+    block.appendChild(top);
+    block.appendChild(ctrl);
+
+    inp.addEventListener('change', function () {
+      var raw = String(inp.value || '').trim().replace(/,/g, '.').replace(/\u2212/g, '-');
+      var value = 0;
+      if (raw !== '') {
+        var neg = raw.charAt(0) === '-';
+        var cleaned = raw.replace(/[^0-9.]/g, '');
+        var di = cleaned.indexOf('.');
+        if (di !== -1) cleaned = cleaned.slice(0, di + 1) + cleaned.slice(di + 1).replace(/\./g, '');
+        var n = parseFloat(cleaned);
+        if (neg) n = 0;
+        if (!isFinite(n) || n < 0) {
+          setMsg('dailyMsg', '0 이상의 숫자를 입력해 주세요.', 'err');
+          renderWork(site);
+          return;
+        }
+        value = round2(Math.min(n, 9999));
+      }
+      clearMsg('dailyMsg');
+      setDayWork(site, t.id, p.key, value);
+    });
+    return block;
+  }
+
   function renderWork(site) {
     var wrap = $('workList');
     wrap.textContent = '';
-    var rates = workRates(site);
-    var w = dayWork(site, state.day);
-    var procs = visibleWorkProcs(site);
-    for (var i = 0; i < procs.length; i++) {
-      (function (p) {
-        var val = w[p.key];
-        var block = document.createElement('div');
-        block.className = 'work-block';
-        block.setAttribute('data-proc', p.key);
+    var types = typesOf(site);
+    var multi = types.length > 1;
+    var quickAll = $('btnWorkAll');
+    if (quickAll) quickAll.hidden = multi;
+    var quickBar = $('workQuick');
+    if (quickBar) {
+      if (multi) quickBar.classList.add('one-col');
+      else quickBar.classList.remove('one-col');
+    }
 
-        var top = document.createElement('div');
-        top.className = 'work-top';
-        var who = document.createElement('div');
-        who.className = 'work-who';
-        var nm = document.createElement('span');
-        nm.className = 'work-name';
-        nm.textContent = p.label;
-        var rate = document.createElement('span');
-        rate.className = 'work-rate';
-        rate.textContent = '1세대당 ' + fmtWon(Math.round(rates[p.key]));
-        who.appendChild(nm);
-        who.appendChild(rate);
+    if (!multi) {
+      var t0 = types[0];
+      var rates = typeWorkRates(site, t0);
+      var w = dayTypeWork(site, state.day, t0.id);
+      var procs = visibleWorkProcs(t0);
+      for (var i = 0; i < procs.length; i++) {
+        wrap.appendChild(buildWorkBlock(site, t0, procs[i], w[procs[i].key], rates[procs[i].key], false));
+      }
+      return;
+    }
+
+    for (var ti = 0; ti < types.length; ti++) {
+      (function (t) {
+        var tRates = typeWorkRates(site, t);
+        var tw = dayTypeWork(site, state.day, t.id);
+        var card = document.createElement('div');
+        card.className = 'work-type-card';
+        card.setAttribute('data-type-id', t.id);
+
+        var head = document.createElement('div');
+        head.className = 'work-type-head';
+        var title = document.createElement('span');
+        title.className = 'work-type-title';
+        title.textContent = typeDisplayName(t) + ' · ' + unitsOfType(t) + '세대';
         var amt = document.createElement('span');
-        amt.className = 'work-amt';
-        amt.textContent = fmtWon(Math.round(val * rates[p.key]));
-        top.appendChild(who);
-        top.appendChild(amt);
+        amt.className = 'work-type-amt';
+        var ps = visibleWorkProcs(t);
+        var ta = 0;
+        for (var k = 0; k < ps.length; k++) ta += (tw[ps[k].key] || 0) * tRates[ps[k].key];
+        amt.textContent = '오늘 ' + fmtWon(Math.round(ta));
+        head.appendChild(title);
+        head.appendChild(amt);
+        card.appendChild(head);
 
-        var ctrl = document.createElement('div');
-        ctrl.className = 'work-ctrl';
+        for (var j = 0; j < ps.length; j++) {
+          card.appendChild(buildWorkBlock(site, t, ps[j], tw[ps[j].key], tRates[ps[j].key], true));
+        }
 
-        var minus = document.createElement('button');
-        minus.type = 'button';
-        minus.className = 'work-btn work-step';
-        minus.setAttribute('data-proc', p.key);
-        minus.setAttribute('data-delta', '-1');
-        minus.setAttribute('aria-label', p.label + ' 1세대 빼기');
-        minus.textContent = '-1';
+        var allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.className = 'work-type-all';
+        allBtn.setAttribute('data-type-all', t.id);
+        allBtn.setAttribute('aria-label', typeDisplayName(t) + ' 1세대 전체 (+1)');
+        allBtn.appendChild(makeGlyph('plus'));
+        var sp = document.createElement('span');
+        sp.textContent = '1세대 전체 (+1)';
+        allBtn.appendChild(sp);
+        card.appendChild(allBtn);
 
-        var count = document.createElement('div');
-        count.className = 'work-count';
-        var inp = document.createElement('input');
-        inp.type = 'text';
-        inp.className = 'work-input';
-        inp.setAttribute('inputmode', 'decimal');
-        inp.setAttribute('autocomplete', 'off');
-        inp.setAttribute('placeholder', '0');
-        inp.setAttribute('aria-label', p.label + ' 오늘 완료 세대수');
-        inp.setAttribute('data-proc', p.key);
-        inp.value = val > 0 ? fmtQty(val) : '';
-        var suf = document.createElement('span');
-        suf.className = 'suffix';
-        suf.textContent = '세대';
-        count.appendChild(inp);
-        count.appendChild(suf);
-
-        var half = document.createElement('button');
-        half.type = 'button';
-        half.className = 'work-btn work-step';
-        half.setAttribute('data-proc', p.key);
-        half.setAttribute('data-delta', '0.5');
-        half.setAttribute('aria-label', p.label + ' 0.5세대 더하기');
-        half.textContent = '+0.5';
-
-        var plus = document.createElement('button');
-        plus.type = 'button';
-        plus.className = 'work-btn work-step';
-        plus.setAttribute('data-proc', p.key);
-        plus.setAttribute('data-delta', '1');
-        plus.setAttribute('aria-label', p.label + ' 1세대 더하기');
-        plus.textContent = '+1';
-
-        ctrl.appendChild(minus);
-        ctrl.appendChild(count);
-        ctrl.appendChild(half);
-        ctrl.appendChild(plus);
-
-        block.appendChild(top);
-        block.appendChild(ctrl);
-        wrap.appendChild(block);
-
-        inp.addEventListener('change', function () {
-          var raw = String(inp.value || '').trim().replace(/,/g, '.').replace(/\u2212/g, '-');
-          var value = 0;
-          if (raw !== '') {
-            var neg = raw.charAt(0) === '-';
-            var cleaned = raw.replace(/[^0-9.]/g, '');
-            var di = cleaned.indexOf('.');
-            if (di !== -1) cleaned = cleaned.slice(0, di + 1) + cleaned.slice(di + 1).replace(/\./g, '');
-            var n = parseFloat(cleaned);
-            if (neg) n = 0;
-            if (!isFinite(n) || n < 0) {
-              setMsg('dailyMsg', '0 이상의 숫자를 입력해 주세요.', 'err');
-              renderWork(site);
-              return;
-            }
-            value = round2(Math.min(n, 9999));
-          }
-          clearMsg('dailyMsg');
-          setDayWork(site, p.key, value);
-        });
-      })(procs[i]);
+        wrap.appendChild(card);
+      })(types[ti]);
     }
   }
 
-  function setDayWork(site, key, value) {
+  function addWorkAllForType(site, typeId) {
+    var t = findType(site, typeId);
+    if (!t) return;
+    var w = dayTypeWork(site, state.day, typeId);
+    var rec = ensureDay(site, state.day);
+    var procs = visibleWorkProcs(t);
+    if (!rec.workByType[typeId]) rec.workByType[typeId] = emptyWork();
+    for (var i = 0; i < procs.length; i++) {
+      var k = procs[i].key;
+      rec.workByType[typeId][k] = round2(w[k] + 1);
+    }
+    persistSite(site);
+    clearMsg('dailyMsg');
+    afterWorkChange(site);
+  }
+
+  function setDayWork(site, typeId, key, value) {
     if (!isWorkKey(key)) return;
+    if (!findType(site, typeId)) return;
     var v = round2(Number(value) || 0);
     if (!isFinite(v) || v < 0) v = 0;
     if (v > 0) {
       var rec = ensureDay(site, state.day);
-      rec.work[key] = v;
+      if (!rec.workByType[typeId]) rec.workByType[typeId] = emptyWork();
+      rec.workByType[typeId][key] = v;
     } else {
       var r = site.daily[state.day];
-      if (r) {
-        if (!r.work) r.work = emptyWork();
-        r.work[key] = 0;
+      if (r && r.workByType && r.workByType[typeId]) {
+        r.workByType[typeId][key] = 0;
         cleanupDay(site, state.day);
       }
     }
@@ -4457,7 +4885,403 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     }
   }
 
-  // ---- panel render ----
+  // ---- type (평형) cards ----
+  function buildTypeCard(t, idx, total, opts) {
+    var card = document.createElement('div');
+    card.className = 'type-card';
+    card.setAttribute('data-type-id', t.id);
+
+    var head = document.createElement('div');
+    head.className = 'type-card-head';
+    var title = document.createElement('span');
+    title.className = 'type-card-title';
+    function titleText() {
+      var base = '평형 ' + (idx + 1);
+      var dn = (typeof t.name === 'string' && t.name.trim()) ? t.name.trim() : (Number(t.pyeongs) > 0 ? fmtPyeong(t.pyeongs) + '평' : '');
+      return dn ? base + ' · ' + dn : base;
+    }
+    title.textContent = titleText();
+    head.appendChild(title);
+    if (total > 1) {
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'type-del';
+      del.setAttribute('data-type-del', t.id);
+      del.setAttribute('aria-label', '평형 ' + (idx + 1) + ' 삭제');
+      del.appendChild(makeGlyph('trash'));
+      del.addEventListener('click', function () { opts.onDelete(t.id); });
+      head.appendChild(del);
+    }
+    card.appendChild(head);
+
+    var subEl = document.createElement('p');
+    subEl.className = 'type-sub';
+    function refreshSub() { subEl.textContent = typeSubText(t); }
+
+    var fName = document.createElement('div');
+    fName.className = 'field';
+    var lName = document.createElement('label');
+    lName.className = 'label';
+    lName.textContent = '평형 이름 (선택 · 비우면 평수로 자동)';
+    var nameIn = document.createElement('input');
+    nameIn.type = 'text';
+    nameIn.className = 'input type-name';
+    nameIn.setAttribute('maxlength', '20');
+    nameIn.setAttribute('autocomplete', 'off');
+    nameIn.setAttribute('placeholder', '비우면 평수로 자동 표시');
+    nameIn.setAttribute('aria-label', '평형 ' + (idx + 1) + ' 이름');
+    nameIn.value = t.name || '';
+    fName.appendChild(lName);
+    fName.appendChild(nameIn);
+    card.appendChild(fName);
+
+    var g1 = document.createElement('div');
+    g1.className = 'field-grid';
+    var fP = document.createElement('div');
+    fP.className = 'field';
+    var lP = document.createElement('label');
+    lP.className = 'label';
+    lP.textContent = '평수 (평)';
+    var mP = document.createElement('div');
+    mP.className = 'money-input';
+    var pIn = document.createElement('input');
+    pIn.type = 'text';
+    pIn.className = 'input type-pyeongs';
+    pIn.setAttribute('inputmode', 'decimal');
+    pIn.setAttribute('autocomplete', 'off');
+    pIn.setAttribute('placeholder', '0');
+    pIn.setAttribute('aria-label', '평형 ' + (idx + 1) + ' 평수');
+    pIn.value = (t.pyeongs === null || t.pyeongs === undefined) ? '' : fmtPyeong(t.pyeongs);
+    var pSuf = document.createElement('span');
+    pSuf.className = 'suffix';
+    pSuf.textContent = '평';
+    mP.appendChild(pIn);
+    mP.appendChild(pSuf);
+    fP.appendChild(lP);
+    fP.appendChild(mP);
+
+    var fU = document.createElement('div');
+    fU.className = 'field';
+    var lU = document.createElement('label');
+    lU.className = 'label';
+    lU.textContent = '평단가 (원)';
+    var mU = document.createElement('div');
+    mU.className = 'money-input';
+    var uIn = document.createElement('input');
+    uIn.type = 'text';
+    uIn.className = 'input type-unit';
+    uIn.setAttribute('inputmode', 'numeric');
+    uIn.setAttribute('autocomplete', 'off');
+    uIn.setAttribute('placeholder', '0');
+    uIn.setAttribute('aria-label', '평형 ' + (idx + 1) + ' 평단가');
+    uIn.value = (t.unitPrice === null || t.unitPrice === undefined) ? '' : fmtNum(t.unitPrice);
+    var uSuf = document.createElement('span');
+    uSuf.className = 'suffix';
+    uSuf.textContent = '원';
+    mU.appendChild(uIn);
+    mU.appendChild(uSuf);
+    fU.appendChild(lU);
+    fU.appendChild(mU);
+    g1.appendChild(fP);
+    g1.appendChild(fU);
+    card.appendChild(g1);
+
+    var fN = document.createElement('div');
+    fN.className = 'field';
+    var lN = document.createElement('label');
+    lN.className = 'label';
+    lN.textContent = '세대수 (세대)';
+    var mN = document.createElement('div');
+    mN.className = 'money-input';
+    var nIn = document.createElement('input');
+    nIn.type = 'text';
+    nIn.className = 'input type-units';
+    nIn.setAttribute('inputmode', 'numeric');
+    nIn.setAttribute('autocomplete', 'off');
+    nIn.setAttribute('placeholder', '1');
+    nIn.setAttribute('aria-label', '평형 ' + (idx + 1) + ' 세대수');
+    nIn.value = String(unitsOfType(t));
+    var nSuf = document.createElement('span');
+    nSuf.className = 'suffix';
+    nSuf.textContent = '세대';
+    mN.appendChild(nIn);
+    mN.appendChild(nSuf);
+    fN.appendChild(lN);
+    fN.appendChild(mN);
+    card.appendChild(fN);
+
+    var fSc = document.createElement('div');
+    fSc.className = 'field';
+    var lSc = document.createElement('div');
+    lSc.className = 'label';
+    lSc.textContent = '작업 범위';
+    var seg = document.createElement('div');
+    seg.className = 'seg seg-3 type-scope-seg';
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', '평형 ' + (idx + 1) + ' 작업 범위');
+    var scopeDefs = [['all', '전체'], ['ceiling', '천장만'], ['wall', '벽만']];
+    var scopeBtns = {};
+    function updatePressed() {
+      var cur = normalizeScope(t.scope);
+      for (var si = 0; si < scopeDefs.length; si++) {
+        var key = scopeDefs[si][0];
+        var b = scopeBtns[key];
+        if (b) b.setAttribute('aria-pressed', cur === key ? 'true' : 'false');
+      }
+    }
+    for (var sd = 0; sd < scopeDefs.length; sd++) {
+      (function (scKey, scLabel) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'seg-btn type-scope';
+        b.setAttribute('data-scope', scKey);
+        b.textContent = scLabel;
+        b.addEventListener('click', function () {
+          if (normalizeScope(t.scope) === scKey) return;
+          t.scope = scKey;
+          updatePressed();
+          refreshSub();
+          opts.onChange('calc');
+        });
+        scopeBtns[scKey] = b;
+        seg.appendChild(b);
+      })(scopeDefs[sd][0], scopeDefs[sd][1]);
+    }
+    updatePressed();
+    fSc.appendChild(lSc);
+    fSc.appendChild(seg);
+    card.appendChild(fSc);
+
+    function addRateGrid(items) {
+      var grid = document.createElement('div');
+      grid.className = 'field-grid';
+      for (var ri = 0; ri < items.length; ri++) {
+        (function (key, labelTxt) {
+          var f = document.createElement('div');
+          f.className = 'field';
+          var l = document.createElement('label');
+          l.className = 'label';
+          l.textContent = labelTxt;
+          var m = document.createElement('div');
+          m.className = 'money-input';
+          var inp = document.createElement('input');
+          inp.type = 'text';
+          inp.className = 'input type-rate';
+          inp.setAttribute('inputmode', 'numeric');
+          inp.setAttribute('autocomplete', 'off');
+          inp.setAttribute('data-rate-key', key);
+          inp.setAttribute('aria-label', '평형 ' + (idx + 1) + ' ' + labelTxt);
+          inp.value = String(t.rates[key]);
+          inp.addEventListener('input', function () {
+            var v = parseRateInput(inp.value);
+            if (v === null) {
+              if (inp.value !== '') inp.value = '';
+              return;
+            }
+            if (String(v) !== inp.value) inp.value = String(v);
+            if (t.rates[key] !== v) {
+              t.rates[key] = v;
+              refreshSub();
+              opts.onChange('calc');
+            }
+          });
+          inp.addEventListener('change', function () { inp.value = String(t.rates[key]); });
+          var sfx = document.createElement('span');
+          sfx.className = 'suffix';
+          sfx.textContent = '%';
+          m.appendChild(inp);
+          m.appendChild(sfx);
+          f.appendChild(l);
+          f.appendChild(m);
+          grid.appendChild(f);
+        })(items[ri][0], items[ri][1]);
+      }
+      card.appendChild(grid);
+    }
+    addRateGrid([['ceiling', '천장 (%)'], ['wall', '벽 (%)']]);
+    addRateGrid([['roomCeil', '방천장 (천장 중 %)'], ['livingCeil', '거실천장 (천장 중 %)']]);
+
+    nameIn.addEventListener('input', function () {
+      t.name = String(nameIn.value || '').slice(0, 20);
+      title.textContent = titleText();
+      refreshSub();
+      opts.onChange('name');
+    });
+    pIn.addEventListener('input', function () {
+      var cleaned = pIn.value.replace(/,/g, '.').replace(/[^0-9.]/g, '');
+      var di = cleaned.indexOf('.');
+      if (di !== -1) cleaned = cleaned.slice(0, di + 1) + cleaned.slice(di + 1).replace(/\./g, '');
+      if (cleaned.charAt(0) === '.') cleaned = '';
+      if (cleaned.length > 7) cleaned = cleaned.slice(0, 7);
+      if (cleaned !== pIn.value) pIn.value = cleaned;
+      var v = cleaned ? parseFloat(cleaned) : null;
+      t.pyeongs = (v === null || !isFinite(v)) ? null : round2(v);
+      title.textContent = titleText();
+      refreshSub();
+      opts.onChange('calc');
+    });
+    uIn.addEventListener('input', function () {
+      var digits = uIn.value.replace(/[^0-9]/g, '').slice(0, 9);
+      var val = digits ? parseInt(digits, 10) : null;
+      uIn.value = digits ? fmtNum(val) : '';
+      t.unitPrice = val;
+      refreshSub();
+      opts.onChange('calc');
+    });
+    nIn.addEventListener('input', function () {
+      var digits = nIn.value.replace(/[^0-9]/g, '').slice(0, 4);
+      if (!digits) {
+        t.units = 1;
+        nIn.value = '';
+      } else {
+        var n = Math.max(1, parseInt(digits, 10));
+        t.units = n;
+        if (String(n) !== nIn.value) nIn.value = String(n);
+      }
+      refreshSub();
+      opts.onChange('calc');
+    });
+    nIn.addEventListener('change', function () {
+      if (String(nIn.value || '').replace(/[^0-9]/g, '') === '') nIn.value = String(unitsOfType(t));
+    });
+
+    card.appendChild(subEl);
+    refreshSub();
+    return card;
+  }
+
+  function renderNewTypes() {
+    var d = state.newSite;
+    if (!d) return;
+    var wrap = $('newTypeList');
+    if (!wrap) return;
+    wrap.textContent = '';
+    for (var i = 0; i < d.types.length; i++) {
+      (function (idx) {
+        var card = buildTypeCard(d.types[idx], idx, d.types.length, {
+          onChange: function (kind) { recalcNewSite(kind); clearMsg('newMsg'); },
+          onDelete: function () {
+            if (d.types.length <= 1) return;
+            d.types.splice(idx, 1);
+            renderNewTypes();
+            recalcNewSite();
+            clearMsg('newMsg');
+          }
+        });
+        wrap.appendChild(card);
+      })(i);
+    }
+  }
+
+  function renderSiteTypes(site) {
+    var wrap = $('siteTypeList');
+    if (!wrap) return;
+    wrap.textContent = '';
+    var types = typesOf(site);
+    for (var i = 0; i < types.length; i++) {
+      (function (idx) {
+        var card = buildTypeCard(types[idx], idx, types.length, {
+          onChange: function (kind) { onSiteTypeChanged(site, kind); },
+          onDelete: function (typeId) { deleteSiteType(site, typeId); }
+        });
+        wrap.appendChild(card);
+      })(i);
+    }
+  }
+
+  function recalcNewSite(kind) {
+    var d = state.newSite;
+    if (!d) return;
+    var sum = sumTypeContract(d.types);
+    if (sum > 0 && kind !== 'name') {
+      d.contract = sum;
+      d.contractManual = false;
+      $('inNewContract').value = fmtNum(d.contract);
+    } else if (!d.contractManual && sum <= 0) {
+      d.contract = 0;
+      $('inNewContract').value = '';
+    }
+    $('newContractHint').textContent = contractHintText(d.types, d.contractManual);
+  }
+
+  function syncLegacyFromTypes(site) {
+    var types = typesOf(site);
+    var first = types[0];
+    if (!first) return;
+    site.pyeongs = first.pyeongs;
+    site.unitPrice = first.unitPrice;
+    site.units = unitsOfType(first);
+    site.scope = normalizeScope(first.scope);
+    site.rates = cloneRates(first.rates);
+  }
+
+  function onSiteTypeChanged(site, kind) {
+    syncLegacyFromTypes(site);
+    var sum = sumTypeContract(site.types);
+    if (kind !== 'name') {
+      if (sum > 0) {
+        site.contract = sum;
+        site.contractManual = false;
+        $('inContract').value = fmtNum(sum);
+      } else if (!site.contractManual) {
+        site.contract = 0;
+        $('inContract').value = '';
+      }
+    } else if (!site.contractManual) {
+      site.contract = sum;
+      $('inContract').value = sum ? fmtNum(sum) : '';
+    }
+    persistSite(site);
+    saveLastRates(site.types[0].rates);
+    refreshContractInfo(site);
+    clearMsg('infoMsg');
+  }
+
+  function addSiteType(site) {
+    if (!site) return;
+    if (!Array.isArray(site.types) || !site.types.length) site.types = [legacyTypeFromSite(site)];
+    var prev = site.types[site.types.length - 1];
+    site.types.push(makeNewType(prev, state.lastRates));
+    syncLegacyFromTypes(site);
+    if (!site.contractManual) site.contract = sumTypeContract(site.types);
+    persistSite(site);
+    renderSiteTypes(site);
+    refreshContractInfo(site);
+    clearMsg('infoMsg');
+  }
+
+  function deleteSiteType(site, typeId) {
+    if (!site || !Array.isArray(site.types) || site.types.length <= 1) return;
+    var idx = -1;
+    for (var i = 0; i < site.types.length; i++) {
+      if (site.types[i].id === typeId) { idx = i; break; }
+    }
+    if (idx === -1) return;
+    var removed = site.types.splice(idx, 1)[0];
+    for (var d in site.daily) {
+      if (!Object.prototype.hasOwnProperty.call(site.daily, d)) continue;
+      var rec = site.daily[d];
+      if (rec && rec.workByType && Object.prototype.hasOwnProperty.call(rec.workByType, typeId)) {
+        delete rec.workByType[typeId];
+        cleanupDay(site, d);
+      }
+    }
+    syncLegacyFromTypes(site);
+    var sumAfter = sumTypeContract(site.types);
+    if (sumAfter > 0) {
+      site.contract = sumAfter;
+      site.contractManual = false;
+    } else if (!site.contractManual) {
+      site.contract = 0;
+    }
+    persistSite(site);
+    renderSiteTypes(site);
+    $('inContract').value = site.contract ? fmtNum(site.contract) : '';
+    refreshContractInfo(site);
+    setMsg('infoMsg', typeDisplayName(removed) + ' 평형을 삭제했어요.', 'ok');
+  }
+
+    // ---- panel render ----
   function renderPanel() {
     var isNew = !!state.newSite;
     var site = getActiveSite();
@@ -4471,33 +5295,19 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       $('panelSub').textContent = '새 현장 등록';
       $('inNewName').value = d.name || '';
       $('inNewDate').value = d.date || '';
-      $('inNewPyeongs').value = d.pyeongs === null ? '' : fmtPyeong(d.pyeongs);
-      $('inNewUnit').value = d.unitPrice === null ? '' : fmtNum(d.unitPrice);
-      $('inNewUnits').value = String(unitsOf(d));
-      updateNewScopeUI();
-      $('inNewRateCeiling').value = String(d.rates.ceiling);
-      $('inNewRateWall').value = String(d.rates.wall);
-      $('inNewRateRoom').value = String(d.rates.roomCeil);
-      $('inNewRateLiving').value = String(d.rates.livingCeil);
+      renderNewTypes();
       $('inNewContract').value = d.contract ? fmtNum(d.contract) : '';
-      $('newContractHint').textContent = contractHintText(d.pyeongs, d.unitPrice, unitsOf(d), d.contractManual, d.scope, d.rates);
+      $('newContractHint').textContent = contractHintText(d.types, d.contractManual);
       $('inNewMemo').value = d.memo || '';
       clearMsg('newMsg');
       return;
     }
 
     $('panelTitle').textContent = displayName(site);
-    $('panelSub').textContent = '현장 상세';
+    updatePanelSub(site);
     $('inName').value = site.name || '';
     $('inDate').value = site.date || '';
-    $('inPyeongs').value = site.pyeongs === null ? '' : fmtPyeong(site.pyeongs);
-    $('inUnit').value = site.unitPrice === null ? '' : fmtNum(site.unitPrice);
-    $('inUnits').value = String(unitsOf(site));
-    updateSiteScopeUI(site);
-    $('inRateCeiling').value = String(site.rates.ceiling);
-    $('inRateWall').value = String(site.rates.wall);
-    $('inRateRoom').value = String(site.rates.roomCeil);
-    $('inRateLiving').value = String(site.rates.livingCeil);
+    renderSiteTypes(site);
     $('inContract').value = site.contract ? fmtNum(site.contract) : '';
     $('inMemo').value = site.memo || '';
     updatePaidUI(site);
@@ -4570,13 +5380,11 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     state.newSite = {
       name: '',
       date: defaultDate,
-      pyeongs: null,
-      unitPrice: null,
-      units: 1,
+      types: [
+        { id: makeId('ty'), name: '', pyeongs: null, unitPrice: null, units: 1, scope: 'all', rates: cloneRates(state.lastRates) }
+      ],
       contract: 0,
       contractManual: false,
-      scope: 'all',
-      rates: cloneRates(state.lastRates),
       memo: ''
     };
     state.activeSiteId = null;
@@ -4920,17 +5728,24 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       focusEl($('inNewDate'));
       return;
     }
+    var types = [];
+    for (var i = 0; i < d.types.length; i++) types.push(cloneType(d.types[i]));
+    if (!types.length) types.push(makeNewType(null, state.lastRates));
+    var autoSum = sumTypeContract(types);
+    var contract = d.contractManual ? Math.max(0, Math.round(Number(d.contract) || 0)) : autoSum;
+    var first = types[0];
     var site = {
       id: makeId('s'),
       name: name,
       date: d.date,
-      pyeongs: d.pyeongs,
-      unitPrice: d.unitPrice,
-      units: unitsOf(d),
-      contract: Math.max(0, Math.round(Number(d.contract) || 0)),
+      types: types,
+      pyeongs: first.pyeongs,
+      unitPrice: first.unitPrice,
+      units: unitsOfType(first),
+      contract: contract,
       contractManual: !!d.contractManual,
-      scope: normalizeScope(d.scope),
-      rates: cloneRates(d.rates),
+      scope: normalizeScope(first.scope),
+      rates: cloneRates(first.rates),
       paid: false,
       done: false,
       memo: String(d.memo || '').trim(),
@@ -4939,7 +5754,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       daily: {}
     };
     persistSite(site);
-    saveLastRates(site.rates);
+    saveLastRates(first.rates);
     state.newSite = null;
     state.activeSiteId = site.id;
     state.pendingStaffDelete = null;
@@ -4949,97 +5764,6 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     state.day = todayStr();
     renderAll();
     renderPanel();
-  }
-
-  // ---- auto contract & scope/rates ----
-  function applyAutoContractNew(d) {
-    var auto = autoContract(d.pyeongs, d.unitPrice, d.units, d.scope, d.rates);
-    if (auto !== null) {
-      d.contract = auto;
-      d.contractManual = false;
-      $('inNewContract').value = fmtNum(d.contract);
-    }
-    $('newContractHint').textContent = contractHintText(d.pyeongs, d.unitPrice, d.units, d.contractManual, d.scope, d.rates);
-  }
-
-  function applyAutoContractSite(site) {
-    var auto = autoContract(site.pyeongs, site.unitPrice, unitsOf(site), site.scope, site.rates);
-    if (auto !== null) {
-      site.contract = auto;
-      site.contractManual = false;
-      $('inContract').value = fmtNum(site.contract);
-    }
-    $('contractHint').textContent = contractHintText(site.pyeongs, site.unitPrice, unitsOf(site), site.contractManual, site.scope, site.rates);
-  }
-
-  var NEW_SCOPE_IDS = { all: 'newScopeAll', ceiling: 'newScopeCeiling', wall: 'newScopeWall' };
-  var SITE_SCOPE_IDS = { all: 'scopeAll', ceiling: 'scopeCeiling', wall: 'scopeWall' };
-
-  function setScopePressed(ids, scope) {
-    for (var k in ids) {
-      if (Object.prototype.hasOwnProperty.call(ids, k)) $(ids[k]).setAttribute('aria-pressed', scope === k ? 'true' : 'false');
-    }
-  }
-
-  function updateNewScopeUI() {
-    if (!state.newSite) return;
-    setScopePressed(NEW_SCOPE_IDS, normalizeScope(state.newSite.scope));
-  }
-
-  function updateSiteScopeUI(site) {
-    setScopePressed(SITE_SCOPE_IDS, normalizeScope(site && site.scope));
-  }
-
-  function bindNewRateInput(id, key) {
-    var el = $(id);
-    el.addEventListener('input', function () {
-      if (!state.newSite) return;
-      var d = state.newSite;
-      var v = parseRateInput(el.value);
-      if (v === null) {
-        if (el.value !== '') el.value = '';
-        return;
-      }
-      if (String(v) !== el.value) el.value = String(v);
-      if (d.rates[key] !== v) d.rates[key] = v;
-      applyAutoContractNew(d);
-      clearMsg('newMsg');
-    });
-    el.addEventListener('change', function () {
-      if (!state.newSite) return;
-      var d = state.newSite;
-      el.value = String(d.rates[key]);
-    });
-  }
-
-  function bindSiteRateInput(id, key) {
-    var el = $(id);
-    el.addEventListener('input', function () {
-      var site = getActiveSite();
-      if (!site) return;
-      var v = parseRateInput(el.value);
-      if (v === null) {
-        if (el.value !== '') el.value = '';
-        return;
-      }
-      if (String(v) !== el.value) el.value = String(v);
-      if (site.rates[key] === v) {
-        applyAutoContractSite(site);
-        clearMsg('infoMsg');
-        return;
-      }
-      site.rates[key] = v;
-      applyAutoContractSite(site);
-      persistSite(site);
-      saveLastRates(site.rates);
-      refreshContractInfo(site);
-      clearMsg('infoMsg');
-    });
-    el.addEventListener('change', function () {
-      var site = getActiveSite();
-      if (!site) return;
-      el.value = String(site.rates[key]);
-    });
   }
 
   // ---- events ----
@@ -5113,54 +5837,16 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     state.newSite.memo = String($('inNewMemo').value || '').slice(0, 80);
     clearMsg('newMsg');
   });
-  $('inNewPyeongs').addEventListener('input', function () {
+  $('btnNewAddType').addEventListener('click', function () {
     if (!state.newSite) return;
     var d = state.newSite;
-    var el = $('inNewPyeongs');
-    var cleaned = el.value.replace(/,/g, '.').replace(/[^0-9.]/g, '');
-    var i = cleaned.indexOf('.');
-    if (i !== -1) cleaned = cleaned.slice(0, i + 1) + cleaned.slice(i + 1).replace(/\./g, '');
-    if (cleaned.charAt(0) === '.') cleaned = '';
-    if (cleaned.length > 7) cleaned = cleaned.slice(0, 7);
-    if (cleaned !== el.value) el.value = cleaned;
-    var v = cleaned ? parseFloat(cleaned) : null;
-    d.pyeongs = (v === null || !isFinite(v)) ? null : round2(v);
-    applyAutoContractNew(d);
+    var prev = d.types[d.types.length - 1] || null;
+    d.types.push(makeNewType(prev, state.lastRates));
+    renderNewTypes();
+    recalcNewSite();
     clearMsg('newMsg');
   });
-  $('inNewUnit').addEventListener('input', function () {
-    if (!state.newSite) return;
-    var d = state.newSite;
-    var el = $('inNewUnit');
-    var digits = el.value.replace(/[^0-9]/g, '').slice(0, 9);
-    var val = digits ? parseInt(digits, 10) : null;
-    el.value = digits ? fmtNum(val) : '';
-    d.unitPrice = val;
-    applyAutoContractNew(d);
-    clearMsg('newMsg');
-  });
-  $('inNewUnits').addEventListener('input', function () {
-    if (!state.newSite) return;
-    var d = state.newSite;
-    var el = $('inNewUnits');
-    var digits = el.value.replace(/[^0-9]/g, '').slice(0, 4);
-    if (!digits) {
-      d.units = 1;
-      el.value = '';
-    } else {
-      var n = Math.max(1, parseInt(digits, 10));
-      d.units = n;
-      if (String(n) !== el.value) el.value = String(n);
-    }
-    applyAutoContractNew(d);
-    clearMsg('newMsg');
-  });
-  $('inNewUnits').addEventListener('change', function () {
-    if (!state.newSite) return;
-    var d = state.newSite;
-    var el = $('inNewUnits');
-    if (String(el.value || '').replace(/[^0-9]/g, '') === '') el.value = String(unitsOf(d));
-  });
+
   $('inNewContract').addEventListener('input', function () {
     if (!state.newSite) return;
     var d = state.newSite;
@@ -5170,24 +5856,9 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     el.value = digits ? fmtNum(val) : '';
     d.contract = val;
     d.contractManual = val > 0;
-    $('newContractHint').textContent = contractHintText(d.pyeongs, d.unitPrice, d.units, d.contractManual, d.scope, d.rates);
+    $('newContractHint').textContent = contractHintText(d.types, d.contractManual);
     clearMsg('newMsg');
   });
-  $('newScopeSeg').addEventListener('click', function (ev) {
-    var btn = ev.target && ev.target.closest ? ev.target.closest('.seg-btn') : null;
-    if (!btn || !state.newSite) return;
-    var sc = btn.getAttribute('data-scope');
-    if (sc !== 'all' && sc !== 'ceiling' && sc !== 'wall') return;
-    if (state.newSite.scope === sc) return;
-    state.newSite.scope = sc;
-    updateNewScopeUI();
-    applyAutoContractNew(state.newSite);
-    clearMsg('newMsg');
-  });
-  bindNewRateInput('inNewRateCeiling', 'ceiling');
-  bindNewRateInput('inNewRateWall', 'wall');
-  bindNewRateInput('inNewRateRoom', 'roomCeil');
-  bindNewRateInput('inNewRateLiving', 'livingCeil');
   $('btnCreateSite').addEventListener('click', onCreateSite);
 
   // day nav
@@ -5234,31 +5905,31 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 
   // work progress
   $('workList').addEventListener('click', function (ev) {
-    var btn = ev.target && ev.target.closest ? ev.target.closest('.work-btn') : null;
-    if (!btn) return;
+    var t = ev.target;
+    if (!t || !t.closest) return;
     var site = getActiveSite();
     if (!site) return;
+    var allBtn = t.closest('.work-type-all');
+    if (allBtn) {
+      var allType = allBtn.getAttribute('data-type-all');
+      if (allType) addWorkAllForType(site, allType);
+      return;
+    }
+    var btn = t.closest('.work-btn');
+    if (!btn) return;
     var proc = btn.getAttribute('data-proc');
     var delta = parseFloat(btn.getAttribute('data-delta'));
+    var typeId = btn.getAttribute('data-type') || typesOf(site)[0].id;
     if (!isWorkKey(proc) || !isFinite(delta)) return;
-    var cur = dayWork(site, state.day)[proc];
+    var cur = dayTypeWork(site, state.day, typeId)[proc];
     clearMsg('dailyMsg');
-    setDayWork(site, proc, Math.max(0, round2(cur + delta)));
+    setDayWork(site, typeId, proc, Math.max(0, round2(cur + delta)));
   });
 
   $('btnWorkAll').addEventListener('click', function () {
     var site = getActiveSite();
     if (!site) return;
-    var w = dayWork(site, state.day);
-    var rec = ensureDay(site, state.day);
-    var procs = visibleWorkProcs(site);
-    for (var i = 0; i < procs.length; i++) {
-      var k = procs[i].key;
-      rec.work[k] = round2(w[k] + 1);
-    }
-    persistSite(site);
-    clearMsg('dailyMsg');
-    afterWorkChange(site);
+    addWorkAllForType(site, typesOf(site)[0].id);
   });
 
   $('btnWorkReset').addEventListener('click', function () {
@@ -5266,7 +5937,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     if (!site) return;
     var r = site.daily[state.day];
     if (r) {
-      r.work = emptyWork();
+      r.workByType = {};
+      delete r.work;
       cleanupDay(site, state.day);
     }
     persistSite(site);
@@ -5411,60 +6083,11 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       renderAll();
     }
   });
-  $('inPyeongs').addEventListener('input', function () {
+  $('btnSiteAddType').addEventListener('click', function () {
     var site = getActiveSite();
-    if (!site) return;
-    var el = $('inPyeongs');
-    var cleaned = el.value.replace(/,/g, '.').replace(/[^0-9.]/g, '');
-    var i = cleaned.indexOf('.');
-    if (i !== -1) cleaned = cleaned.slice(0, i + 1) + cleaned.slice(i + 1).replace(/\./g, '');
-    if (cleaned.charAt(0) === '.') cleaned = '';
-    if (cleaned.length > 7) cleaned = cleaned.slice(0, 7);
-    if (cleaned !== el.value) el.value = cleaned;
-    var v = cleaned ? parseFloat(cleaned) : null;
-    site.pyeongs = (v === null || !isFinite(v)) ? null : round2(v);
-    applyAutoContractSite(site);
-    persistSite(site);
-    refreshContractInfo(site);
-    clearMsg('infoMsg');
+    if (site) addSiteType(site);
   });
-  $('inUnit').addEventListener('input', function () {
-    var site = getActiveSite();
-    if (!site) return;
-    var el = $('inUnit');
-    var digits = el.value.replace(/[^0-9]/g, '').slice(0, 9);
-    var val = digits ? parseInt(digits, 10) : null;
-    el.value = digits ? fmtNum(val) : '';
-    site.unitPrice = val;
-    applyAutoContractSite(site);
-    persistSite(site);
-    refreshContractInfo(site);
-    clearMsg('infoMsg');
-  });
-  $('inUnits').addEventListener('input', function () {
-    var site = getActiveSite();
-    if (!site) return;
-    var el = $('inUnits');
-    var digits = el.value.replace(/[^0-9]/g, '').slice(0, 4);
-    if (!digits) {
-      site.units = 1;
-      el.value = '';
-    } else {
-      var n = Math.max(1, parseInt(digits, 10));
-      site.units = n;
-      if (String(n) !== el.value) el.value = String(n);
-    }
-    applyAutoContractSite(site);
-    persistSite(site);
-    refreshContractInfo(site);
-    clearMsg('infoMsg');
-  });
-  $('inUnits').addEventListener('change', function () {
-    var site = getActiveSite();
-    if (!site) return;
-    var el = $('inUnits');
-    if (String(el.value || '').replace(/[^0-9]/g, '') === '') el.value = String(unitsOf(site));
-  });
+
   $('inContract').addEventListener('input', function () {
     var site = getActiveSite();
     if (!site) return;
@@ -5478,25 +6101,6 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     refreshContractInfo(site);
     clearMsg('infoMsg');
   });
-  $('scopeSeg').addEventListener('click', function (ev) {
-    var btn = ev.target && ev.target.closest ? ev.target.closest('.seg-btn') : null;
-    if (!btn) return;
-    var site = getActiveSite();
-    if (!site) return;
-    var sc = btn.getAttribute('data-scope');
-    if (sc !== 'all' && sc !== 'ceiling' && sc !== 'wall') return;
-    if (normalizeScope(site.scope) === sc) return;
-    site.scope = sc;
-    updateSiteScopeUI(site);
-    applyAutoContractSite(site);
-    persistSite(site);
-    refreshContractInfo(site);
-    clearMsg('infoMsg');
-  });
-  bindSiteRateInput('inRateCeiling', 'ceiling');
-  bindSiteRateInput('inRateWall', 'wall');
-  bindSiteRateInput('inRateRoom', 'roomCeil');
-  bindSiteRateInput('inRateLiving', 'livingCeil');
   $('inMemo').addEventListener('input', function () {
     var site = getActiveSite();
     if (!site) return;
