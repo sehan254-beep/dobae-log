@@ -1,0 +1,5605 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#14181F">
+<meta name="description" content="도배 현장별 총공사비·직원 일당·출근·식대·기타경비·중간정산·순수익을 기록하는 정산장">
+<title>도배 현장 정산장</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="도배정산장">
+
+<!-- 웹폰트: Pretendard CDN (오프라인·차단 시 시스템 폰트로 자동 대체) -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+
+<style>
+:root {
+  --ground: #F6F7F9;
+  --card: #FFFFFF;
+  --fill: #F3F4F6;
+  --text: #111214;
+  --quiet: #6B7078;
+  --faint: #9AA0A8;
+  --key: #000000;
+  --on-key: #FFFFFF;
+  --red: #C8281D;
+  --amber: #B45309;
+  --green: #15803D;
+  --dot-amber: #D97706;
+  --dot-green: #16A34A;
+  --danger: #C8281D;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #101114;
+    --card: #1B1D22;
+    --fill: rgb(255 255 255 / .07);
+    --text: #F4F5F7;
+    --quiet: #B6BAC4;
+    --faint: #7E8490;
+    --key: #F4F5F7;
+    --on-key: #111214;
+    --red: #F87171;
+    --amber: #FBBF24;
+    --green: #4ADE80;
+    --dot-amber: #FBBF24;
+    --dot-green: #4ADE80;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--ground);
+  color: var(--text);
+  font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  font-size: 15px;
+  line-height: 1.4;
+}
+button {
+  font: inherit;
+  color: inherit;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  transition: transform 120ms ease-out, background-color 160ms ease-out, color 160ms ease-out;
+}
+button:active { transform: scale(.97); }
+input { font: inherit; }
+.glyph {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: inline-block;
+  vertical-align: -0.25em;
+}
+
+/* layout */
+.wrap {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+}
+.topbar {
+  padding: 4px 4px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+}
+.topbar h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+/* backup / restore / csv */
+.top-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.top-btn {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px rgb(127 127 127 / .18);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.top-btn .glyph { width: 16px; height: 16px; }
+.restore-box {
+  margin: 0 0 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1.5px var(--amber);
+}
+.restore-title { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
+.restore-text { margin: 0 0 10px; font-size: 13px; color: var(--quiet); line-height: 1.45; }
+.restore-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.msg.backup-msg { margin: -4px 4px 12px; }
+.layout { display: flex; flex-direction: column; gap: 12px; }
+.main-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.side-col { display: contents; }
+.card { background: var(--card); border-radius: 20px; padding: 16px; }
+
+/* hero summary */
+.hero {
+  border-radius: 20px;
+  padding: 20px 18px 18px;
+  color: #FFFFFF;
+  background: #14181F url("hero-bg.svg") center / cover no-repeat;
+  overflow: hidden;
+  --dot-amber: #FBBF24;
+  --dot-green: #4ADE80;
+}
+.hero-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgb(255 255 255 / .72);
+}
+.hero-total {
+  margin-top: 6px;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.hero-unit {
+  font-size: 0.6em;
+  font-weight: 600;
+  color: rgb(255 255 255 / .72);
+}
+.hero-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+.hero-stat {
+  background: rgb(255 255 255 / .12);
+  border-radius: 12px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+.hero-k {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: rgb(255 255 255 / .72);
+}
+.hero-v {
+  margin-top: 4px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hero-break {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: rgb(255 255 255 / .72);
+}
+.hero-break-v { color: #FFFFFF; font-weight: 600; }
+
+/* dots */
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+}
+.dot.paid { background: var(--dot-green); }
+.dot.unpaid { background: var(--dot-amber); }
+
+/* month nav */
+.month-card { padding: 8px; }
+.month-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--text);
+}
+.icon-btn .glyph { width: 22px; height: 22px; }
+.month-btn {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scope-chip {
+  flex: none;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+/* chips */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.chip[aria-pressed="true"] { background: var(--key); color: var(--on-key); font-weight: 600; }
+
+/* add button */
+.add-row { display: flex; }
+.btn-add {
+  flex: 1;
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--key);
+  color: var(--on-key);
+  font-size: 16px;
+  font-weight: 700;
+}
+.btn-add .glyph { width: 19px; height: 19px; }
+
+/* site list */
+.card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.card-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.card-count { font-size: 12.5px; color: var(--quiet); }
+.filter-chips { margin: 0 0 10px; }
+.site-list { display: flex; flex-direction: column; gap: 8px; }
+.site-row {
+  position: relative;
+  background: var(--fill);
+  border-radius: 12px;
+  min-width: 0;
+}
+.site-main {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 12px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.site-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-right: 88px;
+}
+.site-name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.site-name.none { color: var(--quiet); font-weight: 500; }
+.site-meta {
+  font-size: 12.5px;
+  color: var(--quiet);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.site-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+  margin-top: 10px;
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.stat-k {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--quiet);
+}
+.stat-v {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stat-v .u { font-size: 10.5px; font-weight: 500; margin-left: 1px; }
+.stat-v.pos { color: var(--green); }
+.stat-v.neg { color: var(--red); }
+.status-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-height: 44px;
+  min-width: 82px;
+  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.status-btn.unpaid { color: var(--amber); }
+.status-btn.paid { color: var(--green); }
+.empty {
+  margin: 2px 0;
+  font-size: 13.5px;
+  color: var(--quiet);
+  line-height: 1.5;
+}
+
+/* row settlement line */
+.site-settle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--quiet);
+  line-height: 1.4;
+}
+.site-settle-info { min-width: 0; }
+.site-settle-net { font-weight: 700; color: var(--text); white-space: nowrap; }
+.site-settle-net.pos { color: var(--green); }
+.site-settle-net.neg { color: var(--red); }
+
+/* row progress */
+.row-prog { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+.row-prog-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.row-prog-pct { font-size: 13px; font-weight: 700; letter-spacing: -0.01em; }
+.row-prog-sub { font-size: 11.5px; color: var(--quiet); line-height: 1.4; }
+.row-prog-days { font-size: 11.5px; font-weight: 600; color: var(--quiet); line-height: 1.4; }
+.row-bar { display: block; height: 6px; border-radius: 999px; background: var(--card); overflow: hidden; }
+.row-fill { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--key); }
+
+/* site progress */
+.prog-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+.prog-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.prog-label { font-size: 13px; font-weight: 600; color: var(--text); }
+.prog-pct { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.prog-bar { display: block; height: 8px; border-radius: 999px; background: var(--card); overflow: hidden; }
+.prog-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: var(--key);
+  transition: width 180ms ease-out;
+}
+.prog-sub { font-size: 12.5px; color: var(--quiet); line-height: 1.45; }
+.prog-days { font-size: 13px; font-weight: 600; color: var(--text); line-height: 1.45; margin-top: 2px; }
+.prog-nets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 2px; }
+.prog-net { min-width: 0; }
+.prog-net-k { font-size: 12px; color: var(--quiet); line-height: 1.35; }
+.prog-net-k .opt { display: block; font-size: 11.5px; }
+.prog-net-v {
+  margin-top: 2px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.prog-net-v.pos { color: var(--green); }
+.prog-net-v.neg { color: var(--red); }
+
+/* today card + work progress */
+.today-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+.today-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.today-k { font-size: 12.5px; font-weight: 500; color: var(--quiet); }
+.today-net {
+  margin-top: 4px;
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.today-net-v.pos { color: var(--green); }
+.today-net-v.neg { color: var(--red); }
+.today-net-u { font-size: 0.6em; font-weight: 600; color: var(--quiet); }
+.today-right { flex: none; text-align: right; }
+.today-pct { margin-top: 4px; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.today-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.today-stat { min-width: 0; }
+.today-v {
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.work-section { margin-bottom: 20px; }
+.work-list { display: flex; flex-direction: column; gap: 8px; }
+.work-block { background: var(--fill); border-radius: 12px; padding: 10px; }
+.work-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.work-who { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.work-name { font-size: 15px; font-weight: 600; }
+.work-rate { font-size: 12px; color: var(--quiet); }
+.work-amt { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.work-ctrl {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 58px 52px;
+  gap: 6px;
+  margin-top: 8px;
+}
+.work-btn {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.work-count { position: relative; min-width: 0; }
+.work-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 36px 8px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 15px;
+  text-align: right;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.work-input:focus { box-shadow: 0 0 0 2px var(--key); }
+.work-count .suffix { right: 8px; font-size: 12px; }
+.work-quick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 10px; }
+.btn-work-all {
+  min-height: 46px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--key);
+  color: var(--on-key);
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.btn-work-all .glyph { width: 18px; height: 18px; }
+.btn-work-reset {
+  min-height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* panel (bottom sheet on phone, side card on wide) */
+.panel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  max-height: 88vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 20px 20px 0 0;
+  background: var(--card);
+  box-shadow: 0 8px 28px rgb(0 0 0 / .14);
+  padding: 16px 16px calc(18px + env(safe-area-inset-bottom));
+  transform: translateY(105%);
+  visibility: hidden;
+  transition: transform 180ms ease-out, visibility 0s linear 180ms;
+}
+.panel.open {
+  transform: translateY(0);
+  visibility: visible;
+  transition: transform 180ms ease-out;
+}
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.panel-date {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  word-break: break-word;
+}
+.panel-sub {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--quiet);
+}
+.scrim {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 35;
+  background: rgb(0 0 0 / .42);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease-out;
+}
+.scrim.open { opacity: 1; pointer-events: auto; }
+body.sheet-open { overflow: hidden; }
+
+/* fields */
+.field { min-width: 0; }
+.field + .field { margin-top: 16px; }
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+.field-grid + .field { margin-top: 16px; }
+.field-grid .field + .field { margin-top: 0; }
+.label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.opt { color: var(--quiet); font-weight: 500; }
+.hint {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--quiet);
+  line-height: 1.45;
+}
+.hint.rate-hint { margin: 8px 0 16px; }
+.input {
+  width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.3;
+  outline: none;
+}
+.input::placeholder { color: var(--faint); }
+.input:focus { box-shadow: 0 0 0 2px var(--key); }
+input[type="date"] { display: block; min-width: 0; }
+input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
+.money-input { position: relative; }
+.money-input .input { padding-right: 42px; }
+.suffix {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 14px;
+  color: var(--quiet);
+  pointer-events: none;
+}
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.seg-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.seg-btn {
+  min-height: 46px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.seg-btn[aria-pressed="true"] { background: var(--key); color: var(--on-key); }
+
+/* detail calc box */
+.calc-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+.calc-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.calc-v { font-size: 13px; font-weight: 600; color: var(--text); }
+.calc-net { margin-top: 6px; align-items: baseline; }
+.calc-net-label { font-size: 14px; font-weight: 600; color: var(--text); }
+.calc-net-v { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
+.calc-net-v.pos { color: var(--green); }
+.calc-net-v.neg { color: var(--red); }
+.calc-real-net { margin-top: 4px; }
+.calc-real-net .calc-net-label { font-size: 13.5px; }
+.calc-real-net .calc-net-label .opt { display: block; font-size: 11.5px; font-weight: 500; }
+.calc-real-net .calc-net-v { font-size: 19px; }
+
+/* tabs */
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 14px 0 16px;
+}
+.tab-btn {
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.tab-btn[aria-pressed="true"] { background: var(--key); color: var(--on-key); }
+
+/* daily record */
+.day-nav { display: flex; align-items: center; gap: 6px; }
+.date-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  text-align: center;
+  padding: 8px 6px;
+}
+.day-line { margin: 8px 0 12px; }
+.att-list { display: flex; flex-direction: column; gap: 8px; }
+.att-block { background: var(--fill); border-radius: 12px; padding: 12px; }
+.att-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.att-who { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.att-name {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.att-wage { font-size: 12px; color: var(--quiet); }
+.att-gongsu { position: relative; width: 84px; flex: none; }
+.att-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 26px 8px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 15px;
+  text-align: right;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.att-input:focus { box-shadow: 0 0 0 2px var(--key); }
+.att-gongsu .suffix { right: 10px; font-size: 12.5px; }
+.att-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+.att-btn {
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.att-btn[aria-pressed="true"] { background: var(--key); color: var(--on-key); }
+.att-pay { margin-top: 8px; font-size: 12.5px; color: var(--quiet); text-align: right; }
+
+.daily-exp { margin-top: 20px; }
+.etc-block { margin-top: 18px; }
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.section-head .label { margin-bottom: 0; }
+.section-count { font-size: 12.5px; color: var(--quiet); }
+.etc-list, .exp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.etc-list:empty, .exp-list:empty { display: none; }
+.etc-item, .exp-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 4px 5px 12px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+.etc-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.etc-label.none { color: var(--quiet); font-weight: 500; }
+.etc-amount { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.exp-del {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--quiet);
+}
+.exp-del .glyph { width: 18px; height: 18px; }
+.exp-add-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+.btn-add-exp {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.btn-add-exp .glyph { width: 18px; height: 18px; }
+.etc-empty { margin-top: 8px; }
+
+/* staff */
+.staff-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px;
+  gap: 8px;
+}
+.staff-add .money-input .input { padding-right: 32px; }
+.staff-add .suffix { right: 10px; font-size: 12.5px; }
+.preset-block { margin-top: 16px; }
+.preset-block .label { margin-bottom: 8px; }
+.staff-section { margin-top: 20px; }
+.staff-list { display: flex; flex-direction: column; gap: 8px; }
+.staff-row { background: var(--fill); border-radius: 12px; padding: 8px; }
+.staff-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 122px 44px;
+  gap: 6px;
+  align-items: center;
+}
+.staff-row .input {
+  min-height: 44px;
+  padding: 8px 10px;
+  background: var(--card);
+  font-size: 15px;
+}
+.staff-row .money-input .input { padding-right: 30px; }
+.staff-row .suffix { right: 10px; font-size: 12.5px; }
+.row-confirm { margin-top: 8px; background: var(--card); }
+.staff-sum { display: flex; flex-direction: column; gap: 6px; }
+.sum-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+.sum-who { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sum-name {
+  font-size: 14.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sum-sub { font-size: 12px; color: var(--quiet); }
+.sum-amt { font-size: 14.5px; font-weight: 700; white-space: nowrap; }
+.sum-total .sum-name { font-weight: 700; }
+
+/* wage history & editors */
+.staff-sub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 0 2px;
+}
+.staff-cur-wage { font-size: 12.5px; color: var(--quiet); }
+.staff-wage-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.wage-hist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.wage-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0 0 12px;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wage-chip.base {
+  padding: 0 12px;
+  background: transparent;
+  color: var(--quiet);
+  font-weight: 500;
+}
+.wage-chip-del {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--quiet);
+}
+.wage-chip-del .glyph { width: 14px; height: 14px; }
+.wage-editor {
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--card);
+}
+.wage-editor .field + .field { margin-top: 10px; }
+.wage-editor .label { margin-bottom: 6px; }
+.wage-editor .input {
+  min-height: 44px;
+  background: var(--fill);
+  font-size: 15px;
+}
+.wage-editor .money-input .input { padding-right: 34px; }
+.wage-editor .suffix { right: 12px; font-size: 12.5px; }
+.wage-mode-seg .seg-btn {
+  min-height: 46px;
+  padding: 4px 6px;
+  font-size: 13px;
+  line-height: 1.25;
+  white-space: normal;
+}
+.wage-editor-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--quiet);
+  line-height: 1.45;
+}
+.wage-editor-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.wage-editor-actions .btn-primary { min-height: 46px; font-size: 15px; }
+.wage-editor-actions .btn-sub { background: var(--fill); }
+.sum-wage {
+  margin-top: 1px;
+  font-size: 11.5px;
+  color: var(--quiet);
+  line-height: 1.4;
+}
+
+/* daily day wage */
+.att-wage-tag {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: 1px;
+}
+.att-pay-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+.att-pay-row .att-pay { margin-top: 0; }
+.att-wage-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.att-wage-btn[aria-expanded="true"] { background: var(--key); color: var(--on-key); }
+.day-wage-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-top: 8px;
+}
+.day-wage-edit .input {
+  min-height: 44px;
+  background: var(--card);
+  font-size: 15px;
+}
+.day-wage-edit .money-input .input { padding-right: 30px; }
+.day-wage-edit .suffix { right: 10px; font-size: 12.5px; }
+.day-wage-edit .btn-sub { background: var(--card); padding: 0 12px; white-space: nowrap; }
+.day-wage-hint { margin: 6px 0 0; font-size: 12px; color: var(--quiet); line-height: 1.45; }
+
+/* interim settlement */
+.settle-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--fill);
+  margin-bottom: 10px;
+}
+.settle-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.settle-k { font-size: 12.5px; color: var(--quiet); line-height: 1.35; min-width: 0; }
+.settle-k .opt { display: block; font-size: 11.5px; }
+.settle-v {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  white-space: nowrap;
+  flex: none;
+}
+.settle-deduct .settle-k { color: var(--quiet); }
+.settle-deduct .settle-v { color: var(--text); }
+.settle-take {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--card);
+}
+.settle-take-k { font-size: 12.5px; font-weight: 600; color: var(--text); line-height: 1.35; }
+.settle-take-k .opt { display: block; font-size: 11.5px; font-weight: 500; color: var(--quiet); }
+.settle-take-v {
+  margin-top: 2px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--text);
+}
+.settle-take-v.pos { color: var(--green); }
+.settle-take-v.neg { color: var(--red); }
+.settle-sub .settle-k { font-size: 12px; }
+.settle-sub .settle-v { font-size: 12.5px; font-weight: 600; }
+.settle-hint {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--quiet);
+  line-height: 1.45;
+}
+.settle-hint span { font-weight: 600; color: var(--text); }
+.settle-preview {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--fill);
+  font-size: 13px;
+  color: var(--quiet);
+  line-height: 1.5;
+}
+.settle-preview-take { font-size: 14px; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
+.settle-preview-take.pos { color: var(--green); }
+.settle-preview-take.neg { color: var(--red); }
+.settle-list { display: flex; flex-direction: column; gap: 6px; }
+.settle-list:empty { display: none; }
+.settle-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 4px 6px 12px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+.settle-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.settle-top { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.settle-date { font-size: 12px; color: var(--quiet); flex: none; }
+.settle-name {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.settle-memo {
+  font-size: 12px;
+  color: var(--quiet);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.settle-amt { font-size: 14px; font-weight: 700; white-space: nowrap; flex: none; }
+.settle-empty { margin-top: 8px; }
+.settle-block .field-grid { margin-top: 10px; }
+.settle-block .field-grid + .field { margin-top: 10px; }
+.settle-block .field + .field { margin-top: 10px; }
+
+/* allocation */
+.alloc-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+.alloc-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.alloc-l { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.alloc-name { font-size: 13px; color: var(--quiet); line-height: 1.35; }
+.alloc-per { font-size: 12px; color: var(--quiet); }
+.alloc-line .calc-v { flex: none; white-space: nowrap; }
+.alloc-sub { padding-left: 14px; }
+
+.msg { margin: 12px 0 0; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.msg.err { color: var(--red); }
+.msg.ok { color: var(--green); }
+.msg:empty { display: none; }
+.actions { margin-top: 16px; }
+.btn-primary {
+  width: 100%;
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--key);
+  color: var(--on-key);
+  font-size: 16px;
+  font-weight: 700;
+}
+.btn-primary .glyph { width: 19px; height: 19px; }
+.btn-delete {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--red);
+  font-size: 14px;
+  font-weight: 600;
+}
+.btn-delete .glyph { width: 18px; height: 18px; }
+.confirm-box {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+.confirm-text { margin: 0 0 10px; font-size: 13.5px; }
+.confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn-sub {
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.btn-danger {
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--danger);
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+@media (min-width: 560px) {
+  .stat-v { font-size: 15px; }
+  .stat-v .u { font-size: 11.5px; }
+}
+
+@media (min-width: 880px) {
+  .wrap { padding: 24px 24px 40px; }
+  .topbar { padding: 0 2px 14px; }
+  .topbar h1 { font-size: 20px; }
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 372px;
+    gap: 16px;
+    align-items: start;
+  }
+  .main-col { gap: 16px; }
+  .side-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    position: sticky;
+    top: 20px;
+  }
+  .panel {
+    position: static;
+    visibility: visible;
+    transform: none;
+    transition: none;
+    display: none;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    border-radius: 20px;
+    box-shadow: none;
+    padding: 20px;
+  }
+  .panel.has-site { display: block; }
+  .scrim { display: none; }
+  body.sheet-open { overflow: auto; }
+}
+</style>
+</head>
+<body>
+<!-- 인라인 SVG 아이콘 (외부 아이콘 스프라이트 없이 자체 포함) -->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="glyph-chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="glyph-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></symbol>
+    <symbol id="glyph-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="glyph-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+    <symbol id="glyph-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></symbol>
+    <symbol id="glyph-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="glyph-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></symbol>
+    <symbol id="glyph-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="glyph-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></symbol>
+    <symbol id="glyph-sheet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h8M8 9h2"/></symbol>
+  </defs>
+</svg>
+<div class="wrap">
+  <header class="topbar">
+    <h1>도배 현장 정산장</h1>
+    <div class="top-actions" role="group" aria-label="데이터 백업·복원·정산서 내보내기">
+      <button type="button" class="top-btn" id="btnBackup" title="모든 현장 데이터를 JSON 파일로 백업">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-download"></use></svg>
+        <span>백업</span>
+      </button>
+      <button type="button" class="top-btn" id="btnRestore" title="백업 JSON 파일 불러오기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-upload"></use></svg>
+        <span>불러오기</span>
+      </button>
+      <button type="button" class="top-btn" id="btnCsv" title="현재 기간의 현장 정산서를 CSV(엑셀)로 다운로드">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-sheet"></use></svg>
+        <span>정산서 CSV</span>
+      </button>
+      <input type="file" id="restoreFile" accept="application/json,.json" hidden aria-label="백업 파일 선택">
+    </div>
+  </header>
+
+  <p class="msg backup-msg" id="backupMsg" role="status" aria-live="polite"></p>
+
+  <div class="restore-box" id="restoreBox" hidden>
+    <p class="restore-title" id="restoreTitle">백업 파일을 불러올까요?</p>
+    <p class="restore-text" id="restoreText"></p>
+    <div class="restore-actions">
+      <button type="button" class="btn-sub" id="btnRestoreCancel">취소</button>
+      <button type="button" class="btn-primary" id="btnRestoreApply" style="min-height:44px">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-check"></use></svg>
+        <span>불러오기</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="main-col">
+      <section class="hero" aria-label="정산 요약">
+        <div class="hero-label" id="heroLabel">이번 달 내 순수익</div>
+        <div class="hero-total"><span id="sumNet">0</span><span class="hero-unit">원</span></div>
+        <div class="hero-grid">
+          <div class="hero-stat">
+            <div class="hero-k">총공사비</div>
+            <div class="hero-v"><span id="sumContract">0</span>원</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-k">총지출</div>
+            <div class="hero-v"><span id="sumExpense">0</span>원</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-k"><span class="dot unpaid"></span>미수금</div>
+            <div class="hero-v"><span id="sumUnpaid">0</span>원</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-k"><span class="dot paid"></span>입금완료</div>
+            <div class="hero-v"><span id="sumPaid">0</span>원</div>
+          </div>
+        </div>
+        <div class="hero-break">
+          <span>인건비 <span class="hero-break-v" id="sumLabor">0</span>원</span>
+          <span>식대 <span class="hero-break-v" id="sumMeal">0</span>원</span>
+          <span>기타 <span class="hero-break-v" id="sumEtc">0</span>원</span>
+        </div>
+      </section>
+
+      <section class="card month-card" aria-label="기간 선택">
+        <div class="month-row">
+          <button type="button" class="icon-btn" id="btnPrev" aria-label="이전 달">
+            <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-left"></use></svg>
+          </button>
+          <button type="button" class="month-btn" id="monthBtn" title="이번 달로 이동"><span id="monthLabel">2026년 12월</span></button>
+          <button type="button" class="icon-btn" id="btnNext" aria-label="다음 달">
+            <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>
+          </button>
+          <button type="button" class="chip scope-chip" id="btnAll" aria-pressed="false" aria-label="전체 기간 보기">전체 기간</button>
+        </div>
+      </section>
+
+      <div class="add-row">
+        <button type="button" class="btn-add" id="btnAddSite">
+          <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>
+          <span>새 현장 추가</span>
+        </button>
+      </div>
+
+      <section class="card list-card" aria-label="현장 목록">
+        <div class="card-head">
+          <h2>현장</h2>
+          <span class="card-count" id="listCount"></span>
+        </div>
+        <div class="chips filter-chips" id="filterChips" role="group" aria-label="정산 상태 필터">
+          <button type="button" class="chip" data-filter="active">진행중</button>
+          <button type="button" class="chip" data-filter="done">정산완료</button>
+          <button type="button" class="chip" data-filter="all">전체</button>
+        </div>
+        <div class="site-list" id="siteList"></div>
+        <p class="empty" id="listEmpty">아직 등록한 현장이 없어요. ‘+ 새 현장 추가’로 첫 현장을 넣어 보세요.</p>
+      </section>
+    </div>
+
+    <div class="side-col">
+      <section class="card panel" id="panel" aria-label="현장 상세">
+        <header class="panel-head">
+          <div>
+            <div class="panel-date" id="panelTitle">새 현장</div>
+            <div class="panel-sub" id="panelSub">새 현장 등록</div>
+          </div>
+          <button type="button" class="icon-btn" id="btnClosePanel" aria-label="닫기">
+            <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+          </button>
+        </header>
+
+        <!-- 새 현장 -->
+        <div id="newView" hidden>
+          <div class="field">
+            <label class="label" for="inNewName">현장명</label>
+            <input class="input" id="inNewName" type="text" maxlength="40" autocomplete="off" placeholder="예: 해운대 신축 3세대">
+          </div>
+          <div class="field">
+            <label class="label" for="inNewDate">시작일</label>
+            <input class="input" id="inNewDate" type="date">
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label class="label" for="inNewPyeongs">평수 <span class="opt">(평)</span></label>
+              <div class="money-input">
+                <input class="input" id="inNewPyeongs" type="text" inputmode="decimal" autocomplete="off" placeholder="0">
+                <span class="suffix">평</span>
+              </div>
+            </div>
+            <div class="field">
+              <label class="label" for="inNewUnit">평단가 <span class="opt">(원)</span></label>
+              <div class="money-input">
+                <input class="input" id="inNewUnit" type="text" inputmode="numeric" autocomplete="off" placeholder="0">
+                <span class="suffix">원</span>
+              </div>
+            </div>
+          </div>
+          <div class="field">
+            <label class="label" for="inNewUnits">세대수 <span class="opt">(세대)</span></label>
+            <div class="money-input">
+              <input class="input" id="inNewUnits" type="text" inputmode="numeric" autocomplete="off" placeholder="1">
+              <span class="suffix">세대</span>
+            </div>
+          </div>
+          <div class="field">
+            <div class="label" id="lblNewScope">작업 범위</div>
+            <div class="seg seg-3" id="newScopeSeg" role="group" aria-labelledby="lblNewScope">
+              <button type="button" class="seg-btn" id="newScopeAll" data-scope="all" aria-pressed="true">전체</button>
+              <button type="button" class="seg-btn" id="newScopeCeiling" data-scope="ceiling" aria-pressed="false">천장만</button>
+              <button type="button" class="seg-btn" id="newScopeWall" data-scope="wall" aria-pressed="false">벽만</button>
+            </div>
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label class="label" for="inNewRateCeiling">천장 <span class="opt">(%)</span></label>
+              <div class="money-input">
+                <input class="input" id="inNewRateCeiling" type="text" inputmode="numeric" autocomplete="off" placeholder="37">
+                <span class="suffix">%</span>
+              </div>
+            </div>
+            <div class="field">
+              <label class="label" for="inNewRateWall">벽 <span class="opt">(%)</span></label>
+              <div class="money-input">
+                <input class="input" id="inNewRateWall" type="text" inputmode="numeric" autocomplete="off" placeholder="69">
+                <span class="suffix">%</span>
+              </div>
+            </div>
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label class="label" for="inNewRateRoom">방천장 <span class="opt">(천장 중 %)</span></label>
+              <div class="money-input">
+                <input class="input" id="inNewRateRoom" type="text" inputmode="numeric" autocomplete="off" placeholder="60">
+                <span class="suffix">%</span>
+              </div>
+            </div>
+            <div class="field">
+              <label class="label" for="inNewRateLiving">거실천장 <span class="opt">(천장 중 %)</span></label>
+              <div class="money-input">
+                <input class="input" id="inNewRateLiving" type="text" inputmode="numeric" autocomplete="off" placeholder="40">
+                <span class="suffix">%</span>
+              </div>
+            </div>
+          </div>
+          <p class="hint rate-hint">기본값은 천장 37% · 방천장 60% · 거실천장 40% · 벽 69%예요. 바꾼 비율은 이 현장에 저장돼요.</p>
+          <div class="field">
+            <label class="label" for="inNewContract">총공사비</label>
+            <div class="money-input">
+              <input class="input" id="inNewContract" type="text" inputmode="numeric" autocomplete="off" placeholder="0">
+              <span class="suffix">원</span>
+            </div>
+            <p class="hint" id="newContractHint">평수·평단가·세대수를 입력하면 자동으로 계산돼요.</p>
+          </div>
+          <div class="field">
+            <label class="label" for="inNewMemo">메모 <span class="opt">(선택)</span></label>
+            <input class="input" id="inNewMemo" type="text" maxlength="80" autocomplete="off" placeholder="예: 101동 거실, 추가 도배">
+          </div>
+          <p class="msg" id="newMsg" role="status" aria-live="polite"></p>
+          <div class="actions">
+            <button type="button" class="btn-primary" id="btnCreateSite">
+              <svg class="glyph" aria-hidden="true"><use href="#glyph-check"></use></svg>
+              <span>현장 만들기</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 현장 상세 -->
+        <div id="siteView" hidden>
+          <div class="prog-box" aria-live="polite">
+            <div class="prog-top">
+              <span class="prog-label">현장 누적 진행도</span>
+              <span class="prog-pct" id="progPct">0.0%</span>
+            </div>
+            <div class="prog-bar" aria-hidden="true"><span class="prog-fill" id="progFill"></span></div>
+            <div class="prog-sub" id="progSub">방천장 0/1 · 거실천장 0/1 · 벽 0/1세대</div>
+            <div class="prog-days" id="progDays">총 근무 0일 · 누적 0공</div>
+            <div class="prog-nets">
+              <div class="prog-net">
+                <div class="prog-net-k">현재 순수익 <span class="opt">누적 작업금액 기준</span></div>
+                <div class="prog-net-v" id="progNowNet">0원</div>
+              </div>
+              <div class="prog-net">
+                <div class="prog-net-k">예상 순수익 <span class="opt">총공사비 기준</span></div>
+                <div class="prog-net-v" id="progExpectNet">0원</div>
+              </div>
+            </div>
+          </div>
+          <div class="calc-box" aria-live="polite">
+            <div class="calc-row"><span>총공사비</span><span class="calc-v" id="calcContract">0원</span></div>
+            <div class="calc-row"><span>입금액</span><span class="calc-v" id="calcPaidAmount">0원</span></div>
+            <div class="calc-row"><span>남은 잔금</span><span class="calc-v" id="calcRemaining">0원</span></div>
+            <div class="calc-row"><span>직원 인건비</span><span class="calc-v" id="calcLabor">0원</span></div>
+            <div class="calc-row"><span>식대</span><span class="calc-v" id="calcMeal">0원</span></div>
+            <div class="calc-row"><span>기타경비</span><span class="calc-v" id="calcEtc">0원</span></div>
+            <div class="calc-row"><span>총지출</span><span class="calc-v" id="calcExpense">0원</span></div>
+            <div class="calc-row calc-net calc-real-net" id="calcRealRow" hidden>
+              <span class="calc-net-label">실수령 순수익 <span class="opt">받은 정산금 − 총지출</span></span>
+              <span class="calc-net-v" id="calcRealNet">0원</span>
+            </div>
+            <div class="calc-row calc-net">
+              <span class="calc-net-label">예상 순수익</span>
+              <span class="calc-net-v" id="calcNet">0원</span>
+            </div>
+          </div>
+
+          <div class="tabs" role="group" aria-label="현장 상세 구역">
+            <button type="button" class="tab-btn" id="tabBtnDaily" data-tab="daily" aria-pressed="true">매일 기록</button>
+            <button type="button" class="tab-btn" id="tabBtnStaff" data-tab="staff" aria-pressed="false">직원</button>
+            <button type="button" class="tab-btn" id="tabBtnInfo" data-tab="info" aria-pressed="false">현장 정보</button>
+          </div>
+
+          <!-- 매일 기록 -->
+          <div id="secDaily">
+            <div class="day-nav">
+              <button type="button" class="icon-btn" id="dayPrev" aria-label="이전 날짜">
+                <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-left"></use></svg>
+              </button>
+              <input class="input date-input" id="dayDate" type="date" aria-label="기록 날짜">
+              <button type="button" class="icon-btn" id="dayNext" aria-label="다음 날짜">
+                <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>
+              </button>
+              <button type="button" class="chip" id="dayToday">오늘</button>
+            </div>
+            <p class="hint day-line"><span id="dayMeta"></span> · <span id="dayTotals"></span></p>
+
+            <div class="today-card" aria-live="polite">
+              <div class="today-top">
+                <div>
+                  <div class="today-k">오늘 순수익</div>
+                  <div class="today-net"><span class="today-net-v" id="todayNet">0</span><span class="today-net-u">원</span></div>
+                </div>
+                <div class="today-right">
+                  <div class="today-k">오늘 진행도</div>
+                  <div class="today-pct" id="todayPct">+0.0%</div>
+                </div>
+              </div>
+              <div class="today-grid">
+                <div class="today-stat">
+                  <div class="today-k">오늘 작업금액</div>
+                  <div class="today-v" id="todayWork">0원</div>
+                </div>
+                <div class="today-stat">
+                  <div class="today-k">오늘 지출</div>
+                  <div class="today-v" id="todayExpense">0원</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="work-section">
+              <div class="section-head">
+                <span class="label">오늘 작업 진행도</span>
+                <span class="section-count" id="workUnitsNote"></span>
+              </div>
+              <div class="work-list" id="workList"></div>
+              <div class="work-quick">
+                <button type="button" class="btn-work-all" id="btnWorkAll">
+                  <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>
+                  <span>오늘 1세대 전체 (+1)</span>
+                </button>
+                <button type="button" class="btn-work-reset" id="btnWorkReset">초기화</button>
+              </div>
+            </div>
+
+            <div class="att-list" id="attList"></div>
+            <div id="attEmpty" hidden>
+              <p class="empty">아직 등록된 직원이 없어요. 먼저 이름과 일당을 등록해 주세요.</p>
+              <button type="button" class="btn-add-exp" id="btnGoStaff">
+                <svg class="glyph" aria-hidden="true"><use href="#glyph-user"></use></svg>
+                <span>직원 등록하러 가기</span>
+              </button>
+            </div>
+
+            <div class="daily-exp">
+              <div class="field">
+                <label class="label" for="inMeal">식대 <span class="opt">(이날)</span></label>
+                <div class="money-input">
+                  <input class="input" id="inMeal" type="text" inputmode="numeric" autocomplete="off" placeholder="0">
+                  <span class="suffix">원</span>
+                </div>
+              </div>
+
+              <div class="etc-block">
+                <div class="section-head">
+                  <span class="label">기타경비 <span class="opt">(이날)</span></span>
+                  <span class="section-count" id="etcCount"></span>
+                </div>
+                <div class="etc-list" id="etcList"></div>
+                <p class="empty etc-empty" id="etcEmpty">이날 기타경비가 없어요.</p>
+                <div class="exp-add-grid">
+                  <input class="input" id="inEtcLabel" type="text" maxlength="40" autocomplete="off" placeholder="내용 (예: 풀·부자재)" aria-label="기타경비 내용">
+                  <div class="money-input">
+                    <input class="input" id="inEtcAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="금액" aria-label="기타경비 금액">
+                    <span class="suffix">원</span>
+                  </div>
+                </div>
+                <button type="button" class="btn-add-exp" id="btnAddEtc">
+                  <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>
+                  <span>기타경비 추가</span>
+                </button>
+                <p class="msg" id="dailyMsg" role="status" aria-live="polite"></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 직원 -->
+          <div id="secStaff" hidden>
+            <div class="field">
+              <div class="label">직원 등록 <span class="opt">(이름 · 일당)</span></div>
+              <div class="staff-add">
+                <input class="input" id="inStaffName" type="text" maxlength="20" autocomplete="off" placeholder="이름 (예: 김기사)" aria-label="직원 이름">
+                <div class="money-input">
+                  <input class="input" id="inStaffWage" type="text" inputmode="numeric" autocomplete="off" placeholder="일당" aria-label="직원 일당">
+                  <span class="suffix">원</span>
+                </div>
+              </div>
+              <button type="button" class="btn-add-exp" id="btnAddStaff">
+                <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>
+                <span>직원 추가</span>
+              </button>
+              <p class="msg" id="staffMsg" role="status" aria-live="polite"></p>
+            </div>
+
+            <div class="preset-block" id="presetBlock" hidden>
+              <div class="label">최근 직원 <span class="opt">(눌러서 추가)</span></div>
+              <div class="chips" id="presetChips"></div>
+            </div>
+
+            <div class="staff-section">
+              <div class="section-head">
+                <span class="label">등록된 직원</span>
+                <span class="section-count" id="staffCount"></span>
+              </div>
+              <div class="staff-list" id="staffList"></div>
+              <p class="empty" id="staffEmpty">아직 등록한 직원이 없어요.</p>
+            </div>
+
+            <div class="staff-section">
+              <div class="section-head">
+                <span class="label">직원별 누적</span>
+                <span class="section-count" id="staffSumCount"></span>
+              </div>
+              <div class="staff-sum" id="staffSummary"></div>
+              <p class="empty" id="staffSummaryEmpty">직원을 등록하면 직원별 누적 출근일수와 인건비가 여기에 나와요.</p>
+            </div>
+          </div>
+
+          <!-- 현장 정보 -->
+          <div id="secInfo" hidden>
+            <div class="field">
+              <label class="label" for="inName">현장명</label>
+              <input class="input" id="inName" type="text" maxlength="40" autocomplete="off" placeholder="예: 해운대 신축 3세대">
+            </div>
+            <div class="field">
+              <label class="label" for="inDate">시작일</label>
+              <input class="input" id="inDate" type="date">
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label class="label" for="inPyeongs">평수 <span class="opt">(평)</span></label>
+                <div class="money-input">
+                  <input class="input" id="inPyeongs" type="text" inputmode="decimal" autocomplete="off" placeholder="0">
+                  <span class="suffix">평</span>
+                </div>
+              </div>
+              <div class="field">
+                <label class="label" for="inUnit">평단가 <span class="opt">(원)</span></label>
+                <div class="money-input">
+                  <input class="input" id="inUnit" type="text" inputmode="numeric" autocomplete="off" placeholder="0">
+                  <span class="suffix">원</span>
+                </div>
+              </div>
+            </div>
+            <div class="field">
+              <label class="label" for="inUnits">세대수 <span class="opt">(세대)</span></label>
+              <div class="money-input">
+                <input class="input" id="inUnits" type="text" inputmode="numeric" autocomplete="off" placeholder="1">
+                <span class="suffix">세대</span>
+              </div>
+            </div>
+            <div class="field">
+              <div class="label" id="lblScope">작업 범위</div>
+              <div class="seg seg-3" id="scopeSeg" role="group" aria-labelledby="lblScope">
+                <button type="button" class="seg-btn" id="scopeAll" data-scope="all" aria-pressed="true">전체</button>
+                <button type="button" class="seg-btn" id="scopeCeiling" data-scope="ceiling" aria-pressed="false">천장만</button>
+                <button type="button" class="seg-btn" id="scopeWall" data-scope="wall" aria-pressed="false">벽만</button>
+              </div>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label class="label" for="inRateCeiling">천장 <span class="opt">(%)</span></label>
+                <div class="money-input">
+                  <input class="input" id="inRateCeiling" type="text" inputmode="numeric" autocomplete="off" placeholder="37">
+                  <span class="suffix">%</span>
+                </div>
+              </div>
+              <div class="field">
+                <label class="label" for="inRateWall">벽 <span class="opt">(%)</span></label>
+                <div class="money-input">
+                  <input class="input" id="inRateWall" type="text" inputmode="numeric" autocomplete="off" placeholder="69">
+                  <span class="suffix">%</span>
+                </div>
+              </div>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label class="label" for="inRateRoom">방천장 <span class="opt">(천장 중 %)</span></label>
+                <div class="money-input">
+                  <input class="input" id="inRateRoom" type="text" inputmode="numeric" autocomplete="off" placeholder="60">
+                  <span class="suffix">%</span>
+                </div>
+              </div>
+              <div class="field">
+                <label class="label" for="inRateLiving">거실천장 <span class="opt">(천장 중 %)</span></label>
+                <div class="money-input">
+                  <input class="input" id="inRateLiving" type="text" inputmode="numeric" autocomplete="off" placeholder="40">
+                  <span class="suffix">%</span>
+                </div>
+              </div>
+            </div>
+            <p class="hint rate-hint">비율을 바꾸면 총공사비(자동 계산일 때)와 공정별 배분·1세대 단가가 다시 계산돼요.</p>
+            <div class="field">
+              <label class="label" for="inContract">총공사비</label>
+              <div class="money-input">
+                <input class="input" id="inContract" type="text" inputmode="numeric" autocomplete="off" placeholder="0">
+                <span class="suffix">원</span>
+              </div>
+              <p class="hint" id="contractHint">평수·평단가·세대수를 입력하면 자동으로 계산돼요.</p>
+            </div>
+
+            <div class="field">
+              <div class="label">공정별 배분</div>
+              <div class="alloc-box" aria-live="polite">
+                <div class="alloc-line" id="allocLineCeiling">
+                  <div class="alloc-l"><span class="alloc-name" id="allocCeilName">천장 (37%)</span><span class="alloc-per" id="allocCeilPer">1세대당 0원</span></div>
+                  <span class="calc-v" id="allocCeiling">0원</span>
+                </div>
+                <div class="alloc-line alloc-sub" id="allocLineRoom">
+                  <div class="alloc-l"><span class="alloc-name" id="allocRoomName">방천장 (천장의 60%, 총공사비의 22.2%)</span><span class="alloc-per" id="allocRoomPer">1세대당 0원</span></div>
+                  <span class="calc-v" id="allocRoom">0원</span>
+                </div>
+                <div class="alloc-line alloc-sub" id="allocLineLiving">
+                  <div class="alloc-l"><span class="alloc-name" id="allocLivingName">거실천장 (천장의 40%, 총공사비의 14.8%)</span><span class="alloc-per" id="allocLivingPer">1세대당 0원</span></div>
+                  <span class="calc-v" id="allocLiving">0원</span>
+                </div>
+                <div class="alloc-line" id="allocLineWall">
+                  <div class="alloc-l"><span class="alloc-name" id="allocWallName">벽 (69%)</span><span class="alloc-per" id="allocWallPer">1세대당 0원</span></div>
+                  <span class="calc-v" id="allocWall">0원</span>
+                </div>
+              </div>
+              <p class="hint" id="allocHint">총공사비 기준으로 비율대로 자동 배분돼요.</p>
+            </div>
+
+            <div class="field settle-block">
+              <div class="label">중간정산 <span class="opt">(기성 정산)</span></div>
+              <div class="settle-sum" aria-live="polite">
+                <div class="settle-line">
+                  <span class="settle-k">받은 정산금 <span class="opt" id="settleSumSub">중간정산 입금 합계</span></span>
+                  <span class="settle-v" id="settleSum">0원</span>
+                </div>
+                <div class="settle-line settle-deduct">
+                  <span class="settle-k">− 직원 인건비 <span class="opt">월급</span></span>
+                  <span class="settle-v" id="settleLabor">0원</span>
+                </div>
+                <div class="settle-line settle-deduct">
+                  <span class="settle-k">− 식대 · 기타경비</span>
+                  <span class="settle-v" id="settleMealEtc">0원</span>
+                </div>
+                <div class="settle-take">
+                  <div class="settle-take-k">내가 가져가는 금액 <span class="opt">정산 순수익 · 받은 정산금 − (인건비 + 식대·기타)</span></div>
+                  <div class="settle-take-v" id="settleTake">0원</div>
+                </div>
+                <div class="settle-line settle-sub">
+                  <span class="settle-k">총공사비</span>
+                  <span class="settle-v" id="settleContract">0원</span>
+                </div>
+                <div class="settle-line settle-sub">
+                  <span class="settle-k">남은 잔금 <span class="opt">총공사비 − 받은 정산금</span></span>
+                  <span class="settle-v" id="settleRemaining">0원</span>
+                </div>
+                <p class="settle-hint">남은 잔금은 총공사비에서 받은 정산금을 뺀 금액이에요. 최종 예상 순수익(총공사비 − 총지출) <span id="settleExpect">0원</span>과는 달라요.</p>
+              </div>
+              <div class="settle-list" id="settleList"></div>
+              <p class="empty settle-empty" id="settleEmpty">아직 중간정산 내역이 없어요.</p>
+              <div class="field-grid">
+                <div class="field">
+                  <label class="label" for="inSettleDate">정산 날짜</label>
+                  <input class="input" id="inSettleDate" type="date">
+                </div>
+                <div class="field">
+                  <label class="label" for="inSettleLabel">정산명</label>
+                  <input class="input" id="inSettleLabel" type="text" maxlength="40" autocomplete="off" placeholder="예: 12월 중간정산">
+                </div>
+              </div>
+              <div class="field">
+                <label class="label" for="inSettleAmount">입금액</label>
+                <div class="money-input">
+                  <input class="input" id="inSettleAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="0">
+                  <span class="suffix">원</span>
+                </div>
+                <div class="settle-preview" id="settlePreview" aria-live="polite" hidden>
+                  <span id="settlePreviewText"></span><strong class="settle-preview-take" id="settlePreviewTake"></strong>
+                </div>
+              </div>
+              <div class="field">
+                <label class="label" for="inSettleMemo">메모 <span class="opt">(선택)</span></label>
+                <input class="input" id="inSettleMemo" type="text" maxlength="80" autocomplete="off" placeholder="예: 1차 기성금">
+              </div>
+              <button type="button" class="btn-add-exp" id="btnAddSettle">
+                <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>
+                <span>정산 추가</span>
+              </button>
+              <p class="msg" id="settleMsg" role="status" aria-live="polite"></p>
+            </div>
+
+            <div class="field">
+              <div class="label" id="lblPaid">입금 상태</div>
+              <div class="seg" id="paidSeg" role="group" aria-labelledby="lblPaid">
+                <button type="button" class="seg-btn" id="btnUnpaid">미수</button>
+                <button type="button" class="seg-btn" id="btnPaid">입금완료</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="label" id="lblDone">정산 상태</div>
+              <div class="seg" id="doneSeg" role="group" aria-labelledby="lblDone">
+                <button type="button" class="seg-btn" id="btnActive">진행중</button>
+                <button type="button" class="seg-btn" id="btnDone">정산완료</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="label" for="inMemo">메모 <span class="opt">(선택)</span></label>
+              <input class="input" id="inMemo" type="text" maxlength="80" autocomplete="off" placeholder="예: 101동 거실, 추가 도배">
+            </div>
+
+            <p class="msg" id="infoMsg" role="status" aria-live="polite"></p>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="btn-delete" id="btnDelete">
+              <svg class="glyph" aria-hidden="true"><use href="#glyph-trash"></use></svg>
+              <span>이 현장 삭제</span>
+            </button>
+            <div class="confirm-box" id="deleteConfirm" hidden>
+              <p class="confirm-text">이 현장의 직원·매일 기록·지출을 모두 삭제할까요? 되돌릴 수 없어요.</p>
+              <div class="confirm-actions">
+                <button type="button" class="btn-sub" id="btnDelCancel">취소</button>
+                <button type="button" class="btn-danger" id="btnDelYes">삭제</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<div class="scrim" id="scrim"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var SITE_PREFIX = 'dobae:site:';
+  var PRESET_KEY = 'dobae:setting:staffPresets';
+  var LAST_RATES_KEY = 'dobae:setting:lastRates';
+  var MAX_PRESETS = 20;
+  var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  var DEFAULT_RATES = { ceiling: 37, roomCeil: 60, livingCeil: 40, wall: 69 };
+  var RATE_KEYS = ['ceiling', 'roomCeil', 'livingCeil', 'wall'];
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function ymd(y, m, d) { return y + '-' + pad2(m + 1) + '-' + pad2(d); }
+  function dateToStr(dt) {
+    return dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate());
+  }
+  function todayStr() { return dateToStr(new Date()); }
+  function isValidDate(s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    var p = s.split('-');
+    var y = Number(p[0]), m = Number(p[1]), d = Number(p[2]);
+    if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+    var dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+  }
+  function dateParts(s) {
+    var p = s.split('-');
+    return { y: Number(p[0]), m: Number(p[1]), d: Number(p[2]) };
+  }
+  function shiftDateStr(s, delta) {
+    if (!isValidDate(s)) s = todayStr();
+    var p = dateParts(s);
+    return dateToStr(new Date(p.y, p.m - 1, p.d + delta));
+  }
+  function dateLong(s) {
+    if (!isValidDate(s)) return '';
+    var p = dateParts(s);
+    var wd = WEEKDAYS[new Date(p.y, p.m - 1, p.d).getDay()];
+    return p.y + '년 ' + p.m + '월 ' + p.d + '일 (' + wd + ')';
+  }
+  function dateMetaText(dateStr) {
+    if (!isValidDate(dateStr)) return '날짜 없음';
+    return dateLong(dateStr) + ' 시작';
+  }
+  function fmtShortDate(s) {
+    if (!isValidDate(s)) return '';
+    var p = dateParts(s);
+    return p.m + '/' + p.d;
+  }
+  function round2(n) { return Math.round(n * 100) / 100; }
+  function fmtNum(n) {
+    var v = Math.round(Number(n) || 0);
+    return v.toLocaleString('ko-KR');
+  }
+  function fmtWon(n) { return fmtNum(n) + '원'; }
+  function fmtPyeong(n) {
+    var v = round2(Number(n) || 0);
+    return String(v);
+  }
+  function fmtGongsu(n) {
+    var v = round2(Number(n) || 0);
+    return String(v);
+  }
+  function parseIntLoose(s) {
+    var d = String(s == null ? '' : s).replace(/[^0-9]/g, '');
+    if (!d) return null;
+    var n = parseInt(d, 10);
+    if (!isFinite(n)) return null;
+    return n;
+  }
+  function displayName(site) {
+    var n = site && typeof site.name === 'string' ? site.name.trim() : '';
+    return n || '이름 없는 현장';
+  }
+  function lsGet(key) {
+    try { return window.localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function lsSet(key, value) {
+    try { window.localStorage.setItem(key, value); return true; } catch (e) { return false; }
+  }
+  function lsRemove(key) {
+    try { window.localStorage.removeItem(key); } catch (e) {}
+  }
+  function makeId(prefix) {
+    return prefix + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
+  }
+  function focusEl(el) {
+    try { el.focus(); } catch (e) {}
+  }
+
+  // ---- scope & rates ----
+  function normalizeScope(s) {
+    return (s === 'ceiling' || s === 'wall') ? s : 'all';
+  }
+
+  function normalizeRates(o) {
+    var out = { ceiling: DEFAULT_RATES.ceiling, roomCeil: DEFAULT_RATES.roomCeil, livingCeil: DEFAULT_RATES.livingCeil, wall: DEFAULT_RATES.wall };
+    if (o && typeof o === 'object') {
+      for (var i = 0; i < RATE_KEYS.length; i++) {
+        var k = RATE_KEYS[i];
+        var v = Number(o[k]);
+        if (isFinite(v) && v >= 0) out[k] = round2(Math.min(100, v));
+      }
+    }
+    return out;
+  }
+
+  function cloneRates(r) {
+    var n = normalizeRates(r);
+    return { ceiling: n.ceiling, roomCeil: n.roomCeil, livingCeil: n.livingCeil, wall: n.wall };
+  }
+
+  function fmtRate(n) {
+    return String(round2(Number(n) || 0));
+  }
+
+  function parseRateInput(raw) {
+    var digits = String(raw == null ? '' : raw).replace(/[^0-9]/g, '').slice(0, 3);
+    if (!digits) return null;
+    var n = parseInt(digits, 10);
+    if (!isFinite(n)) return null;
+    if (n > 100) n = 100;
+    return n;
+  }
+
+  function loadLastRates() {
+    var raw = lsGet(LAST_RATES_KEY);
+    if (!raw) return cloneRates(DEFAULT_RATES);
+    try {
+      return normalizeRates(JSON.parse(raw));
+    } catch (e) {
+      return cloneRates(DEFAULT_RATES);
+    }
+  }
+
+  function saveLastRates(rates) {
+    var r = cloneRates(rates);
+    state.lastRates = r;
+    lsSet(LAST_RATES_KEY, JSON.stringify(r));
+  }
+
+  function scopeLabel(scope) {
+    var sc = normalizeScope(scope);
+    if (sc === 'ceiling') return '천장만';
+    if (sc === 'wall') return '벽만';
+    return '전체';
+  }
+
+  // ---- allocation ----
+  function alloc(contract, scope, rates) {
+    var c = Math.round(Number(contract) || 0);
+    var r = normalizeRates(rates);
+    var sc = normalizeScope(scope);
+    if (sc === 'ceiling') {
+      return {
+        ceiling: c,
+        room: Math.round(c * (r.roomCeil / 100)),
+        living: Math.round(c * (r.livingCeil / 100)),
+        wall: 0
+      };
+    }
+    if (sc === 'wall') {
+      return { ceiling: 0, room: 0, living: 0, wall: c };
+    }
+    var ceiling = Math.round(c * (r.ceiling / 100));
+    return {
+      ceiling: ceiling,
+      room: Math.round(ceiling * (r.roomCeil / 100)),
+      living: Math.round(ceiling * (r.livingCeil / 100)),
+      wall: Math.round(c * (r.wall / 100))
+    };
+  }
+
+  // ---- units & work progress ----
+  var WORK_PROCS = [
+    { key: 'roomCeil', label: '방천장' },
+    { key: 'livingCeil', label: '거실천장' },
+    { key: 'wall', label: '벽' }
+  ];
+
+  function visibleWorkProcs(site) {
+    var sc = normalizeScope(site && site.scope);
+    var out = [];
+    for (var i = 0; i < WORK_PROCS.length; i++) {
+      var p = WORK_PROCS[i];
+      if (sc === 'ceiling' && p.key === 'wall') continue;
+      if (sc === 'wall' && p.key !== 'wall') continue;
+      out.push(p);
+    }
+    return out;
+  }
+
+  function unitsOf(site) {
+    var u = Number(site && site.units);
+    if (!isFinite(u) || u < 1) u = 1;
+    return Math.max(1, Math.round(u));
+  }
+
+  // share of the contract attributed to each process, by scope & rates
+  function rateWeights(site) {
+    var r = normalizeRates(site && site.rates);
+    var sc = normalizeScope(site && site.scope);
+    if (sc === 'ceiling') {
+      return { ceiling: 1, roomCeil: r.roomCeil / 100, livingCeil: r.livingCeil / 100, wall: 0 };
+    }
+    if (sc === 'wall') {
+      return { ceiling: 0, roomCeil: 0, livingCeil: 0, wall: 1 };
+    }
+    var c = r.ceiling / 100;
+    return {
+      ceiling: c,
+      roomCeil: c * (r.roomCeil / 100),
+      livingCeil: c * (r.livingCeil / 100),
+      wall: r.wall / 100
+    };
+  }
+
+  function workRates(site) {
+    var c = Math.round(Number(site && site.contract) || 0);
+    var n = unitsOf(site);
+    var w = rateWeights(site);
+    return {
+      ceiling: (c * w.ceiling) / n,
+      roomCeil: (c * w.roomCeil) / n,
+      livingCeil: (c * w.livingCeil) / n,
+      wall: (c * w.wall) / n
+    };
+  }
+
+  function emptyWork() { return { roomCeil: 0, livingCeil: 0, wall: 0 }; }
+
+  function hasWorkValues(w) {
+    if (!w || typeof w !== 'object') return false;
+    return (Number(w.roomCeil) || 0) > 0 || (Number(w.livingCeil) || 0) > 0 || (Number(w.wall) || 0) > 0;
+  }
+
+  function dayWork(site, date) {
+    var rec = site && site.daily ? site.daily[date] : null;
+    var w = (rec && rec.work) ? rec.work : null;
+    var out = emptyWork();
+    if (w) {
+      out.roomCeil = Math.max(0, round2(Number(w.roomCeil) || 0));
+      out.livingCeil = Math.max(0, round2(Number(w.livingCeil) || 0));
+      out.wall = Math.max(0, round2(Number(w.wall) || 0));
+    }
+    return out;
+  }
+
+  function workAmountOf(site, w) {
+    var r = workRates(site);
+    return Math.round(w.roomCeil * r.roomCeil + w.livingCeil * r.livingCeil + w.wall * r.wall);
+  }
+
+  function dayWorkAmount(site, date) {
+    return workAmountOf(site, dayWork(site, date));
+  }
+
+  function workTotals(site) {
+    var out = emptyWork();
+    for (var d in site.daily) {
+      if (!Object.prototype.hasOwnProperty.call(site.daily, d)) continue;
+      var w = dayWork(site, d);
+      out.roomCeil += w.roomCeil;
+      out.livingCeil += w.livingCeil;
+      out.wall += w.wall;
+    }
+    out.roomCeil = round2(out.roomCeil);
+    out.livingCeil = round2(out.livingCeil);
+    out.wall = round2(out.wall);
+    return out;
+  }
+
+  function progressPct(site, room, living, wall) {
+    var n = unitsOf(site);
+    var w = rateWeights(site);
+    var total = w.roomCeil + w.livingCeil + w.wall;
+    if (!(total > 0)) return 0;
+    var v = ((Number(room) || 0) * w.roomCeil + (Number(living) || 0) * w.livingCeil + (Number(wall) || 0) * w.wall) / total / n * 100;
+    if (!isFinite(v) || v < 0) v = 0;
+    return v;
+  }
+
+  function workSubText(site, wt) {
+    var n = unitsOf(site);
+    var sc = normalizeScope(site && site.scope);
+    if (sc === 'ceiling') {
+      return '방천장 ' + fmtQty(wt.roomCeil) + '/' + n + ' · 거실천장 ' + fmtQty(wt.livingCeil) + '/' + n + '세대';
+    }
+    if (sc === 'wall') {
+      return '벽 ' + fmtQty(wt.wall) + '/' + n + '세대';
+    }
+    return '방천장 ' + fmtQty(wt.roomCeil) + '/' + n + ' · 거실천장 ' + fmtQty(wt.livingCeil) + '/' + n + ' · 벽 ' + fmtQty(wt.wall) + '/' + n + '세대';
+  }
+
+  function fmtPct1(v) {
+    var n = Math.round((Number(v) || 0) * 10) / 10;
+    return n.toFixed(1) + '%';
+  }
+
+  function fmtQty(n) {
+    return String(round2(Number(n) || 0));
+  }
+
+  function autoContract(pyeongs, unitPrice, units, scope, rates) {
+    if (pyeongs === null || pyeongs === undefined || unitPrice === null || unitPrice === undefined) return null;
+    var u = Number(units);
+    if (!isFinite(u) || u < 1) u = 1;
+    u = Math.round(u);
+    var base = Number(pyeongs) * Number(unitPrice) * u;
+    var r = normalizeRates(rates);
+    var sc = normalizeScope(scope);
+    if (sc === 'ceiling') return Math.round(base * (r.ceiling / 100));
+    if (sc === 'wall') return Math.round(base * (r.wall / 100));
+    return Math.round(base);
+  }
+
+  // ---- normalization ----
+  function normalizeWageHistory(arr) {
+    var map = {};
+    if (Array.isArray(arr)) {
+      for (var i = 0; i < arr.length; i++) {
+        var h = arr[i];
+        if (!h || typeof h !== 'object') continue;
+        if (!isValidDate(h.from)) continue;
+        var w = Math.round(Number(h.wage));
+        if (!isFinite(w) || w <= 0) continue;
+        map[h.from] = w;
+      }
+    }
+    var keys = [];
+    for (var k in map) {
+      if (Object.prototype.hasOwnProperty.call(map, k)) keys.push(k);
+    }
+    keys.sort();
+    var out = [];
+    for (var j = 0; j < keys.length; j++) out.push({ from: keys[j], wage: map[keys[j]] });
+    return out;
+  }
+
+  function normalizeStaffMember(o) {
+    if (!o || typeof o !== 'object') return null;
+    var name = typeof o.name === 'string' ? o.name : '';
+    var wage = Math.round(Number(o.wage));
+    if (!isFinite(wage) || wage < 0) wage = 0;
+    var id = typeof o.id === 'string' && o.id ? o.id : '';
+    return { id: id, name: name, wage: wage, wageHistory: normalizeWageHistory(o.wageHistory) };
+  }
+
+  function normalizeSettlement(o) {
+    if (!o || typeof o !== 'object') return null;
+    var date = (typeof o.date === 'string' && isValidDate(o.date)) ? o.date : '';
+    var label = typeof o.label === 'string' ? o.label.trim().slice(0, 40) : '';
+    var amount = Math.round(Number(o.amount));
+    if (!isFinite(amount) || amount < 0) amount = 0;
+    if (!label && amount <= 0) return null;
+    var memo = typeof o.memo === 'string' ? o.memo.slice(0, 80) : '';
+    var id = typeof o.id === 'string' && o.id ? o.id : '';
+    return { id: id, date: date, label: label, amount: amount, memo: memo };
+  }
+
+  function normalizeDailyRecord(o) {
+    if (!o || typeof o !== 'object') return null;
+    var att = {};
+    var hasAtt = false;
+    if (o.att && typeof o.att === 'object') {
+      for (var sid in o.att) {
+        if (!Object.prototype.hasOwnProperty.call(o.att, sid)) continue;
+        var g = Number(o.att[sid]);
+        if (isFinite(g) && g > 0) { att[sid] = round2(g); hasAtt = true; }
+      }
+    }
+    var meal = Math.round(Number(o.meal));
+    if (!isFinite(meal) || meal < 0) meal = 0;
+    var wages = {};
+    if (o.wages && typeof o.wages === 'object') {
+      for (var wsid in o.wages) {
+        if (!Object.prototype.hasOwnProperty.call(o.wages, wsid)) continue;
+        var wv = Math.round(Number(o.wages[wsid]));
+        if (isFinite(wv) && wv > 0) wages[wsid] = wv;
+      }
+    }
+    var etc = [];
+    if (Array.isArray(o.etc)) {
+      for (var i = 0; i < o.etc.length; i++) {
+        var e = o.etc[i];
+        if (!e || typeof e !== 'object') continue;
+        var label = typeof e.label === 'string' ? e.label : '';
+        var amount = Math.round(Number(e.amount));
+        if (!isFinite(amount) || amount < 0) amount = 0;
+        if (!label && amount <= 0) continue;
+        etc.push({ label: label, amount: amount });
+      }
+    }
+    if (!hasAtt && meal <= 0 && etc.length === 0 && !hasWorkValues(o.work)) return null;
+    var work = emptyWork();
+    if (o.work && typeof o.work === 'object') {
+      for (var wi = 0; wi < WORK_PROCS.length; wi++) {
+        var wk = WORK_PROCS[wi].key;
+        var wv = Number(o.work[wk]);
+        if (isFinite(wv) && wv > 0) work[wk] = round2(wv);
+      }
+    }
+    return { att: att, meal: meal, etc: etc, work: work, wages: wages };
+  }
+
+  function normalizeSite(id, obj) {
+    if (!obj || typeof obj !== 'object') return null;
+    var name = typeof obj.name === 'string' ? obj.name : '';
+    var date = (typeof obj.date === 'string' && isValidDate(obj.date)) ? obj.date : '';
+    var pyeongs = null;
+    if (typeof obj.pyeongs === 'number' && isFinite(obj.pyeongs) && obj.pyeongs >= 0) pyeongs = round2(obj.pyeongs);
+    var unitPrice = null;
+    if (typeof obj.unitPrice === 'number' && isFinite(obj.unitPrice) && obj.unitPrice >= 0) unitPrice = Math.round(obj.unitPrice);
+    var units = 1;
+    if (typeof obj.units === 'number' && isFinite(obj.units) && obj.units >= 1) units = Math.round(obj.units);
+    else if (typeof obj.units === 'string' && obj.units.trim() !== '') {
+      var un = parseFloat(obj.units);
+      if (isFinite(un) && un >= 1) units = Math.round(un);
+    }
+    var contract = Math.round(Number(obj.contract));
+    if (!isFinite(contract) || contract < 0) contract = 0;
+
+    var staff = [];
+    var seen = {};
+    if (Array.isArray(obj.staff)) {
+      for (var i = 0; i < obj.staff.length; i++) {
+        var st = normalizeStaffMember(obj.staff[i]);
+        if (!st) continue;
+        if (!st.id || seen[st.id]) st.id = makeId('st');
+        if (seen[st.id]) st.id = makeId('st');
+        seen[st.id] = true;
+        staff.push(st);
+      }
+    }
+    var staffIds = {};
+    for (var j = 0; j < staff.length; j++) staffIds[staff[j].id] = true;
+
+    var daily = {};
+    if (obj.daily && typeof obj.daily === 'object') {
+      for (var k in obj.daily) {
+        if (!Object.prototype.hasOwnProperty.call(obj.daily, k)) continue;
+        if (!isValidDate(k)) continue;
+        var rec = normalizeDailyRecord(obj.daily[k]);
+        if (!rec) continue;
+        var att2 = {};
+        var anyAtt = false;
+        for (var sid in rec.att) {
+          if (!Object.prototype.hasOwnProperty.call(rec.att, sid)) continue;
+          if (!staffIds[sid]) continue;
+          att2[sid] = rec.att[sid];
+          anyAtt = true;
+        }
+        rec.att = att2;
+        var wgs2 = {};
+        for (var wsid2 in rec.wages) {
+          if (!Object.prototype.hasOwnProperty.call(rec.wages, wsid2)) continue;
+          if (!staffIds[wsid2]) continue;
+          wgs2[wsid2] = rec.wages[wsid2];
+        }
+        rec.wages = wgs2;
+        if (!anyAtt && rec.meal <= 0 && rec.etc.length === 0 && !hasWorkValues(rec.work)) continue;
+        daily[k] = rec;
+      }
+    }
+
+    var settlements = [];
+    var seenSettle = {};
+    if (Array.isArray(obj.settlements)) {
+      for (var si = 0; si < obj.settlements.length; si++) {
+        var stl = normalizeSettlement(obj.settlements[si]);
+        if (!stl) continue;
+        if (!stl.id || seenSettle[stl.id]) stl.id = makeId('se');
+        seenSettle[stl.id] = true;
+        settlements.push(stl);
+      }
+    }
+
+    return {
+      id: id,
+      name: name,
+      date: date,
+      pyeongs: pyeongs,
+      unitPrice: unitPrice,
+      units: units,
+      contract: contract,
+      contractManual: !!obj.contractManual,
+      scope: normalizeScope(obj.scope),
+      rates: normalizeRates(obj.rates),
+      paid: !!obj.paid,
+      done: !!obj.done,
+      memo: typeof obj.memo === 'string' ? obj.memo : '',
+      settlements: settlements,
+      staff: staff,
+      daily: daily
+    };
+  }
+
+  function loadSites() {
+    var map = {};
+    try {
+      var ls = window.localStorage;
+      for (var i = 0; i < ls.length; i++) {
+        var k = ls.key(i);
+        if (!k || k.indexOf(SITE_PREFIX) !== 0) continue;
+        var id = k.slice(SITE_PREFIX.length);
+        if (!id) continue;
+        try {
+          var obj = JSON.parse(ls.getItem(k));
+          var site = normalizeSite(id, obj);
+          if (site) map[id] = site;
+        } catch (err) {}
+      }
+    } catch (e) {}
+    return map;
+  }
+
+  function loadPresets() {
+    var out = [];
+    var raw = lsGet(PRESET_KEY);
+    if (!raw) return out;
+    try {
+      var arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return out;
+      var seen = {};
+      for (var i = 0; i < arr.length && out.length < MAX_PRESETS; i++) {
+        var p = arr[i];
+        if (!p || typeof p !== 'object') continue;
+        var name = typeof p.name === 'string' ? p.name.trim().slice(0, 20) : '';
+        if (!name || seen[name]) continue;
+        var wage = Math.round(Number(p.dailyWage));
+        if (!isFinite(wage) || wage < 0) wage = 0;
+        seen[name] = true;
+        out.push({ name: name, dailyWage: wage });
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  var startDate = new Date();
+  var state = {
+    todayKey: todayStr(),
+    viewYear: startDate.getFullYear(),
+    viewMonth: startDate.getMonth(),
+    scope: 'month',
+    filter: 'all',
+    sites: loadSites(),
+    presets: loadPresets(),
+    lastRates: loadLastRates(),
+    activeSiteId: null,
+    newSite: null,
+    tab: 'daily',
+    day: todayStr(),
+    pendingStaffDelete: null,
+    staffWageEdit: null,
+    dayWageEditSid: null,
+    pendingRestore: null
+  };
+
+  function $(id) { return document.getElementById(id); }
+
+  function savePresets() {
+    var out = [];
+    for (var i = 0; i < state.presets.length; i++) {
+      out.push({ name: state.presets[i].name, dailyWage: state.presets[i].dailyWage });
+    }
+    lsSet(PRESET_KEY, JSON.stringify(out));
+  }
+
+  function rememberPreset(name, wage) {
+    name = String(name || '').trim().slice(0, 20);
+    if (!name) return;
+    wage = Math.round(Number(wage) || 0);
+    if (!isFinite(wage) || wage < 0) wage = 0;
+    var list = state.presets;
+    var idx = -1;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].name === name) { idx = i; break; }
+    }
+    if (idx !== -1) list.splice(idx, 1);
+    list.unshift({ name: name, dailyWage: wage });
+    if (list.length > MAX_PRESETS) list.length = MAX_PRESETS;
+    savePresets();
+  }
+
+  function forgetPreset(name) {
+    name = String(name || '').trim();
+    var list = state.presets;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].name === name) {
+        list.splice(i, 1);
+        savePresets();
+        return;
+      }
+    }
+  }
+
+  // ---- wage lookup & settlement balance ----
+  function findStaff(site, sid) {
+    if (!site || !site.staff) return null;
+    for (var i = 0; i < site.staff.length; i++) {
+      if (site.staff[i].id === sid) return site.staff[i];
+    }
+    return null;
+  }
+
+  function getScheduledStaffWage(staff, date) {
+    if (!staff) return 0;
+    var d = isValidDate(date) ? date : todayStr();
+    var hist = staff.wageHistory;
+    if (hist && hist.length) {
+      var best = null;
+      for (var i = 0; i < hist.length; i++) {
+        var h = hist[i];
+        if (!h || !isValidDate(h.from)) continue;
+        if (h.from <= d && (!best || h.from >= best.from)) best = h;
+      }
+      if (best) {
+        var bw = Math.round(Number(best.wage));
+        if (isFinite(bw) && bw > 0) return bw;
+      }
+    }
+    return Math.max(0, Math.round(Number(staff.wage) || 0));
+  }
+
+  function getDayWageOverride(site, staff, date) {
+    if (!staff || !site || !site.daily) return null;
+    var rec = site.daily[date];
+    if (!rec || !rec.wages) return null;
+    if (!Object.prototype.hasOwnProperty.call(rec.wages, staff.id)) return null;
+    var v = Math.round(Number(rec.wages[staff.id]));
+    return (isFinite(v) && v > 0) ? v : null;
+  }
+
+  function getStaffWage(site, staff, date) {
+    if (!staff) return 0;
+    var d = isValidDate(date) ? date : todayStr();
+    var ov = getDayWageOverride(site, staff, d);
+    if (ov !== null) return ov;
+    return getScheduledStaffWage(staff, d);
+  }
+
+  function latestStaffWage(site, staff) {
+    return getStaffWage(site, staff, todayStr());
+  }
+
+  function wageBaseStart(site) {
+    var best = '';
+    if (site && isValidDate(site.date)) best = site.date;
+    if (site && site.daily) {
+      for (var d in site.daily) {
+        if (!Object.prototype.hasOwnProperty.call(site.daily, d)) continue;
+        if (!isValidDate(d)) continue;
+        if (!best || d < best) best = d;
+      }
+    }
+    return best;
+  }
+
+  function settlementSum(site) {
+    var sum = 0;
+    if (site && Array.isArray(site.settlements)) {
+      for (var i = 0; i < site.settlements.length; i++) {
+        sum += Math.max(0, Math.round(Number(site.settlements[i].amount) || 0));
+      }
+    }
+    return sum;
+  }
+
+  function hasSettlement(site) {
+    if (!site) return false;
+    if (site.paid === true) return true;
+    return Array.isArray(site.settlements) && site.settlements.length > 0;
+  }
+
+  function siteBalance(site) {
+    var contract = Math.max(0, Math.round(Number(site && site.contract) || 0));
+    var sum = settlementSum(site);
+    var paid = !!(site && site.paid);
+    if (paid) return { contract: contract, sum: sum, paidAmount: contract, remaining: 0, paid: true };
+    return {
+      contract: contract,
+      sum: sum,
+      paidAmount: Math.min(contract, sum),
+      remaining: Math.max(0, contract - sum),
+      paid: false
+    };
+  }
+
+  // ---- stats ----
+  function computeStaffStats(site) {
+    var stats = {};
+    var byId = {};
+    for (var i = 0; i < site.staff.length; i++) {
+      var m = site.staff[i];
+      byId[m.id] = m;
+      stats[m.id] = { gongsu: 0, days: 0, labor: 0 };
+    }
+    for (var d in site.daily) {
+      if (!Object.prototype.hasOwnProperty.call(site.daily, d)) continue;
+      var rec = site.daily[d];
+      if (!rec || !rec.att) continue;
+      for (var sid in rec.att) {
+        if (!Object.prototype.hasOwnProperty.call(rec.att, sid)) continue;
+        var g = Number(rec.att[sid]) || 0;
+        if (!(g > 0)) continue;
+        var st = byId[sid];
+        if (!st) continue;
+        stats[sid].gongsu = round2(stats[sid].gongsu + g);
+        stats[sid].days += 1;
+        stats[sid].labor += Math.round(getStaffWage(site, st, d) * g);
+      }
+    }
+    var total = 0;
+    for (var id in stats) {
+      if (Object.prototype.hasOwnProperty.call(stats, id)) total += stats[id].labor;
+    }
+    return { stats: stats, totalLabor: total };
+  }
+
+  // ---- work days & gongsu ----
+  function workDaysOf(site) {
+    var days = 0;
+    var gongsu = 0;
+    for (var d in site.daily) {
+      if (!Object.prototype.hasOwnProperty.call(site.daily, d)) continue;
+      var rec = site.daily[d];
+      if (!rec) continue;
+      var hasAtt = false;
+      if (rec.att) {
+        for (var sid in rec.att) {
+          if (!Object.prototype.hasOwnProperty.call(rec.att, sid)) continue;
+          var g = Number(rec.att[sid]) || 0;
+          if (g > 0) { hasAtt = true; gongsu += g; }
+        }
+      }
+      if (hasAtt || hasWorkValues(rec.work)) days += 1;
+    }
+    return { days: days, gongsu: round2(gongsu) };
+  }
+
+  function workDaysText(site) {
+    var wd = workDaysOf(site);
+    return '총 근무 ' + wd.days + '일 · 누적 ' + fmtGongsu(wd.gongsu) + '공';
+  }
+
+  function siteTotals(site) {
+    var lab = computeStaffStats(site);
+    var meal = 0, etc = 0;
+    for (var d in site.daily) {
+      if (!Object.prototype.hasOwnProperty.call(site.daily, d)) continue;
+      var rec = site.daily[d];
+      if (!rec) continue;
+      meal += Math.round(Number(rec.meal) || 0);
+      if (rec.etc) {
+        for (var i = 0; i < rec.etc.length; i++) etc += Math.round(Number(rec.etc[i].amount) || 0);
+      }
+    }
+    var contract = Math.round(Number(site.contract) || 0);
+    var expense = lab.totalLabor + meal + etc;
+    var cumWork = 0;
+    for (var wd in site.daily) {
+      if (!Object.prototype.hasOwnProperty.call(site.daily, wd)) continue;
+      cumWork += dayWorkAmount(site, wd);
+    }
+    var bal = siteBalance(site);
+    var received = bal.paid ? Math.max(bal.contract, bal.sum) : bal.sum;
+    var mealEtc = meal + etc;
+    return {
+      contract: contract,
+      labor: lab.totalLabor,
+      meal: meal,
+      etc: etc,
+      mealEtc: mealEtc,
+      expense: expense,
+      work: cumWork,
+      nowNet: cumWork - expense,
+      net: contract - expense,
+      settleSum: bal.sum,
+      paidAmount: bal.paidAmount,
+      remaining: bal.remaining,
+      received: received,
+      takeNet: received - expense,
+      hasSettle: hasSettlement(site)
+    };
+  }
+
+  function dayStats(site, date) {
+    var rec = site.daily[date];
+    var byId = {};
+    for (var i = 0; i < site.staff.length; i++) byId[site.staff[i].id] = site.staff[i];
+    var labor = 0;
+    if (rec && rec.att) {
+      for (var sid in rec.att) {
+        if (!Object.prototype.hasOwnProperty.call(rec.att, sid)) continue;
+        var g = Number(rec.att[sid]) || 0;
+        var st = byId[sid];
+        if (st && g > 0) labor += Math.round(getStaffWage(site, st, date) * g);
+      }
+    }
+    var meal = rec ? Math.round(Number(rec.meal) || 0) : 0;
+    var etc = 0, cnt = 0;
+    if (rec && rec.etc) {
+      for (var j = 0; j < rec.etc.length; j++) {
+        etc += Math.round(Number(rec.etc[j].amount) || 0);
+        cnt++;
+      }
+    }
+    return { labor: labor, meal: meal, etc: etc, etcCount: cnt };
+  }
+
+  function ensureDay(site, date) {
+    if (!site.daily[date]) site.daily[date] = { att: {}, meal: 0, etc: [], work: emptyWork(), wages: {} };
+    var r = site.daily[date];
+    if (!r.att) r.att = {};
+    if (!Array.isArray(r.etc)) r.etc = [];
+    if (!isFinite(Number(r.meal))) r.meal = 0;
+    if (!r.wages || typeof r.wages !== 'object') r.wages = {};
+    if (!r.work || typeof r.work !== 'object') r.work = emptyWork();
+    if (!isFinite(Number(r.work.roomCeil))) r.work.roomCeil = 0;
+    if (!isFinite(Number(r.work.livingCeil))) r.work.livingCeil = 0;
+    if (!isFinite(Number(r.work.wall))) r.work.wall = 0;
+    return r;
+  }
+
+  function cleanupDay(site, date) {
+    var r = site.daily[date];
+    if (!r) return;
+    var attCount = 0;
+    for (var sid in r.att) {
+      if (Object.prototype.hasOwnProperty.call(r.att, sid)) attCount++;
+    }
+    if (attCount === 0 && !(Number(r.meal) > 0) && (!r.etc || r.etc.length === 0) && !hasWorkValues(r.work)) {
+      delete site.daily[date];
+    }
+  }
+
+  // ---- persistence ----
+  function serializeSite(site) {
+    var staff = [];
+    for (var i = 0; i < site.staff.length; i++) {
+      var sm = site.staff[i];
+      var hist = [];
+      if (Array.isArray(sm.wageHistory)) {
+        for (var h = 0; h < sm.wageHistory.length; h++) {
+          hist.push({ from: sm.wageHistory[h].from, wage: sm.wageHistory[h].wage });
+        }
+      }
+      staff.push({ id: sm.id, name: sm.name, wage: sm.wage, wageHistory: hist });
+    }
+    var daily = {};
+    for (var d in site.daily) {
+      if (!Object.prototype.hasOwnProperty.call(site.daily, d)) continue;
+      var rec = site.daily[d];
+      if (!rec) continue;
+      var att = {};
+      for (var sid in rec.att) {
+        if (Object.prototype.hasOwnProperty.call(rec.att, sid)) att[sid] = rec.att[sid];
+      }
+      var etc = [];
+      if (rec.etc) {
+        for (var j = 0; j < rec.etc.length; j++) etc.push({ label: rec.etc[j].label, amount: rec.etc[j].amount });
+      }
+      var w = rec.work || {};
+      var work = {
+        roomCeil: Math.max(0, round2(Number(w.roomCeil) || 0)),
+        livingCeil: Math.max(0, round2(Number(w.livingCeil) || 0)),
+        wall: Math.max(0, round2(Number(w.wall) || 0))
+      };
+      var dayOut = { att: att, meal: Math.round(Number(rec.meal) || 0), etc: etc, work: work };
+      var wgs = {};
+      var anyWg = false;
+      if (rec.wages && typeof rec.wages === 'object') {
+        for (var wsid in rec.wages) {
+          if (!Object.prototype.hasOwnProperty.call(rec.wages, wsid)) continue;
+          var wv = Math.round(Number(rec.wages[wsid]));
+          if (!isFinite(wv) || wv <= 0) continue;
+          wgs[wsid] = wv;
+          anyWg = true;
+        }
+      }
+      if (anyWg) dayOut.wages = wgs;
+      daily[d] = dayOut;
+    }
+    var settlements = [];
+    if (Array.isArray(site.settlements)) {
+      for (var si = 0; si < site.settlements.length; si++) {
+        var se = site.settlements[si];
+        if (!se) continue;
+        settlements.push({
+          id: se.id,
+          date: se.date || '',
+          label: se.label || '',
+          amount: Math.max(0, Math.round(Number(se.amount) || 0)),
+          memo: se.memo || ''
+        });
+      }
+    }
+    return {
+      name: site.name || '',
+      date: site.date || '',
+      pyeongs: (site.pyeongs === null || site.pyeongs === undefined) ? null : round2(site.pyeongs),
+      unitPrice: (site.unitPrice === null || site.unitPrice === undefined) ? null : Math.round(site.unitPrice),
+      units: unitsOf(site),
+      contract: Math.max(0, Math.round(Number(site.contract) || 0)),
+      contractManual: !!site.contractManual,
+      scope: normalizeScope(site.scope),
+      rates: cloneRates(site.rates),
+      paid: !!site.paid,
+      done: !!site.done,
+      memo: site.memo || '',
+      settlements: settlements,
+      staff: staff,
+      daily: daily
+    };
+  }
+
+  function persistSite(site) {
+    lsSet(SITE_PREFIX + site.id, JSON.stringify(serializeSite(site)));
+    state.sites[site.id] = site;
+  }
+
+  function getActiveSite() {
+    if (!state.activeSiteId) return null;
+    return state.sites[state.activeSiteId] || null;
+  }
+
+  // ---- backup / restore / csv export ----
+  var BACKUP_APP = 'dobae-log';
+  var BACKUP_VERSION = 1;
+
+  function hasOwn(obj, k) {
+    return Object.prototype.hasOwnProperty.call(obj, k);
+  }
+
+  function fileStamp() {
+    var d = new Date();
+    return dateToStr(d) + '_' + pad2(d.getHours()) + pad2(d.getMinutes());
+  }
+
+  function downloadBlob(filename, blob) {
+    try {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.rel = 'noopener';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () {
+        if (a.parentNode) a.parentNode.removeChild(a);
+        try { URL.revokeObjectURL(url); } catch (e) {}
+      }, 1500);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function buildBackup() {
+    var sites = {};
+    for (var id in state.sites) {
+      if (!hasOwn(state.sites, id)) continue;
+      sites[id] = serializeSite(state.sites[id]);
+    }
+    var presets = [];
+    for (var i = 0; i < state.presets.length; i++) {
+      presets.push({ name: state.presets[i].name, dailyWage: state.presets[i].dailyWage });
+    }
+    return {
+      app: BACKUP_APP,
+      version: BACKUP_VERSION,
+      exportedAt: new Date().toISOString(),
+      sites: sites,
+      settings: { staffPresets: presets, lastRates: cloneRates(state.lastRates) }
+    };
+  }
+
+  function onBackup() {
+    var data = buildBackup();
+    var count = 0;
+    for (var id in data.sites) {
+      if (hasOwn(data.sites, id)) count++;
+    }
+    if (!count) {
+      setMsg('backupMsg', '백업할 현장이 없어요. 현장을 먼저 등록해 주세요.', 'err');
+      return;
+    }
+    var json = JSON.stringify(data, null, 2);
+    var ok = downloadBlob('도배현장정산장_백업_' + fileStamp() + '.json', new Blob([json], { type: 'application/json;charset=utf-8' }));
+    if (ok) setMsg('backupMsg', '현장 ' + count + '곳을 백업 파일(JSON)로 저장했어요. 새 폰이나 다른 브라우저에서는 [불러오기]로 복원하세요.', 'ok');
+    else setMsg('backupMsg', '백업 파일을 만들지 못했어요. 브라우저 다운로드 설정을 확인해 주세요.', 'err');
+  }
+
+  function normalizePresetList(arr) {
+    var out = [];
+    if (!Array.isArray(arr)) return out;
+    var seen = {};
+    for (var i = 0; i < arr.length && out.length < MAX_PRESETS; i++) {
+      var p = arr[i];
+      if (!p || typeof p !== 'object') continue;
+      var name = typeof p.name === 'string' ? p.name.trim().slice(0, 20) : '';
+      if (!name || seen[name]) continue;
+      var wage = Math.round(Number(p.dailyWage));
+      if (!isFinite(wage) || wage < 0) wage = 0;
+      seen[name] = true;
+      out.push({ name: name, dailyWage: wage });
+    }
+    return out;
+  }
+
+  function parseBackupText(text) {
+    var s = String(text == null ? '' : text);
+    if (s.charCodeAt(0) === 0xFEFF) s = s.slice(1);
+    var raw;
+    try { raw = JSON.parse(s); } catch (e) {
+      return { error: 'JSON 파일을 읽을 수 없어요. [백업]으로 만든 파일인지 확인해 주세요.' };
+    }
+    if (!raw || typeof raw !== 'object' || !raw.sites || typeof raw.sites !== 'object' || Array.isArray(raw.sites)) {
+      return { error: '도배 현장 정산장 백업 파일이 아니에요. [백업] 버튼으로 만든 JSON 파일을 선택해 주세요.' };
+    }
+    var sites = {};
+    var count = 0;
+    for (var id in raw.sites) {
+      if (!hasOwn(raw.sites, id)) continue;
+      var key = String(id).trim();
+      if (!key || key.length > 80) continue;
+      var site = normalizeSite(key, raw.sites[id]);
+      if (!site) continue;
+      sites[key] = site;
+      count++;
+    }
+    if (!count) return { error: '백업 파일에서 불러올 수 있는 현장을 찾지 못했어요.' };
+    var settings = (raw.settings && typeof raw.settings === 'object') ? raw.settings : {};
+    return {
+      sites: sites,
+      count: count,
+      presets: normalizePresetList(settings.staffPresets),
+      lastRates: normalizeRates(settings.lastRates)
+    };
+  }
+
+  function onRestoreFile(file) {
+    if (!file) return;
+    clearMsg('backupMsg');
+    if (file.size > 10 * 1024 * 1024) {
+      setMsg('backupMsg', '파일이 너무 커요(10MB 초과). 정산장 백업 파일을 선택해 주세요.', 'err');
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var parsed = parseBackupText(reader.result);
+      if (parsed.error) {
+        state.pendingRestore = null;
+        $('restoreBox').hidden = true;
+        setMsg('backupMsg', parsed.error, 'err');
+        return;
+      }
+      var newCount = 0, overCount = 0;
+      for (var id in parsed.sites) {
+        if (!hasOwn(parsed.sites, id)) continue;
+        if (state.sites[id]) overCount++; else newCount++;
+      }
+      state.pendingRestore = parsed;
+      $('restoreTitle').textContent = '백업에서 현장 ' + parsed.count + '곳을 찾았어요';
+      var line = '새로 추가 ' + newCount + '곳';
+      if (overCount) line += ' · 같은 현장 덮어쓰기 ' + overCount + '곳';
+      line += '. 지금 있는 다른 현장과 기록은 그대로 남아요.';
+      $('restoreText').textContent = line;
+      $('restoreBox').hidden = false;
+      setMsg('backupMsg', '파일을 확인했어요. 아래 [불러오기]를 누르면 복원돼요.', 'ok');
+    };
+    reader.onerror = function () {
+      setMsg('backupMsg', '파일을 읽지 못했어요. 다시 선택해 주세요.', 'err');
+    };
+    try { reader.readAsText(file); } catch (e) {
+      setMsg('backupMsg', '파일을 읽지 못했어요. 다시 선택해 주세요.', 'err');
+    }
+  }
+
+  function applyRestore() {
+    var p = state.pendingRestore;
+    if (!p) return;
+    var added = 0, updated = 0;
+    for (var id in p.sites) {
+      if (!hasOwn(p.sites, id)) continue;
+      if (state.sites[id]) updated++; else added++;
+      persistSite(p.sites[id]);
+    }
+    if (p.presets && p.presets.length) {
+      state.presets = p.presets;
+      savePresets();
+    }
+    saveLastRates(normalizeRates(p.lastRates));
+    state.pendingRestore = null;
+    $('restoreBox').hidden = true;
+    $('restoreFile').value = '';
+    if (state.activeSiteId || state.newSite) closePanel();
+    else renderAll();
+    setMsg('backupMsg', '현장 ' + (added + updated) + '곳을 불러왔어요. (새로 추가 ' + added + '곳' + (updated ? ' · 덮어쓰기 ' + updated + '곳' : '') + ')', 'ok');
+  }
+
+  function csvCell(v) {
+    var s = (v === null || v === undefined) ? '' : String(v);
+    if (/[",\r\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function csvRow(arr) {
+    var out = [];
+    for (var i = 0; i < arr.length; i++) out.push(csvCell(arr[i]));
+    return out.join(',');
+  }
+
+  function scopeFileTitle() {
+    return state.scope === 'all' ? '전체' : (state.viewYear + '-' + pad2(state.viewMonth + 1));
+  }
+
+  function buildCsv() {
+    var list = scopedSites();
+    if (!list.length) return null;
+    var head = ['현장명', '시작일', '정산상태', '입금상태', '작업범위', '평수', '평단가(원)', '세대수', '총공사비(원)', '입금액(원)', '남은잔금(원)', '직원인건비(원)', '식대(원)', '기타경비(원)', '총지출(원)', '진행도(%)', '총근무일수', '누적공수(공)', '현재순수익(원)', '예상순수익(원)', '실수령순수익(원)', '중간정산내역', '메모'];
+    var rows = [csvRow(head)];
+    var sum = { contract: 0, paidAmount: 0, remaining: 0, labor: 0, meal: 0, etc: 0, expense: 0, nowNet: 0, net: 0, takeNet: 0, days: 0, gongsu: 0 };
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      var t = siteTotals(s);
+      var wt = workTotals(s);
+      var pct = progressPct(s, wt.roomCeil, wt.livingCeil, wt.wall);
+      var wd = workDaysOf(s);
+      var settles = [];
+      if (Array.isArray(s.settlements)) {
+        for (var j = 0; j < s.settlements.length; j++) {
+          var se = s.settlements[j];
+          settles.push((se.date || '') + ' ' + (se.label || '중간정산') + ' ' + Math.round(Number(se.amount) || 0) + '원' + (se.memo ? ' (' + se.memo + ')' : ''));
+        }
+      }
+      var takeVal = t.hasSettle ? t.takeNet : '';
+      rows.push(csvRow([
+        displayName(s),
+        s.date || '',
+        s.done ? '정산완료' : '진행중',
+        s.paid ? '입금완료' : '미수',
+        scopeLabel(s.scope),
+        s.pyeongs === null ? '' : round2(s.pyeongs),
+        s.unitPrice === null ? '' : Math.round(s.unitPrice),
+        unitsOf(s),
+        t.contract,
+        t.paidAmount,
+        t.remaining,
+        t.labor,
+        t.meal,
+        t.etc,
+        t.expense,
+        Math.round(pct * 10) / 10,
+        wd.days,
+        wd.gongsu,
+        t.nowNet,
+        t.net,
+        takeVal,
+        settles.join(' / '),
+        s.memo || ''
+      ]));
+      sum.contract += t.contract; sum.paidAmount += t.paidAmount; sum.remaining += t.remaining;
+      sum.labor += t.labor; sum.meal += t.meal; sum.etc += t.etc; sum.expense += t.expense;
+      sum.nowNet += t.nowNet; sum.net += t.net; if (t.hasSettle) sum.takeNet += t.takeNet;
+      sum.days += wd.days; sum.gongsu += wd.gongsu;
+    }
+    rows.push(csvRow(['합계(' + list.length + '곳)', '', '', '', '', '', '', '', sum.contract, sum.paidAmount, sum.remaining, sum.labor, sum.meal, sum.etc, sum.expense, '', sum.days, round2(sum.gongsu), sum.nowNet, sum.net, sum.takeNet, '', '']));
+    return rows.join('\r\n') + '\r\n';
+  }
+
+  function onCsv() {
+    var csv = buildCsv();
+    if (csv === null) {
+      setMsg('backupMsg', state.scope === 'all' ? '내보낼 현장이 없어요. 현장을 먼저 등록해 주세요.' : '이 달에 내보낼 현장이 없어요. [전체 기간]을 누르면 전체 현장을 내보낼 수 있어요.', 'err');
+      return;
+    }
+    var name = '도배현장정산서_' + scopeFileTitle() + '.csv';
+    var ok = downloadBlob(name, new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
+    if (ok) setMsg('backupMsg', name + ' 파일을 저장했어요. 엑셀에서 바로 열려요.', 'ok');
+    else setMsg('backupMsg', 'CSV 파일을 만들지 못했어요. 브라우저 다운로드 설정을 확인해 주세요.', 'err');
+  }
+
+  // ---- scope ----
+  function monthPrefix() { return state.viewYear + '-' + pad2(state.viewMonth + 1); }
+
+  function inScope(site) {
+    if (state.scope === 'all') return true;
+    return !!site.date && site.date.slice(0, 7) === monthPrefix();
+  }
+
+  function scopedSites() {
+    var out = [];
+    for (var id in state.sites) {
+      if (!Object.prototype.hasOwnProperty.call(state.sites, id)) continue;
+      if (inScope(state.sites[id])) out.push(state.sites[id]);
+    }
+    out.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      if (a.id !== b.id) return a.id < b.id ? -1 : 1;
+      return 0;
+    });
+    return out;
+  }
+
+  function totalSiteCount() {
+    var n = 0;
+    for (var id in state.sites) {
+      if (Object.prototype.hasOwnProperty.call(state.sites, id)) n++;
+    }
+    return n;
+  }
+
+  // ---- renders: main ----
+  function renderSummary() {
+    var list = scopedSites();
+    var contract = 0, labor = 0, meal = 0, etc = 0, unpaid = 0, paid = 0;
+    for (var i = 0; i < list.length; i++) {
+      var t = siteTotals(list[i]);
+      contract += t.contract;
+      labor += t.labor;
+      meal += t.meal;
+      etc += t.etc;
+      paid += t.paidAmount;
+      unpaid += t.remaining;
+    }
+    var expense = labor + meal + etc;
+    var net = contract - expense;
+    var scopeText = state.scope === 'all' ? '전체 기간' : state.viewYear + '년 ' + (state.viewMonth + 1) + '월';
+    $('heroLabel').textContent = scopeText + ' 내 순수익';
+    $('sumNet').textContent = fmtNum(net);
+    $('sumContract').textContent = fmtNum(contract);
+    $('sumExpense').textContent = fmtNum(expense);
+    $('sumUnpaid').textContent = fmtNum(unpaid);
+    $('sumPaid').textContent = fmtNum(paid);
+    $('sumLabor').textContent = fmtNum(labor);
+    $('sumMeal').textContent = fmtNum(meal);
+    $('sumEtc').textContent = fmtNum(etc);
+  }
+
+  function renderNav() {
+    $('monthLabel').textContent = state.scope === 'all' ? '전체 기간' : state.viewYear + '년 ' + (state.viewMonth + 1) + '월';
+    $('btnAll').setAttribute('aria-pressed', state.scope === 'all' ? 'true' : 'false');
+  }
+
+  function renderFilterChips() {
+    var btns = $('filterChips').querySelectorAll('.chip');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].setAttribute('aria-pressed', btns[i].getAttribute('data-filter') === state.filter ? 'true' : 'false');
+    }
+  }
+
+  function buildStat(k, v, cls) {
+    var el = document.createElement('span');
+    el.className = 'stat';
+    var kEl = document.createElement('span');
+    kEl.className = 'stat-k';
+    kEl.textContent = k;
+    var vEl = document.createElement('span');
+    vEl.className = 'stat-v' + (cls ? ' ' + cls : '');
+    vEl.textContent = fmtNum(v);
+    var uEl = document.createElement('span');
+    uEl.className = 'u';
+    uEl.textContent = '원';
+    vEl.appendChild(uEl);
+    el.appendChild(kEl);
+    el.appendChild(vEl);
+    return el;
+  }
+
+  function buildSiteRow(site) {
+    var t = siteTotals(site);
+    var row = document.createElement('div');
+    row.className = 'site-row';
+
+    var main = document.createElement('button');
+    main.type = 'button';
+    main.className = 'site-main';
+    main.setAttribute('data-id', site.id);
+    main.setAttribute('aria-label', displayName(site) + ' 현장 상세 열기');
+
+    var head = document.createElement('span');
+    head.className = 'site-head';
+    var nameEl = document.createElement('span');
+    nameEl.className = 'site-name' + (site.name && site.name.trim() ? '' : ' none');
+    nameEl.textContent = displayName(site);
+    var metaEl = document.createElement('span');
+    metaEl.className = 'site-meta';
+    var meta = dateMetaText(site.date) + ' · ' + (site.done ? '정산완료' : '진행중');
+    if (site.pyeongs !== null && site.pyeongs > 0) meta += ' · ' + fmtPyeong(site.pyeongs) + '평';
+    meta += ' · ' + unitsOf(site) + '세대';
+    if (site.scope === 'ceiling') meta += ' · 천장만';
+    else if (site.scope === 'wall') meta += ' · 벽만';
+    metaEl.textContent = meta;
+    head.appendChild(nameEl);
+    head.appendChild(metaEl);
+
+    var unitsN = unitsOf(site);
+    var wt = workTotals(site);
+    var pct = progressPct(site, wt.roomCeil, wt.livingCeil, wt.wall);
+    var prog = document.createElement('span');
+    prog.className = 'row-prog';
+    var ptop = document.createElement('span');
+    ptop.className = 'row-prog-top';
+    var ppct = document.createElement('span');
+    ppct.className = 'row-prog-pct';
+    ppct.textContent = '누적 ' + fmtPct1(pct);
+    var psub = document.createElement('span');
+    psub.className = 'row-prog-sub';
+    psub.textContent = workSubText(site, wt);
+    var pdays = document.createElement('span');
+    pdays.className = 'row-prog-days';
+    pdays.textContent = workDaysText(site);
+    ptop.appendChild(ppct);
+    ptop.appendChild(psub);
+    var bar = document.createElement('span');
+    bar.className = 'row-bar';
+    var fill = document.createElement('span');
+    fill.className = 'row-fill';
+    fill.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    bar.appendChild(fill);
+    prog.appendChild(ptop);
+    prog.appendChild(pdays);
+    prog.appendChild(bar);
+
+    var stats = document.createElement('span');
+    stats.className = 'site-stats';
+    stats.appendChild(buildStat('총공사비', t.contract, ''));
+    stats.appendChild(buildStat('총지출', t.expense, ''));
+    stats.appendChild(buildStat('현재 순수익', t.nowNet, t.nowNet > 0 ? 'pos' : (t.nowNet < 0 ? 'neg' : '')));
+    stats.appendChild(buildStat('예상 순수익', t.net, t.net > 0 ? 'pos' : (t.net < 0 ? 'neg' : '')));
+
+    main.appendChild(head);
+    main.appendChild(prog);
+    main.appendChild(stats);
+    if (hasSettlement(site)) {
+      var settleLine = document.createElement('span');
+      settleLine.className = 'site-settle';
+      var settleInfo = document.createElement('span');
+      settleInfo.className = 'site-settle-info';
+      if (site.settlements && site.settlements.length) {
+        settleInfo.textContent = '중간정산 ' + fmtWon(t.settleSum) + ' · 잔금 ' + fmtWon(t.remaining);
+      } else {
+        settleInfo.textContent = '입금완료 ' + fmtWon(t.received) + ' · 잔금 ' + fmtWon(t.remaining);
+      }
+      var settleNet = document.createElement('span');
+      settleNet.className = 'site-settle-net' + (t.takeNet > 0 ? ' pos' : (t.takeNet < 0 ? ' neg' : ''));
+      settleNet.textContent = '실수령 순수익 ' + fmtWon(t.takeNet);
+      settleLine.appendChild(settleInfo);
+      settleLine.appendChild(settleNet);
+      main.appendChild(settleLine);
+    }
+
+    var st = document.createElement('button');
+    st.type = 'button';
+    st.className = 'status-btn ' + (site.paid ? 'paid' : 'unpaid');
+    st.setAttribute('data-id', site.id);
+    st.setAttribute('aria-label', site.paid ? '입금완료, 눌러서 미수로 바꾸기' : '미수, 눌러서 입금완료로 바꾸기');
+    var dot = document.createElement('span');
+    dot.className = 'dot ' + (site.paid ? 'paid' : 'unpaid');
+    var stText = document.createElement('span');
+    stText.textContent = site.paid ? '입금완료' : '미수';
+    st.appendChild(dot);
+    st.appendChild(stText);
+
+    row.appendChild(main);
+    row.appendChild(st);
+    return row;
+  }
+
+  function renderList() {
+    var scoped = scopedSites();
+    var list = [];
+    for (var i = 0; i < scoped.length; i++) {
+      var s = scoped[i];
+      if (state.filter === 'active' && s.done) continue;
+      if (state.filter === 'done' && !s.done) continue;
+      list.push(s);
+    }
+    var wrap = $('siteList');
+    wrap.textContent = '';
+    $('listCount').textContent = list.length ? list.length + '곳' : '';
+    var empty = $('listEmpty');
+    empty.hidden = list.length > 0;
+    if (!list.length) {
+      if (totalSiteCount() === 0) {
+        empty.textContent = '아직 등록한 현장이 없어요. ‘+ 새 현장 추가’로 첫 현장을 넣어 보세요.';
+      } else if (state.filter !== 'all' && scoped.length > 0) {
+        empty.textContent = '이 상태의 현장이 없어요.';
+      } else {
+        empty.textContent = '이 기간에 등록한 현장이 없어요.';
+      }
+    }
+    for (var j = 0; j < list.length; j++) {
+      wrap.appendChild(buildSiteRow(list[j]));
+    }
+  }
+
+  function renderAll() {
+    renderSummary();
+    renderNav();
+    renderFilterChips();
+    renderList();
+  }
+
+  // ---- messages ----
+  function setMsg(id, text, kind) {
+    var el = $(id);
+    if (!el) return;
+    el.textContent = text || '';
+    el.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+  function clearMsg(id) { setMsg(id, '', ''); }
+
+  function makeGlyph(name) {
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'glyph');
+    svg.setAttribute('aria-hidden', 'true');
+    var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#glyph-' + name);
+    svg.appendChild(use);
+    return svg;
+  }
+
+  // ---- panel: detail renders ----
+  function updateCalc(site) {
+    var t = siteTotals(site);
+    $('calcContract').textContent = fmtWon(t.contract);
+    $('calcPaidAmount').textContent = fmtWon(t.paidAmount);
+    $('calcRemaining').textContent = fmtWon(t.remaining);
+    $('calcLabor').textContent = fmtWon(t.labor);
+    $('calcMeal').textContent = fmtWon(t.meal);
+    $('calcEtc').textContent = fmtWon(t.etc);
+    $('calcExpense').textContent = fmtWon(t.expense);
+    var realRow = $('calcRealRow');
+    if (realRow) realRow.hidden = !t.hasSettle;
+    if (t.hasSettle) {
+      var rEl = $('calcRealNet');
+      if (rEl) {
+        rEl.textContent = fmtWon(t.takeNet);
+        rEl.className = 'calc-net-v' + (t.takeNet > 0 ? ' pos' : (t.takeNet < 0 ? ' neg' : ''));
+      }
+    }
+    var nEl = $('calcNet');
+    nEl.textContent = fmtWon(t.net);
+    nEl.className = 'calc-net-v' + (t.net > 0 ? ' pos' : (t.net < 0 ? ' neg' : ''));
+    updateSettleSummary(site);
+  }
+
+  function contractHintText(pyeongs, unitPrice, units, manual, scope, rates) {
+    var u = Number(units);
+    if (!isFinite(u) || u < 1) u = 1;
+    u = Math.round(u);
+    var sc = normalizeScope(scope);
+    var r = normalizeRates(rates);
+    var auto = null;
+    if (pyeongs !== null && unitPrice !== null && pyeongs > 0 && unitPrice > 0) {
+      auto = autoContract(pyeongs, unitPrice, u, sc, r);
+    }
+    if (manual) {
+      if (auto !== null) return '직접 수정한 금액이에요. 평수·평단가·세대수·작업 범위·비율을 바꾸면 자동 계산(' + fmtWon(auto) + ')으로 돌아가요.';
+      return '직접 입력한 금액이에요.';
+    }
+    if (auto !== null) {
+      var expr = fmtPyeong(pyeongs) + '평 × ' + fmtNum(unitPrice) + '원 × ' + u + '세대';
+      if (sc === 'ceiling') expr += ' × 천장 ' + fmtRate(r.ceiling) + '%';
+      else if (sc === 'wall') expr += ' × 벽 ' + fmtRate(r.wall) + '%';
+      return expr + ' = ' + fmtWon(auto);
+    }
+    return '평수·평단가·세대수를 입력하면 자동으로 계산돼요.';
+  }
+
+  function updateContractHintInfo(site) {
+    $('contractHint').textContent = contractHintText(site.pyeongs, site.unitPrice, unitsOf(site), site.contractManual, site.scope, site.rates);
+  }
+
+  function renderAlloc(site) {
+    var sc = normalizeScope(site.scope);
+    var rt = normalizeRates(site.rates);
+    var a = alloc(site.contract, sc, rt);
+    var r = workRates(site);
+    $('allocLineCeiling').hidden = sc === 'wall';
+    $('allocLineRoom').hidden = sc === 'wall';
+    $('allocLineLiving').hidden = sc === 'wall';
+    $('allocLineWall').hidden = sc === 'ceiling';
+    if (sc === 'ceiling') {
+      $('allocCeilName').textContent = '천장 (100%)';
+      $('allocRoomName').textContent = '방천장 (천장의 ' + fmtRate(rt.roomCeil) + '%)';
+      $('allocLivingName').textContent = '거실천장 (천장의 ' + fmtRate(rt.livingCeil) + '%)';
+      $('allocHint').textContent = '천장만 작업이라 총공사비를 방천장·거실천장 비율로 나눠요.';
+    } else if (sc === 'wall') {
+      $('allocWallName').textContent = '벽 (100%)';
+      $('allocHint').textContent = '벽만 작업이라 총공사비 전액이 벽 몫이에요.';
+    } else {
+      $('allocCeilName').textContent = '천장 (' + fmtRate(rt.ceiling) + '%)';
+      $('allocRoomName').textContent = '방천장 (천장의 ' + fmtRate(rt.roomCeil) + '%, 총공사비의 ' + fmtRate(rt.ceiling * rt.roomCeil / 100) + '%)';
+      $('allocLivingName').textContent = '거실천장 (천장의 ' + fmtRate(rt.livingCeil) + '%, 총공사비의 ' + fmtRate(rt.ceiling * rt.livingCeil / 100) + '%)';
+      $('allocWallName').textContent = '벽 (' + fmtRate(rt.wall) + '%)';
+      $('allocHint').textContent = '총공사비 기준으로 비율대로 자동 배분돼요.';
+    }
+    $('allocCeiling').textContent = fmtWon(a.ceiling);
+    $('allocRoom').textContent = fmtWon(a.room);
+    $('allocLiving').textContent = fmtWon(a.living);
+    $('allocWall').textContent = fmtWon(a.wall);
+    $('allocCeilPer').textContent = '1세대당 ' + fmtWon(Math.round(r.ceiling));
+    $('allocRoomPer').textContent = '1세대당 ' + fmtWon(Math.round(r.roomCeil));
+    $('allocLivingPer').textContent = '1세대당 ' + fmtWon(Math.round(r.livingCeil));
+    $('allocWallPer').textContent = '1세대당 ' + fmtWon(Math.round(r.wall));
+  }
+
+  function updateProgress(site) {
+    var t = siteTotals(site);
+    var n = unitsOf(site);
+    var wt = workTotals(site);
+    var pct = progressPct(site, wt.roomCeil, wt.livingCeil, wt.wall);
+    $('progPct').textContent = fmtPct1(pct);
+    $('progFill').style.width = Math.max(0, Math.min(100, pct)) + '%';
+    $('progSub').textContent = workSubText(site, wt);
+    $('progDays').textContent = workDaysText(site);
+    var nowEl = $('progNowNet');
+    nowEl.textContent = fmtWon(t.nowNet);
+    nowEl.className = 'prog-net-v' + (t.nowNet > 0 ? ' pos' : (t.nowNet < 0 ? ' neg' : ''));
+    var exEl = $('progExpectNet');
+    exEl.textContent = fmtWon(t.net);
+    exEl.className = 'prog-net-v' + (t.net > 0 ? ' pos' : (t.net < 0 ? ' neg' : ''));
+  }
+
+  function updateToday(site) {
+    var s = dayStats(site, state.day);
+    var w = dayWork(site, state.day);
+    var workAmt = workAmountOf(site, w);
+    var expense = s.labor + s.meal + s.etc;
+    var net = workAmt - expense;
+    var pct = progressPct(site, w.roomCeil, w.livingCeil, w.wall);
+    $('todayPct').textContent = '+' + fmtPct1(pct);
+    $('todayWork').textContent = fmtWon(workAmt);
+    $('todayExpense').textContent = fmtWon(expense);
+    var nEl = $('todayNet');
+    nEl.textContent = fmtNum(net);
+    nEl.className = 'today-net-v' + (net > 0 ? ' pos' : (net < 0 ? ' neg' : ''));
+    $('workUnitsNote').textContent = '총 ' + unitsOf(site) + '세대';
+  }
+
+  function refreshContractInfo(site) {
+    updateContractHintInfo(site);
+    renderAlloc(site);
+    updateCalc(site);
+    updateProgress(site);
+    updateToday(site);
+    renderWork(site);
+    updateDayTotals(site);
+    renderSummary();
+    renderList();
+  }
+
+  function updatePaidUI(site) {
+    $('btnUnpaid').setAttribute('aria-pressed', site.paid ? 'false' : 'true');
+    $('btnPaid').setAttribute('aria-pressed', site.paid ? 'true' : 'false');
+  }
+  function updateDoneUI(site) {
+    $('btnActive').setAttribute('aria-pressed', site.done ? 'false' : 'true');
+    $('btnDone').setAttribute('aria-pressed', site.done ? 'true' : 'false');
+  }
+
+  // ---- staff list ----
+  function refreshStaffRelated(site) {
+    renderStaffList(site);
+    renderPresets(site);
+    renderStaffSummary(site);
+    renderAttList(site);
+    updateDayTotals(site);
+    updateCalc(site);
+    updateToday(site);
+    updateProgress(site);
+    renderSummary();
+    renderList();
+  }
+
+  function applyWageEdit(site) {
+    var ed = state.staffWageEdit;
+    if (!ed) return;
+    var st = findStaff(site, ed.sid);
+    if (!st) { state.staffWageEdit = null; renderStaffList(site); return; }
+    var w = Math.round(Number(ed.wage));
+    if (!isFinite(w) || w <= 0) {
+      setMsg('staffMsg', '일당을 입력해 주세요.', 'err');
+      return;
+    }
+    if (ed.mode === 'all') {
+      st.wage = w;
+      st.wageHistory = [];
+      for (var d in site.daily) {
+        if (!Object.prototype.hasOwnProperty.call(site.daily, d)) continue;
+        var rec = site.daily[d];
+        if (rec && rec.wages && Object.prototype.hasOwnProperty.call(rec.wages, st.id)) {
+          delete rec.wages[st.id];
+        }
+      }
+      state.staffWageEdit = null;
+      persistSite(site);
+      rememberPreset(st.name, w);
+      clearMsg('staffMsg');
+      refreshStaffRelated(site);
+      setMsg('staffMsg', (st.name || '직원') + ' 일당을 전체 기간 ' + fmtWon(w) + '으로 수정했어요.', 'ok');
+      return;
+    }
+    var from = ed.from;
+    if (!isValidDate(from)) {
+      setMsg('staffMsg', '적용 시작일을 입력해 주세요.', 'err');
+      return;
+    }
+    if (!Array.isArray(st.wageHistory)) st.wageHistory = [];
+    var found = false;
+    for (var i = 0; i < st.wageHistory.length; i++) {
+      if (st.wageHistory[i].from === from) { st.wageHistory[i].wage = w; found = true; break; }
+    }
+    if (!found) st.wageHistory.push({ from: from, wage: w });
+    st.wageHistory.sort(function (a, b) { return a.from < b.from ? -1 : (a.from > b.from ? 1 : 0); });
+    state.staffWageEdit = null;
+    persistSite(site);
+    rememberPreset(st.name, w);
+    clearMsg('staffMsg');
+    refreshStaffRelated(site);
+    setMsg('staffMsg', (st.name || '직원') + ' 일당을 ' + from + '부터 ' + fmtWon(w) + '으로 변경했어요.', 'ok');
+  }
+
+  function deleteWageHistory(site, sid, from) {
+    var st = findStaff(site, sid);
+    if (!st || !Array.isArray(st.wageHistory)) return;
+    var next = [];
+    var removed = false;
+    for (var i = 0; i < st.wageHistory.length; i++) {
+      if (st.wageHistory[i].from === from) { removed = true; continue; }
+      next.push(st.wageHistory[i]);
+    }
+    if (!removed) return;
+    st.wageHistory = next;
+    if (state.staffWageEdit && state.staffWageEdit.sid === sid) state.staffWageEdit = null;
+    persistSite(site);
+    clearMsg('staffMsg');
+    refreshStaffRelated(site);
+    setMsg('staffMsg', (st.name || '직원') + ' ' + fmtShortDate(from) + '부터의 일당 변경을 삭제했어요.', 'ok');
+  }
+
+  function renderStaffList(site) {
+    var wrap = $('staffList');
+    wrap.textContent = '';
+    var list = site.staff;
+    $('staffCount').textContent = list.length ? list.length + '명' : '';
+    $('staffEmpty').hidden = list.length > 0;
+    for (var i = 0; i < list.length; i++) {
+      (function (st) {
+        var curWage = latestStaffWage(site, st);
+        var row = document.createElement('div');
+        row.className = 'staff-row';
+        row.setAttribute('data-sid', st.id);
+
+        var fields = document.createElement('div');
+        fields.className = 'staff-fields';
+
+        var nameIn = document.createElement('input');
+        nameIn.type = 'text';
+        nameIn.className = 'input staff-name';
+        nameIn.setAttribute('maxlength', '20');
+        nameIn.setAttribute('autocomplete', 'off');
+        nameIn.setAttribute('placeholder', '이름');
+        nameIn.setAttribute('aria-label', '직원 이름');
+        nameIn.value = st.name || '';
+
+        var wageWrap = document.createElement('div');
+        wageWrap.className = 'money-input';
+        var wageIn = document.createElement('input');
+        wageIn.type = 'text';
+        wageIn.className = 'input staff-wage';
+        wageIn.setAttribute('inputmode', 'numeric');
+        wageIn.setAttribute('autocomplete', 'off');
+        wageIn.setAttribute('placeholder', '일당');
+        wageIn.setAttribute('aria-label', (st.name || '직원') + ' 현재 일당');
+        wageIn.value = curWage ? fmtNum(curWage) : '';
+        var suffix = document.createElement('span');
+        suffix.className = 'suffix';
+        suffix.textContent = '원';
+        wageWrap.appendChild(wageIn);
+        wageWrap.appendChild(suffix);
+
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'exp-del staff-del';
+        del.setAttribute('data-sid', st.id);
+        del.setAttribute('aria-label', (st.name || '직원') + ' 삭제');
+        del.appendChild(makeGlyph('trash'));
+
+        fields.appendChild(nameIn);
+        fields.appendChild(wageWrap);
+        fields.appendChild(del);
+        row.appendChild(fields);
+
+        var subRow = document.createElement('div');
+        subRow.className = 'staff-sub-row';
+        var curTxt = document.createElement('span');
+        curTxt.className = 'staff-cur-wage';
+        curTxt.textContent = '현재 일당 ' + fmtWon(curWage);
+        var chgBtn = document.createElement('button');
+        chgBtn.type = 'button';
+        chgBtn.className = 'staff-wage-btn';
+        chgBtn.setAttribute('data-sid', st.id);
+        chgBtn.setAttribute('aria-label', (st.name || '직원') + ' 일당 변경');
+        chgBtn.textContent = '일당 변경';
+        subRow.appendChild(curTxt);
+        subRow.appendChild(chgBtn);
+        row.appendChild(subRow);
+
+        if (st.wageHistory && st.wageHistory.length) {
+          var histRow = document.createElement('div');
+          histRow.className = 'wage-hist';
+          var baseStart = wageBaseStart(site);
+          var baseChip = document.createElement('span');
+          baseChip.className = 'wage-chip base';
+          baseChip.textContent = (baseStart ? fmtShortDate(baseStart) + '~ ' : '기본 ') + fmtWon(st.wage);
+          histRow.appendChild(baseChip);
+          for (var h = 0; h < st.wageHistory.length; h++) {
+            (function (entry) {
+              var chip = document.createElement('span');
+              chip.className = 'wage-chip';
+              var ct = document.createElement('span');
+              ct.className = 'wage-chip-text';
+              ct.textContent = fmtShortDate(entry.from) + '~ ' + fmtWon(entry.wage);
+              var delH = document.createElement('button');
+              delH.type = 'button';
+              delH.className = 'wage-chip-del';
+              delH.setAttribute('data-sid', st.id);
+              delH.setAttribute('data-from', entry.from);
+              delH.setAttribute('aria-label', fmtShortDate(entry.from) + '부터의 일당 변경 삭제');
+              delH.appendChild(makeGlyph('x'));
+              chip.appendChild(ct);
+              chip.appendChild(delH);
+              histRow.appendChild(chip);
+            })(st.wageHistory[h]);
+          }
+          row.appendChild(histRow);
+        }
+
+        if (state.staffWageEdit && state.staffWageEdit.sid === st.id) {
+          var ed = state.staffWageEdit;
+          var editor = document.createElement('div');
+          editor.className = 'wage-editor';
+          editor.setAttribute('data-sid', st.id);
+
+          var f1 = document.createElement('div');
+          f1.className = 'field';
+          var l1 = document.createElement('label');
+          l1.className = 'label';
+          l1.textContent = '새 일당';
+          var m1 = document.createElement('div');
+          m1.className = 'money-input';
+          var newIn = document.createElement('input');
+          newIn.type = 'text';
+          newIn.className = 'input wage-new-input';
+          newIn.setAttribute('inputmode', 'numeric');
+          newIn.setAttribute('autocomplete', 'off');
+          newIn.setAttribute('placeholder', '일당');
+          newIn.setAttribute('aria-label', (st.name || '직원') + ' 새 일당');
+          newIn.value = ed.wage ? fmtNum(ed.wage) : '';
+          var sfx = document.createElement('span');
+          sfx.className = 'suffix';
+          sfx.textContent = '원';
+          m1.appendChild(newIn);
+          m1.appendChild(sfx);
+          f1.appendChild(l1);
+          f1.appendChild(m1);
+          editor.appendChild(f1);
+
+          var f2 = document.createElement('div');
+          f2.className = 'field';
+          var l2 = document.createElement('div');
+          l2.className = 'label';
+          l2.textContent = '적용 시점';
+          var seg = document.createElement('div');
+          seg.className = 'seg wage-mode-seg';
+          seg.setAttribute('role', 'group');
+          seg.setAttribute('aria-label', '일당 적용 시점');
+          var mFrom = document.createElement('button');
+          mFrom.type = 'button';
+          mFrom.className = 'seg-btn wage-mode-btn';
+          mFrom.setAttribute('data-wmode', 'from');
+          mFrom.setAttribute('aria-pressed', ed.mode === 'all' ? 'false' : 'true');
+          mFrom.textContent = '특정 날짜부터 적용';
+          var mAll = document.createElement('button');
+          mAll.type = 'button';
+          mAll.className = 'seg-btn wage-mode-btn';
+          mAll.setAttribute('data-wmode', 'all');
+          mAll.setAttribute('aria-pressed', ed.mode === 'all' ? 'true' : 'false');
+          mAll.textContent = '전체 기간(처음부터) 수정';
+          seg.appendChild(mFrom);
+          seg.appendChild(mAll);
+          f2.appendChild(l2);
+          f2.appendChild(seg);
+          editor.appendChild(f2);
+
+          var f3 = document.createElement('div');
+          f3.className = 'field wage-date-field';
+          f3.hidden = ed.mode === 'all';
+          var l3 = document.createElement('label');
+          l3.className = 'label';
+          l3.textContent = '적용 시작일';
+          var dateIn = document.createElement('input');
+          dateIn.type = 'date';
+          dateIn.className = 'input wage-from-date';
+          dateIn.setAttribute('aria-label', '일당 적용 시작일');
+          dateIn.value = ed.from || todayStr();
+          f3.appendChild(l3);
+          f3.appendChild(dateIn);
+          editor.appendChild(f3);
+
+          var hint = document.createElement('p');
+          hint.className = 'wage-editor-hint';
+          if (ed.mode === 'all') {
+            hint.textContent = '처음부터 새 일당으로 계산돼요. 기존 일당 변경 이력과 날짜별 예외 일당도 함께 지워져요.';
+          } else {
+            var fromD = isValidDate(ed.from) ? ed.from : todayStr();
+            var beforeWage = getScheduledStaffWage(st, shiftDateStr(fromD, -1));
+            hint.textContent = fromD + '부터 새 일당으로 계산돼요. 그 전 날짜는 지금 일당(' + fmtWon(beforeWage) + ') 그대로예요.';
+          }
+          editor.appendChild(hint);
+
+          var act = document.createElement('div');
+          act.className = 'wage-editor-actions';
+          var cancelB = document.createElement('button');
+          cancelB.type = 'button';
+          cancelB.className = 'btn-sub wage-cancel';
+          cancelB.textContent = '취소';
+          var applyB = document.createElement('button');
+          applyB.type = 'button';
+          applyB.className = 'btn-primary wage-apply';
+          applyB.textContent = '적용';
+          act.appendChild(cancelB);
+          act.appendChild(applyB);
+          editor.appendChild(act);
+          row.appendChild(editor);
+
+          newIn.addEventListener('input', function () {
+            var digits = newIn.value.replace(/[^0-9]/g, '').slice(0, 9);
+            var val = digits ? parseInt(digits, 10) : 0;
+            newIn.value = digits ? fmtNum(val) : '';
+            if (state.staffWageEdit && state.staffWageEdit.sid === st.id) state.staffWageEdit.wage = val;
+            clearMsg('staffMsg');
+          });
+          dateIn.addEventListener('change', function () {
+            if (!state.staffWageEdit || state.staffWageEdit.sid !== st.id) return;
+            var v = dateIn.value;
+            if (!isValidDate(v)) { dateIn.value = state.staffWageEdit.from; return; }
+            state.staffWageEdit.from = v;
+            renderStaffList(site);
+          });
+        }
+
+        var confirmBox = document.createElement('div');
+        confirmBox.className = 'confirm-box row-confirm';
+        confirmBox.hidden = !(state.pendingStaffDelete === st.id);
+        var ct = document.createElement('p');
+        ct.className = 'confirm-text';
+        ct.textContent = (st.name || '이 직원') + '의 출근 기록을 모두 지우고 삭제할까요?';
+        var ca = document.createElement('div');
+        ca.className = 'confirm-actions';
+        var cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn-sub staff-del-cancel';
+        cancelBtn.textContent = '취소';
+        var yesBtn = document.createElement('button');
+        yesBtn.type = 'button';
+        yesBtn.className = 'btn-danger staff-del-yes';
+        yesBtn.setAttribute('data-sid', st.id);
+        yesBtn.textContent = '삭제';
+        ca.appendChild(cancelBtn);
+        ca.appendChild(yesBtn);
+        confirmBox.appendChild(ct);
+        confirmBox.appendChild(ca);
+        row.appendChild(confirmBox);
+
+        nameIn.addEventListener('change', function () {
+          var nm = String(nameIn.value || '').trim().slice(0, 20);
+          if (!nm) {
+            nameIn.value = st.name || '';
+            setMsg('staffMsg', '직원 이름을 입력해 주세요.', 'err');
+            return;
+          }
+          if (nm !== st.name) {
+            var old = st.name;
+            st.name = nm;
+            persistSite(site);
+            if (old) forgetPreset(old);
+            rememberPreset(nm, curWage);
+            clearMsg('staffMsg');
+            renderStaffSummary(site);
+            renderAttList(site);
+            updateDayTotals(site);
+            renderPresets(site);
+            renderSummary();
+            renderList();
+          }
+        });
+
+        wageIn.addEventListener('change', function () {
+          var w = parseIntLoose(wageIn.value);
+          if (w === null || w <= 0) {
+            wageIn.value = curWage ? fmtNum(curWage) : '';
+            setMsg('staffMsg', '일당을 입력해 주세요.', 'err');
+            return;
+          }
+          wageIn.value = curWage ? fmtNum(curWage) : '';
+          if (w === curWage) {
+            clearMsg('staffMsg');
+            return;
+          }
+          state.staffWageEdit = { sid: st.id, wage: w, mode: 'from', from: todayStr() };
+          clearMsg('staffMsg');
+          renderStaffList(site);
+        });
+
+        wrap.appendChild(row);
+      })(list[i]);
+    }
+  }
+
+  function renderPresets(site) {
+    var wrap = $('presetChips');
+    wrap.textContent = '';
+    var inSite = {};
+    for (var i = 0; i < site.staff.length; i++) inSite[site.staff[i].name] = true;
+    var items = [];
+    for (var j = 0; j < state.presets.length; j++) {
+      var p = state.presets[j];
+      if (!p.name || inSite[p.name]) continue;
+      items.push({ idx: j, name: p.name, wage: p.dailyWage });
+    }
+    $('presetBlock').hidden = items.length === 0;
+    for (var k = 0; k < items.length; k++) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.setAttribute('data-idx', String(items[k].idx));
+      b.textContent = items[k].name + (items[k].wage ? ' · ' + fmtNum(items[k].wage) + '원' : '');
+      wrap.appendChild(b);
+    }
+  }
+
+  function renderStaffSummary(site) {
+    var wrap = $('staffSummary');
+    wrap.textContent = '';
+    var st = computeStaffStats(site);
+    var hasStaff = site.staff.length > 0;
+    $('staffSummaryEmpty').hidden = hasStaff;
+    $('staffSumCount').textContent = hasStaff ? site.staff.length + '명' : '';
+    if (!hasStaff) return;
+    for (var i = 0; i < site.staff.length; i++) {
+      var m = site.staff[i];
+      var s = st.stats[m.id] || { gongsu: 0, days: 0, labor: 0 };
+      var row = document.createElement('div');
+      row.className = 'sum-row';
+      var who = document.createElement('div');
+      who.className = 'sum-who';
+      var nm = document.createElement('span');
+      nm.className = 'sum-name';
+      nm.textContent = m.name || '이름 없는 직원';
+      var sub = document.createElement('span');
+      sub.className = 'sum-sub';
+      sub.textContent = '출근 ' + s.days + '일 · ' + fmtGongsu(s.gongsu) + '공';
+      var wageLine = document.createElement('span');
+      wageLine.className = 'sum-wage';
+      var curWage = latestStaffWage(site, m);
+      var wtxt = '현재 일당 ' + fmtWon(curWage);
+      if (m.wageHistory && m.wageHistory.length) {
+        var baseStart = wageBaseStart(site);
+        wtxt += ' · ' + (baseStart ? fmtShortDate(baseStart) + '~ ' : '기본 ') + fmtWon(m.wage);
+        for (var hi = 0; hi < m.wageHistory.length; hi++) {
+          wtxt += ' · ' + fmtShortDate(m.wageHistory[hi].from) + '~ ' + fmtWon(m.wageHistory[hi].wage);
+        }
+      }
+      wageLine.textContent = wtxt;
+      who.appendChild(nm);
+      who.appendChild(sub);
+      who.appendChild(wageLine);
+      var amt = document.createElement('span');
+      amt.className = 'sum-amt';
+      amt.textContent = fmtWon(s.labor);
+      row.appendChild(who);
+      row.appendChild(amt);
+      wrap.appendChild(row);
+    }
+    var total = document.createElement('div');
+    total.className = 'sum-row sum-total';
+    var tk = document.createElement('span');
+    tk.className = 'sum-name';
+    tk.textContent = '전체 인건비 합계';
+    var tv = document.createElement('span');
+    tv.className = 'sum-amt';
+    tv.setAttribute('id', 'staffLaborTotal');
+    tv.textContent = fmtWon(st.totalLabor);
+    total.appendChild(tk);
+    total.appendChild(tv);
+    wrap.appendChild(total);
+  }
+
+  // ---- daily record ----
+  function updateDayMeta() {
+    $('dayMeta').textContent = dateLong(state.day);
+  }
+
+  function updateDayTotals(site) {
+    var s = dayStats(site, state.day);
+    $('dayTotals').textContent = '이날 인건비 ' + fmtWon(s.labor) + ' · 식대 ' + fmtWon(s.meal) + ' · 기타 ' + fmtWon(s.etc);
+  }
+
+  function isWorkKey(key) {
+    for (var i = 0; i < WORK_PROCS.length; i++) {
+      if (WORK_PROCS[i].key === key) return true;
+    }
+    return false;
+  }
+
+  function renderWork(site) {
+    var wrap = $('workList');
+    wrap.textContent = '';
+    var rates = workRates(site);
+    var w = dayWork(site, state.day);
+    var procs = visibleWorkProcs(site);
+    for (var i = 0; i < procs.length; i++) {
+      (function (p) {
+        var val = w[p.key];
+        var block = document.createElement('div');
+        block.className = 'work-block';
+        block.setAttribute('data-proc', p.key);
+
+        var top = document.createElement('div');
+        top.className = 'work-top';
+        var who = document.createElement('div');
+        who.className = 'work-who';
+        var nm = document.createElement('span');
+        nm.className = 'work-name';
+        nm.textContent = p.label;
+        var rate = document.createElement('span');
+        rate.className = 'work-rate';
+        rate.textContent = '1세대당 ' + fmtWon(Math.round(rates[p.key]));
+        who.appendChild(nm);
+        who.appendChild(rate);
+        var amt = document.createElement('span');
+        amt.className = 'work-amt';
+        amt.textContent = fmtWon(Math.round(val * rates[p.key]));
+        top.appendChild(who);
+        top.appendChild(amt);
+
+        var ctrl = document.createElement('div');
+        ctrl.className = 'work-ctrl';
+
+        var minus = document.createElement('button');
+        minus.type = 'button';
+        minus.className = 'work-btn work-step';
+        minus.setAttribute('data-proc', p.key);
+        minus.setAttribute('data-delta', '-1');
+        minus.setAttribute('aria-label', p.label + ' 1세대 빼기');
+        minus.textContent = '-1';
+
+        var count = document.createElement('div');
+        count.className = 'work-count';
+        var inp = document.createElement('input');
+        inp.type = 'text';
+        inp.className = 'work-input';
+        inp.setAttribute('inputmode', 'decimal');
+        inp.setAttribute('autocomplete', 'off');
+        inp.setAttribute('placeholder', '0');
+        inp.setAttribute('aria-label', p.label + ' 오늘 완료 세대수');
+        inp.setAttribute('data-proc', p.key);
+        inp.value = val > 0 ? fmtQty(val) : '';
+        var suf = document.createElement('span');
+        suf.className = 'suffix';
+        suf.textContent = '세대';
+        count.appendChild(inp);
+        count.appendChild(suf);
+
+        var half = document.createElement('button');
+        half.type = 'button';
+        half.className = 'work-btn work-step';
+        half.setAttribute('data-proc', p.key);
+        half.setAttribute('data-delta', '0.5');
+        half.setAttribute('aria-label', p.label + ' 0.5세대 더하기');
+        half.textContent = '+0.5';
+
+        var plus = document.createElement('button');
+        plus.type = 'button';
+        plus.className = 'work-btn work-step';
+        plus.setAttribute('data-proc', p.key);
+        plus.setAttribute('data-delta', '1');
+        plus.setAttribute('aria-label', p.label + ' 1세대 더하기');
+        plus.textContent = '+1';
+
+        ctrl.appendChild(minus);
+        ctrl.appendChild(count);
+        ctrl.appendChild(half);
+        ctrl.appendChild(plus);
+
+        block.appendChild(top);
+        block.appendChild(ctrl);
+        wrap.appendChild(block);
+
+        inp.addEventListener('change', function () {
+          var raw = String(inp.value || '').trim().replace(/,/g, '.').replace(/\u2212/g, '-');
+          var value = 0;
+          if (raw !== '') {
+            var neg = raw.charAt(0) === '-';
+            var cleaned = raw.replace(/[^0-9.]/g, '');
+            var di = cleaned.indexOf('.');
+            if (di !== -1) cleaned = cleaned.slice(0, di + 1) + cleaned.slice(di + 1).replace(/\./g, '');
+            var n = parseFloat(cleaned);
+            if (neg) n = 0;
+            if (!isFinite(n) || n < 0) {
+              setMsg('dailyMsg', '0 이상의 숫자를 입력해 주세요.', 'err');
+              renderWork(site);
+              return;
+            }
+            value = round2(Math.min(n, 9999));
+          }
+          clearMsg('dailyMsg');
+          setDayWork(site, p.key, value);
+        });
+      })(procs[i]);
+    }
+  }
+
+  function setDayWork(site, key, value) {
+    if (!isWorkKey(key)) return;
+    var v = round2(Number(value) || 0);
+    if (!isFinite(v) || v < 0) v = 0;
+    if (v > 0) {
+      var rec = ensureDay(site, state.day);
+      rec.work[key] = v;
+    } else {
+      var r = site.daily[state.day];
+      if (r) {
+        if (!r.work) r.work = emptyWork();
+        r.work[key] = 0;
+        cleanupDay(site, state.day);
+      }
+    }
+    persistSite(site);
+    afterWorkChange(site);
+  }
+
+  function afterWorkChange(site) {
+    renderWork(site);
+    updateToday(site);
+    updateProgress(site);
+    updateCalc(site);
+    updateDayTotals(site);
+    renderSummary();
+    renderList();
+  }
+
+  function renderAttList(site) {
+    var wrap = $('attList');
+    wrap.textContent = '';
+    var hasStaff = site.staff.length > 0;
+    $('attEmpty').hidden = hasStaff;
+    if (!hasStaff) return;
+    var rec = site.daily[state.day];
+    var att = rec ? rec.att : {};
+    for (var i = 0; i < site.staff.length; i++) {
+      (function (st) {
+        var g = Number(att[st.id]) || 0;
+        var dayOverride = getDayWageOverride(site, st, state.day);
+        var appliedWage = getStaffWage(site, st, state.day);
+        var schedWage = getScheduledStaffWage(st, state.day);
+        var block = document.createElement('div');
+        block.className = 'att-block';
+        block.setAttribute('data-staff', st.id);
+
+        var head = document.createElement('div');
+        head.className = 'att-head';
+        var who = document.createElement('div');
+        who.className = 'att-who';
+        var nm = document.createElement('span');
+        nm.className = 'att-name';
+        nm.textContent = st.name || '이름 없는 직원';
+        var wg = document.createElement('span');
+        wg.className = 'att-wage';
+        wg.textContent = '일당 ' + fmtWon(appliedWage);
+        if (dayOverride !== null) {
+          var tag = document.createElement('span');
+          tag.className = 'att-wage-tag';
+          tag.textContent = '이날만';
+          wg.appendChild(tag);
+        }
+        who.appendChild(nm);
+        who.appendChild(wg);
+
+        var gw = document.createElement('div');
+        gw.className = 'att-gongsu';
+        var gin = document.createElement('input');
+        gin.type = 'text';
+        gin.className = 'att-input';
+        gin.setAttribute('inputmode', 'decimal');
+        gin.setAttribute('autocomplete', 'off');
+        gin.setAttribute('placeholder', '0');
+        gin.setAttribute('aria-label', (st.name || '직원') + ' 공수 직접 입력');
+        gin.setAttribute('data-staff', st.id);
+        gin.value = g > 0 ? fmtGongsu(g) : '';
+        var gs = document.createElement('span');
+        gs.className = 'suffix';
+        gs.textContent = '공';
+        gw.appendChild(gin);
+        gw.appendChild(gs);
+        head.appendChild(who);
+        head.appendChild(gw);
+        block.appendChild(head);
+
+        var seg = document.createElement('div');
+        seg.className = 'att-seg';
+        seg.setAttribute('role', 'group');
+        seg.setAttribute('aria-label', (st.name || '직원') + ' 출근 기록');
+        var opts = [['1', '출근 1공'], ['0.5', '반공 0.5공'], ['0', '미출근']];
+        for (var o = 0; o < opts.length; o++) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'att-btn';
+          b.setAttribute('data-staff', st.id);
+          b.setAttribute('data-val', opts[o][0]);
+          var pressed = (opts[o][0] === '1' && g === 1) || (opts[o][0] === '0.5' && g === 0.5) || (opts[o][0] === '0' && g === 0);
+          b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+          b.textContent = opts[o][1];
+          seg.appendChild(b);
+        }
+        block.appendChild(seg);
+
+        var payRow = document.createElement('div');
+        payRow.className = 'att-pay-row';
+        var pay = document.createElement('div');
+        pay.className = 'att-pay';
+        if (g > 0) {
+          pay.textContent = '이날 인건비 ' + fmtWon(Math.round(appliedWage * g));
+        } else {
+          pay.hidden = true;
+        }
+        var wbtn = document.createElement('button');
+        wbtn.type = 'button';
+        wbtn.className = 'att-wage-btn';
+        wbtn.setAttribute('data-staff', st.id);
+        wbtn.setAttribute('aria-expanded', state.dayWageEditSid === st.id ? 'true' : 'false');
+        wbtn.setAttribute('aria-label', (st.name || '직원') + ' 이날만 일당 변경');
+        wbtn.textContent = dayOverride !== null ? '이날 일당 수정' : '이날만 변경';
+        payRow.appendChild(pay);
+        payRow.appendChild(wbtn);
+        block.appendChild(payRow);
+
+        if (state.dayWageEditSid === st.id) {
+          var edRow = document.createElement('div');
+          edRow.className = 'day-wage-edit';
+          var money = document.createElement('div');
+          money.className = 'money-input';
+          var din = document.createElement('input');
+          din.type = 'text';
+          din.className = 'input day-wage-input';
+          din.setAttribute('inputmode', 'numeric');
+          din.setAttribute('autocomplete', 'off');
+          din.setAttribute('placeholder', '기본 ' + fmtNum(schedWage));
+          din.setAttribute('aria-label', (st.name || '직원') + ' 이날만 일당');
+          din.value = dayOverride !== null ? fmtNum(dayOverride) : '';
+          var dsuf = document.createElement('span');
+          dsuf.className = 'suffix';
+          dsuf.textContent = '원';
+          money.appendChild(din);
+          money.appendChild(dsuf);
+          var clr = document.createElement('button');
+          clr.type = 'button';
+          clr.className = 'btn-sub day-wage-clear';
+          clr.setAttribute('data-staff', st.id);
+          clr.textContent = '기본 일당으로';
+          edRow.appendChild(money);
+          edRow.appendChild(clr);
+          block.appendChild(edRow);
+          var dhint = document.createElement('p');
+          dhint.className = 'day-wage-hint';
+          dhint.textContent = '이 날짜에만 다른 일당을 적용해요. 비우거나 기본 일당으로 누르면 ' + fmtWon(schedWage) + '이(가) 적용돼요.';
+          block.appendChild(dhint);
+
+          din.addEventListener('input', function () {
+            var digits = din.value.replace(/[^0-9]/g, '').slice(0, 9);
+            din.value = digits ? fmtNum(parseInt(digits, 10)) : '';
+            clearMsg('dailyMsg');
+          });
+          din.addEventListener('change', function () {
+            setDayWage(site, st.id, din.value);
+          });
+        }
+
+        gin.addEventListener('change', function () {
+          var raw = String(gin.value || '').trim().replace(/,/g, '.');
+          var val = 0;
+          if (raw === '') {
+            val = 0;
+          } else {
+            var cleaned = raw.replace(/[^0-9.]/g, '');
+            var n = parseFloat(cleaned);
+            if (!isFinite(n) || n < 0) {
+              gin.value = g > 0 ? fmtGongsu(g) : '';
+              return;
+            }
+            val = round2(Math.min(n, 10));
+          }
+          clearMsg('dailyMsg');
+          setAttendance(site, st.id, val);
+        });
+
+        wrap.appendChild(block);
+      })(site.staff[i]);
+    }
+  }
+
+  function refreshDayRelated(site) {
+    renderAttList(site);
+    renderStaffList(site);
+    renderStaffSummary(site);
+    updateDayTotals(site);
+    updateCalc(site);
+    updateToday(site);
+    updateProgress(site);
+    renderSummary();
+    renderList();
+  }
+
+  function setDayWage(site, sid, raw) {
+    var st = findStaff(site, sid);
+    if (!st) return;
+    var date = state.day;
+    var digits = String(raw == null ? '' : raw).replace(/[^0-9]/g, '');
+    if (!digits) {
+      var rec = site.daily[date];
+      if (rec && rec.wages && Object.prototype.hasOwnProperty.call(rec.wages, sid)) {
+        delete rec.wages[sid];
+        cleanupDay(site, date);
+      }
+      state.dayWageEditSid = null;
+      persistSite(site);
+      clearMsg('dailyMsg');
+      refreshDayRelated(site);
+      setMsg('dailyMsg', (st.name || '직원') + ' 일당을 이력·기본 일당(' + fmtWon(getStaffWage(site, st, date)) + ')으로 되돌렸어요.', 'ok');
+      return;
+    }
+    var val = parseInt(digits, 10);
+    if (!isFinite(val) || val <= 0) {
+      setMsg('dailyMsg', '일당을 입력해 주세요.', 'err');
+      return;
+    }
+    var r2 = ensureDay(site, date);
+    if (!r2.wages) r2.wages = {};
+    r2.wages[sid] = val;
+    state.dayWageEditSid = null;
+    persistSite(site);
+    clearMsg('dailyMsg');
+    refreshDayRelated(site);
+    setMsg('dailyMsg', date + ' ' + (st.name || '직원') + ' 일당을 이날만 ' + fmtWon(val) + '으로 적용했어요.', 'ok');
+  }
+
+  function renderEtcList(site) {
+    var wrap = $('etcList');
+    wrap.textContent = '';
+    var rec = site.daily[state.day];
+    var list = (rec && rec.etc) ? rec.etc : [];
+    $('etcCount').textContent = list.length ? list.length + '건' : '';
+    $('etcEmpty').hidden = list.length > 0;
+    for (var i = 0; i < list.length; i++) {
+      (function (idx) {
+        var e = list[idx];
+        var item = document.createElement('div');
+        item.className = 'etc-item';
+        var lab = document.createElement('span');
+        lab.className = 'etc-label' + (e.label ? '' : ' none');
+        lab.textContent = e.label || '내용 없음';
+        var amt = document.createElement('span');
+        amt.className = 'etc-amount';
+        amt.textContent = fmtWon(e.amount);
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'exp-del etc-del';
+        del.setAttribute('data-idx', String(idx));
+        del.setAttribute('aria-label', (e.label || '기타경비') + ' 삭제');
+        del.appendChild(makeGlyph('trash'));
+        item.appendChild(lab);
+        item.appendChild(amt);
+        item.appendChild(del);
+        wrap.appendChild(item);
+      })(i);
+    }
+  }
+
+  function setDay(d) {
+    var site = getActiveSite();
+    if (!site) return;
+    if (!isValidDate(d)) d = todayStr();
+    state.day = d;
+    state.dayWageEditSid = null;
+    $('dayDate').value = d;
+    updateDayMeta();
+    var rec = site.daily[d];
+    $('inMeal').value = (rec && rec.meal) ? fmtNum(rec.meal) : '';
+    $('inEtcLabel').value = '';
+    $('inEtcAmount').value = '';
+    renderAttList(site);
+    renderEtcList(site);
+    renderWork(site);
+    updateDayTotals(site);
+    updateToday(site);
+    clearMsg('dailyMsg');
+  }
+
+  function renderDay(site) {
+    state.dayWageEditSid = null;
+    $('dayDate').value = state.day;
+    updateDayMeta();
+    var rec = site.daily[state.day];
+    $('inMeal').value = (rec && rec.meal) ? fmtNum(rec.meal) : '';
+    $('inEtcLabel').value = '';
+    $('inEtcAmount').value = '';
+    renderAttList(site);
+    renderEtcList(site);
+    renderWork(site);
+    updateDayTotals(site);
+    updateToday(site);
+  }
+
+  function setAttendance(site, sid, g) {
+    var date = state.day;
+    if (g > 0) {
+      var rec = ensureDay(site, date);
+      rec.att[sid] = g;
+    } else {
+      var r = site.daily[date];
+      if (r) {
+        delete r.att[sid];
+        cleanupDay(site, date);
+      }
+    }
+    persistSite(site);
+    renderAttList(site);
+    updateDayTotals(site);
+    updateCalc(site);
+    updateToday(site);
+    updateProgress(site);
+    renderStaffSummary(site);
+    renderSummary();
+    renderList();
+  }
+
+  function deleteStaff(site, sid) {
+    var idx = -1;
+    for (var i = 0; i < site.staff.length; i++) {
+      if (site.staff[i].id === sid) { idx = i; break; }
+    }
+    if (idx === -1) return;
+    var removed = site.staff.splice(idx, 1)[0];
+    for (var d in site.daily) {
+      if (!Object.prototype.hasOwnProperty.call(site.daily, d)) continue;
+      var rec = site.daily[d];
+      if (rec && rec.att && Object.prototype.hasOwnProperty.call(rec.att, sid)) {
+        delete rec.att[sid];
+      }
+      if (rec && rec.wages && Object.prototype.hasOwnProperty.call(rec.wages, sid)) {
+        delete rec.wages[sid];
+      }
+      cleanupDay(site, d);
+    }
+    state.pendingStaffDelete = null;
+    if (state.staffWageEdit && state.staffWageEdit.sid === sid) state.staffWageEdit = null;
+    if (state.dayWageEditSid === sid) state.dayWageEditSid = null;
+    persistSite(site);
+    renderStaffList(site);
+    renderPresets(site);
+    renderStaffSummary(site);
+    renderAttList(site);
+    updateDayTotals(site);
+    updateCalc(site);
+    updateToday(site);
+    updateProgress(site);
+    renderSummary();
+    renderList();
+    setMsg('staffMsg', (removed.name || '직원') + ' 직원을 삭제했어요.', 'ok');
+  }
+
+  // ---- tabs ----
+  function applyTab() {
+    var map = [['daily', 'tabBtnDaily', 'secDaily'], ['staff', 'tabBtnStaff', 'secStaff'], ['info', 'tabBtnInfo', 'secInfo']];
+    for (var i = 0; i < map.length; i++) {
+      var on = state.tab === map[i][0];
+      $(map[i][1]).setAttribute('aria-pressed', on ? 'true' : 'false');
+      $(map[i][2]).hidden = !on;
+    }
+  }
+  function switchTab(t) {
+    if (t !== 'daily' && t !== 'staff' && t !== 'info') return;
+    if (state.tab !== t && state.pendingStaffDelete) {
+      state.pendingStaffDelete = null;
+      var s = getActiveSite();
+      if (s) renderStaffList(s);
+    }
+    if (state.tab !== t && t !== 'daily') state.dayWageEditSid = null;
+    state.tab = t;
+    applyTab();
+    if (t === 'daily') {
+      var s2 = getActiveSite();
+      if (s2) renderAttList(s2);
+    }
+  }
+
+  // ---- panel render ----
+  function renderPanel() {
+    var isNew = !!state.newSite;
+    var site = getActiveSite();
+    if (!isNew && !site) return;
+    $('newView').hidden = !isNew;
+    $('siteView').hidden = isNew;
+
+    if (isNew) {
+      var d = state.newSite;
+      $('panelTitle').textContent = '새 현장';
+      $('panelSub').textContent = '새 현장 등록';
+      $('inNewName').value = d.name || '';
+      $('inNewDate').value = d.date || '';
+      $('inNewPyeongs').value = d.pyeongs === null ? '' : fmtPyeong(d.pyeongs);
+      $('inNewUnit').value = d.unitPrice === null ? '' : fmtNum(d.unitPrice);
+      $('inNewUnits').value = String(unitsOf(d));
+      updateNewScopeUI();
+      $('inNewRateCeiling').value = String(d.rates.ceiling);
+      $('inNewRateWall').value = String(d.rates.wall);
+      $('inNewRateRoom').value = String(d.rates.roomCeil);
+      $('inNewRateLiving').value = String(d.rates.livingCeil);
+      $('inNewContract').value = d.contract ? fmtNum(d.contract) : '';
+      $('newContractHint').textContent = contractHintText(d.pyeongs, d.unitPrice, unitsOf(d), d.contractManual, d.scope, d.rates);
+      $('inNewMemo').value = d.memo || '';
+      clearMsg('newMsg');
+      return;
+    }
+
+    $('panelTitle').textContent = displayName(site);
+    $('panelSub').textContent = '현장 상세';
+    $('inName').value = site.name || '';
+    $('inDate').value = site.date || '';
+    $('inPyeongs').value = site.pyeongs === null ? '' : fmtPyeong(site.pyeongs);
+    $('inUnit').value = site.unitPrice === null ? '' : fmtNum(site.unitPrice);
+    $('inUnits').value = String(unitsOf(site));
+    updateSiteScopeUI(site);
+    $('inRateCeiling').value = String(site.rates.ceiling);
+    $('inRateWall').value = String(site.rates.wall);
+    $('inRateRoom').value = String(site.rates.roomCeil);
+    $('inRateLiving').value = String(site.rates.livingCeil);
+    $('inContract').value = site.contract ? fmtNum(site.contract) : '';
+    $('inMemo').value = site.memo || '';
+    updatePaidUI(site);
+    updateDoneUI(site);
+    updateContractHintInfo(site);
+    renderAlloc(site);
+    renderStaffList(site);
+    renderPresets(site);
+    renderStaffSummary(site);
+    renderDay(site);
+    updateCalc(site);
+    updateProgress(site);
+    $('inSettleDate').value = todayStr();
+    $('inSettleLabel').value = '';
+    $('inSettleAmount').value = '';
+    $('inSettleMemo').value = '';
+    renderSettleList(site);
+    applyTab();
+    clearMsg('infoMsg');
+    clearMsg('staffMsg');
+    clearMsg('dailyMsg');
+    clearMsg('settleMsg');
+    $('deleteConfirm').hidden = true;
+    $('btnDelete').hidden = false;
+  }
+
+  function isWide() {
+    try { return window.matchMedia('(min-width: 880px)').matches; }
+    catch (e) { return window.innerWidth >= 880; }
+  }
+
+  function openPanel() {
+    var panel = $('panel');
+    panel.classList.add('has-site');
+    renderPanel();
+    if (!isWide()) {
+      $('scrim').classList.add('open');
+      document.body.classList.add('sheet-open');
+      panel.classList.add('open');
+    } else {
+      panel.classList.remove('open');
+      $('scrim').classList.remove('open');
+      document.body.classList.remove('sheet-open');
+    }
+  }
+
+  function closePanel() {
+    state.activeSiteId = null;
+    state.newSite = null;
+    state.pendingStaffDelete = null;
+    state.staffWageEdit = null;
+    state.dayWageEditSid = null;
+    var panel = $('panel');
+    panel.classList.remove('has-site');
+    panel.classList.remove('open');
+    $('scrim').classList.remove('open');
+    document.body.classList.remove('sheet-open');
+    renderAll();
+  }
+
+  function openNewSite() {
+    var nowD = new Date();
+    var defaultDate;
+    if (state.scope === 'month') {
+      if (state.viewYear === nowD.getFullYear() && state.viewMonth === nowD.getMonth()) defaultDate = todayStr();
+      else defaultDate = ymd(state.viewYear, state.viewMonth, 1);
+    } else {
+      defaultDate = todayStr();
+    }
+    state.newSite = {
+      name: '',
+      date: defaultDate,
+      pyeongs: null,
+      unitPrice: null,
+      units: 1,
+      contract: 0,
+      contractManual: false,
+      scope: 'all',
+      rates: cloneRates(state.lastRates),
+      memo: ''
+    };
+    state.activeSiteId = null;
+    state.pendingStaffDelete = null;
+    state.staffWageEdit = null;
+    state.dayWageEditSid = null;
+    openPanel();
+  }
+
+  function openSite(id) {
+    var s = state.sites[id];
+    if (!s) return;
+    state.activeSiteId = id;
+    state.newSite = null;
+    state.pendingStaffDelete = null;
+    state.staffWageEdit = null;
+    state.dayWageEditSid = null;
+    state.tab = 'daily';
+    state.day = todayStr();
+    openPanel();
+  }
+
+  function togglePaid(id) {
+    var s = state.sites[id];
+    if (!s) return;
+    s.paid = !s.paid;
+    persistSite(s);
+    if (state.activeSiteId === id) {
+      updatePaidUI(s);
+      updateCalc(s);
+      updateSettleSummary(s);
+    }
+    renderSummary();
+    renderList();
+  }
+
+  function shiftMonth(delta) {
+    if (state.scope === 'all') state.scope = 'month';
+    var m = state.viewMonth + delta;
+    var y = state.viewYear;
+    if (m < 0) { m = 11; y -= 1; }
+    else if (m > 11) { m = 0; y += 1; }
+    state.viewYear = y;
+    state.viewMonth = m;
+    renderAll();
+  }
+
+  // ---- actions: daily ----
+  function onMealInput() {
+    var site = getActiveSite();
+    if (!site) return;
+    var el = $('inMeal');
+    var digits = el.value.replace(/[^0-9]/g, '').slice(0, 10);
+    var val = digits ? parseInt(digits, 10) : 0;
+    el.value = digits ? fmtNum(val) : '';
+    if (val > 0) {
+      var rec = ensureDay(site, state.day);
+      rec.meal = val;
+    } else {
+      var r = site.daily[state.day];
+      if (r) {
+        r.meal = 0;
+        cleanupDay(site, state.day);
+      }
+    }
+    persistSite(site);
+    updateDayTotals(site);
+    updateCalc(site);
+    updateToday(site);
+    updateProgress(site);
+    renderSummary();
+    renderList();
+    clearMsg('dailyMsg');
+  }
+
+  function onAddEtc() {
+    var site = getActiveSite();
+    if (!site) return;
+    clearMsg('dailyMsg');
+    var labEl = $('inEtcLabel');
+    var amtEl = $('inEtcAmount');
+    var label = String(labEl.value || '').trim().slice(0, 40);
+    var amount = parseIntLoose(amtEl.value) || 0;
+    if (!label) {
+      setMsg('dailyMsg', '기타경비 내용을 입력해 주세요. (예: 풀·부자재)', 'err');
+      focusEl(labEl);
+      return;
+    }
+    if (!(amount > 0)) {
+      setMsg('dailyMsg', '기타경비 금액을 입력해 주세요.', 'err');
+      focusEl(amtEl);
+      return;
+    }
+    var rec = ensureDay(site, state.day);
+    rec.etc.push({ label: label, amount: amount });
+    persistSite(site);
+    labEl.value = '';
+    amtEl.value = '';
+    renderEtcList(site);
+    updateDayTotals(site);
+    updateCalc(site);
+    updateToday(site);
+    updateProgress(site);
+    renderSummary();
+    renderList();
+    setMsg('dailyMsg', '기타경비를 추가했어요.', 'ok');
+    focusEl(labEl);
+  }
+
+  function onDeleteEtc(idx) {
+    var site = getActiveSite();
+    if (!site) return;
+    var rec = site.daily[state.day];
+    if (!rec || !rec.etc) return;
+    if (!isFinite(idx) || idx < 0 || idx >= rec.etc.length) return;
+    rec.etc.splice(idx, 1);
+    cleanupDay(site, state.day);
+    persistSite(site);
+    renderEtcList(site);
+    updateDayTotals(site);
+    updateCalc(site);
+    updateToday(site);
+    updateProgress(site);
+    renderSummary();
+    renderList();
+    clearMsg('dailyMsg');
+  }
+
+  // ---- actions: staff ----
+  function onAddStaff() {
+    var site = getActiveSite();
+    if (!site) return;
+    clearMsg('staffMsg');
+    var nameEl = $('inStaffName');
+    var wageEl = $('inStaffWage');
+    var name = String(nameEl.value || '').trim().slice(0, 20);
+    var wage = parseIntLoose(wageEl.value) || 0;
+    if (!name) {
+      setMsg('staffMsg', '직원 이름을 입력해 주세요.', 'err');
+      focusEl(nameEl);
+      return;
+    }
+    if (!(wage > 0)) {
+      setMsg('staffMsg', '일당을 입력해 주세요.', 'err');
+      focusEl(wageEl);
+      return;
+    }
+    site.staff.push({ id: makeId('st'), name: name, wage: wage, wageHistory: [] });
+    persistSite(site);
+    rememberPreset(name, wage);
+    nameEl.value = '';
+    wageEl.value = '';
+    renderStaffList(site);
+    renderPresets(site);
+    renderStaffSummary(site);
+    renderAttList(site);
+    updateDayTotals(site);
+    updateCalc(site);
+    renderSummary();
+    renderList();
+    setMsg('staffMsg', name + ' 직원을 추가했어요.', 'ok');
+    focusEl(nameEl);
+  }
+
+  function addPresetStaff(idx) {
+    var site = getActiveSite();
+    if (!site) return;
+    var p = state.presets[idx];
+    if (!p) return;
+    for (var i = 0; i < site.staff.length; i++) {
+      if (site.staff[i].name === p.name) return;
+    }
+    site.staff.push({ id: makeId('st'), name: p.name, wage: p.dailyWage, wageHistory: [] });
+    persistSite(site);
+    renderStaffList(site);
+    renderPresets(site);
+    renderStaffSummary(site);
+    renderAttList(site);
+    updateDayTotals(site);
+    updateCalc(site);
+    renderSummary();
+    renderList();
+    setMsg('staffMsg', p.name + ' 직원을 추가했어요.', 'ok');
+  }
+
+  // ---- actions: interim settlements ----
+  function updateSettleSummary(site) {
+    var t = siteTotals(site);
+    $('settleContract').textContent = fmtWon(t.contract);
+    $('settleSum').textContent = fmtWon(t.received);
+    $('settleLabor').textContent = fmtWon(t.labor);
+    $('settleMealEtc').textContent = fmtWon(t.mealEtc);
+    $('settleRemaining').textContent = fmtWon(t.remaining);
+    $('settleExpect').textContent = fmtWon(t.net);
+    if ($('settleSumSub')) $('settleSumSub').textContent = site.paid ? '입금완료 (총공사비 전액)' : '중간정산 입금 합계';
+    var takeEl = $('settleTake');
+    takeEl.textContent = fmtWon(t.takeNet);
+    takeEl.className = 'settle-take-v' + (t.takeNet > 0 ? ' pos' : (t.takeNet < 0 ? ' neg' : ''));
+    updateSettlePreview(site);
+  }
+
+  function updateSettlePreview(site) {
+    var box = $('settlePreview');
+    var txt = $('settlePreviewText');
+    var takeEl = $('settlePreviewTake');
+    if (!box || !txt || !takeEl) return;
+    if (!site) { box.hidden = true; return; }
+    var typed = parseIntLoose($('inSettleAmount').value) || 0;
+    if (!(typed > 0)) { box.hidden = true; return; }
+    var t = siteTotals(site);
+    var totalIn = site.paid ? Math.max(t.contract, t.settleSum) : (t.settleSum + typed);
+    var take = totalIn - t.expense;
+    txt.textContent = '이 금액 포함하면 총 입금 ' + fmtWon(totalIn) + ' − 현재 총지출 ' + fmtWon(t.expense) + '(인건비 ' + fmtWon(t.labor) + ' + 식대·기타 ' + fmtWon(t.mealEtc) + ') = 내 몫 ';
+    takeEl.textContent = fmtWon(take);
+    takeEl.className = 'settle-preview-take' + (take > 0 ? ' pos' : (take < 0 ? ' neg' : ''));
+    box.hidden = false;
+  }
+
+  function renderSettleList(site) {
+    var wrap = $('settleList');
+    wrap.textContent = '';
+    var list = (site && Array.isArray(site.settlements)) ? site.settlements : [];
+    $('settleEmpty').hidden = list.length > 0;
+    for (var i = 0; i < list.length; i++) {
+      (function (se) {
+        var item = document.createElement('div');
+        item.className = 'settle-item';
+        item.setAttribute('data-id', se.id);
+        var info = document.createElement('div');
+        info.className = 'settle-info';
+        var top = document.createElement('div');
+        top.className = 'settle-top';
+        var dt = document.createElement('span');
+        dt.className = 'settle-date';
+        dt.textContent = fmtShortDate(se.date) || '날짜 없음';
+        var nm = document.createElement('span');
+        nm.className = 'settle-name';
+        nm.textContent = se.label || '중간정산';
+        top.appendChild(dt);
+        top.appendChild(nm);
+        info.appendChild(top);
+        if (se.memo) {
+          var memo = document.createElement('span');
+          memo.className = 'settle-memo';
+          memo.textContent = se.memo;
+          info.appendChild(memo);
+        }
+        var amt = document.createElement('span');
+        amt.className = 'settle-amt';
+        amt.textContent = fmtWon(se.amount);
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'exp-del settle-del';
+        del.setAttribute('data-id', se.id);
+        del.setAttribute('aria-label', (se.label || '중간정산') + ' 삭제');
+        del.appendChild(makeGlyph('trash'));
+        item.appendChild(info);
+        item.appendChild(amt);
+        item.appendChild(del);
+        wrap.appendChild(item);
+      })(list[i]);
+    }
+    updateSettleSummary(site);
+  }
+
+  function refreshSettleRelated(site) {
+    updateCalc(site);
+    updateSettleSummary(site);
+    updateProgress(site);
+    updateToday(site);
+    renderSummary();
+    renderList();
+  }
+
+  function onAddSettle() {
+    var site = getActiveSite();
+    if (!site) return;
+    clearMsg('settleMsg');
+    var dateEl = $('inSettleDate');
+    var labelEl = $('inSettleLabel');
+    var amtEl = $('inSettleAmount');
+    var memoEl = $('inSettleMemo');
+    var date = dateEl.value;
+    if (!isValidDate(date)) {
+      date = todayStr();
+      dateEl.value = date;
+    }
+    var label = String(labelEl.value || '').trim().slice(0, 40);
+    var amount = parseIntLoose(amtEl.value) || 0;
+    var memo = String(memoEl.value || '').trim().slice(0, 80);
+    if (!label) {
+      setMsg('settleMsg', '정산명을 입력해 주세요. (예: 12월 중간정산)', 'err');
+      focusEl(labelEl);
+      return;
+    }
+    if (!(amount > 0)) {
+      setMsg('settleMsg', '입금액을 입력해 주세요.', 'err');
+      focusEl(amtEl);
+      return;
+    }
+    if (!Array.isArray(site.settlements)) site.settlements = [];
+    site.settlements.push({ id: makeId('se'), date: date, label: label, amount: amount, memo: memo });
+    persistSite(site);
+    labelEl.value = '';
+    amtEl.value = '';
+    memoEl.value = '';
+    renderSettleList(site);
+    refreshSettleRelated(site);
+    setMsg('settleMsg', label + ' ' + fmtWon(amount) + '을 중간정산에 추가했어요.', 'ok');
+    focusEl(labelEl);
+  }
+
+  function onDeleteSettle(id) {
+    var site = getActiveSite();
+    if (!site || !Array.isArray(site.settlements)) return;
+    var idx = -1;
+    for (var i = 0; i < site.settlements.length; i++) {
+      if (site.settlements[i].id === id) { idx = i; break; }
+    }
+    if (idx === -1) return;
+    var removed = site.settlements.splice(idx, 1)[0];
+    persistSite(site);
+    renderSettleList(site);
+    refreshSettleRelated(site);
+    setMsg('settleMsg', (removed.label || '중간정산') + ' ' + fmtWon(removed.amount) + '을 삭제했어요.', 'ok');
+  }
+
+  // ---- actions: new site ----
+  function onCreateSite() {
+    var d = state.newSite;
+    if (!d) return;
+    clearMsg('newMsg');
+    var name = String(d.name || '').trim();
+    if (!name) {
+      setMsg('newMsg', '현장명을 입력해 주세요.', 'err');
+      focusEl($('inNewName'));
+      return;
+    }
+    if (!isValidDate(d.date)) {
+      setMsg('newMsg', '시작일을 입력해 주세요.', 'err');
+      focusEl($('inNewDate'));
+      return;
+    }
+    var site = {
+      id: makeId('s'),
+      name: name,
+      date: d.date,
+      pyeongs: d.pyeongs,
+      unitPrice: d.unitPrice,
+      units: unitsOf(d),
+      contract: Math.max(0, Math.round(Number(d.contract) || 0)),
+      contractManual: !!d.contractManual,
+      scope: normalizeScope(d.scope),
+      rates: cloneRates(d.rates),
+      paid: false,
+      done: false,
+      memo: String(d.memo || '').trim(),
+      settlements: [],
+      staff: [],
+      daily: {}
+    };
+    persistSite(site);
+    saveLastRates(site.rates);
+    state.newSite = null;
+    state.activeSiteId = site.id;
+    state.pendingStaffDelete = null;
+    state.staffWageEdit = null;
+    state.dayWageEditSid = null;
+    state.tab = 'daily';
+    state.day = todayStr();
+    renderAll();
+    renderPanel();
+  }
+
+  // ---- auto contract & scope/rates ----
+  function applyAutoContractNew(d) {
+    var auto = autoContract(d.pyeongs, d.unitPrice, d.units, d.scope, d.rates);
+    if (auto !== null) {
+      d.contract = auto;
+      d.contractManual = false;
+      $('inNewContract').value = fmtNum(d.contract);
+    }
+    $('newContractHint').textContent = contractHintText(d.pyeongs, d.unitPrice, d.units, d.contractManual, d.scope, d.rates);
+  }
+
+  function applyAutoContractSite(site) {
+    var auto = autoContract(site.pyeongs, site.unitPrice, unitsOf(site), site.scope, site.rates);
+    if (auto !== null) {
+      site.contract = auto;
+      site.contractManual = false;
+      $('inContract').value = fmtNum(site.contract);
+    }
+    $('contractHint').textContent = contractHintText(site.pyeongs, site.unitPrice, unitsOf(site), site.contractManual, site.scope, site.rates);
+  }
+
+  var NEW_SCOPE_IDS = { all: 'newScopeAll', ceiling: 'newScopeCeiling', wall: 'newScopeWall' };
+  var SITE_SCOPE_IDS = { all: 'scopeAll', ceiling: 'scopeCeiling', wall: 'scopeWall' };
+
+  function setScopePressed(ids, scope) {
+    for (var k in ids) {
+      if (Object.prototype.hasOwnProperty.call(ids, k)) $(ids[k]).setAttribute('aria-pressed', scope === k ? 'true' : 'false');
+    }
+  }
+
+  function updateNewScopeUI() {
+    if (!state.newSite) return;
+    setScopePressed(NEW_SCOPE_IDS, normalizeScope(state.newSite.scope));
+  }
+
+  function updateSiteScopeUI(site) {
+    setScopePressed(SITE_SCOPE_IDS, normalizeScope(site && site.scope));
+  }
+
+  function bindNewRateInput(id, key) {
+    var el = $(id);
+    el.addEventListener('input', function () {
+      if (!state.newSite) return;
+      var d = state.newSite;
+      var v = parseRateInput(el.value);
+      if (v === null) {
+        if (el.value !== '') el.value = '';
+        return;
+      }
+      if (String(v) !== el.value) el.value = String(v);
+      if (d.rates[key] !== v) d.rates[key] = v;
+      applyAutoContractNew(d);
+      clearMsg('newMsg');
+    });
+    el.addEventListener('change', function () {
+      if (!state.newSite) return;
+      var d = state.newSite;
+      el.value = String(d.rates[key]);
+    });
+  }
+
+  function bindSiteRateInput(id, key) {
+    var el = $(id);
+    el.addEventListener('input', function () {
+      var site = getActiveSite();
+      if (!site) return;
+      var v = parseRateInput(el.value);
+      if (v === null) {
+        if (el.value !== '') el.value = '';
+        return;
+      }
+      if (String(v) !== el.value) el.value = String(v);
+      if (site.rates[key] === v) {
+        applyAutoContractSite(site);
+        clearMsg('infoMsg');
+        return;
+      }
+      site.rates[key] = v;
+      applyAutoContractSite(site);
+      persistSite(site);
+      saveLastRates(site.rates);
+      refreshContractInfo(site);
+      clearMsg('infoMsg');
+    });
+    el.addEventListener('change', function () {
+      var site = getActiveSite();
+      if (!site) return;
+      el.value = String(site.rates[key]);
+    });
+  }
+
+  // ---- events ----
+
+  $('btnPrev').addEventListener('click', function () { shiftMonth(-1); });
+  $('btnNext').addEventListener('click', function () { shiftMonth(1); });
+  $('monthBtn').addEventListener('click', function () {
+    var n = new Date();
+    state.scope = 'month';
+    state.viewYear = n.getFullYear();
+    state.viewMonth = n.getMonth();
+    renderAll();
+  });
+  $('btnAll').addEventListener('click', function () {
+    state.scope = state.scope === 'all' ? 'month' : 'all';
+    renderAll();
+  });
+
+  $('filterChips').addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('.chip') : null;
+    if (!btn) return;
+    var f = btn.getAttribute('data-filter');
+    if (f !== 'all' && f !== 'active' && f !== 'done') return;
+    state.filter = f;
+    renderFilterChips();
+    renderList();
+  });
+
+  $('btnAddSite').addEventListener('click', function () { openNewSite(); });
+
+  $('siteList').addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!t || !t.closest) return;
+    var stBtn = t.closest('.status-btn');
+    if (stBtn) {
+      togglePaid(stBtn.getAttribute('data-id'));
+      return;
+    }
+    var mainBtn = t.closest('.site-main');
+    if (mainBtn) {
+      var id = mainBtn.getAttribute('data-id');
+      if (id) openSite(id);
+    }
+  });
+
+  $('btnClosePanel').addEventListener('click', function () { closePanel(); });
+  $('scrim').addEventListener('click', function () { closePanel(); });
+  document.addEventListener('keydown', function (ev) {
+    if (ev && ev.key === 'Escape' && (state.activeSiteId || state.newSite)) closePanel();
+  });
+
+  // tabs
+  $('tabBtnDaily').addEventListener('click', function () { switchTab('daily'); });
+  $('tabBtnStaff').addEventListener('click', function () { switchTab('staff'); });
+  $('tabBtnInfo').addEventListener('click', function () { switchTab('info'); });
+  $('btnGoStaff').addEventListener('click', function () { switchTab('staff'); });
+
+  // new site inputs
+  $('inNewName').addEventListener('input', function () {
+    if (!state.newSite) return;
+    state.newSite.name = String($('inNewName').value || '').slice(0, 40);
+    clearMsg('newMsg');
+  });
+  $('inNewDate').addEventListener('change', function () {
+    if (!state.newSite) return;
+    state.newSite.date = $('inNewDate').value;
+    clearMsg('newMsg');
+  });
+  $('inNewMemo').addEventListener('input', function () {
+    if (!state.newSite) return;
+    state.newSite.memo = String($('inNewMemo').value || '').slice(0, 80);
+    clearMsg('newMsg');
+  });
+  $('inNewPyeongs').addEventListener('input', function () {
+    if (!state.newSite) return;
+    var d = state.newSite;
+    var el = $('inNewPyeongs');
+    var cleaned = el.value.replace(/,/g, '.').replace(/[^0-9.]/g, '');
+    var i = cleaned.indexOf('.');
+    if (i !== -1) cleaned = cleaned.slice(0, i + 1) + cleaned.slice(i + 1).replace(/\./g, '');
+    if (cleaned.charAt(0) === '.') cleaned = '';
+    if (cleaned.length > 7) cleaned = cleaned.slice(0, 7);
+    if (cleaned !== el.value) el.value = cleaned;
+    var v = cleaned ? parseFloat(cleaned) : null;
+    d.pyeongs = (v === null || !isFinite(v)) ? null : round2(v);
+    applyAutoContractNew(d);
+    clearMsg('newMsg');
+  });
+  $('inNewUnit').addEventListener('input', function () {
+    if (!state.newSite) return;
+    var d = state.newSite;
+    var el = $('inNewUnit');
+    var digits = el.value.replace(/[^0-9]/g, '').slice(0, 9);
+    var val = digits ? parseInt(digits, 10) : null;
+    el.value = digits ? fmtNum(val) : '';
+    d.unitPrice = val;
+    applyAutoContractNew(d);
+    clearMsg('newMsg');
+  });
+  $('inNewUnits').addEventListener('input', function () {
+    if (!state.newSite) return;
+    var d = state.newSite;
+    var el = $('inNewUnits');
+    var digits = el.value.replace(/[^0-9]/g, '').slice(0, 4);
+    if (!digits) {
+      d.units = 1;
+      el.value = '';
+    } else {
+      var n = Math.max(1, parseInt(digits, 10));
+      d.units = n;
+      if (String(n) !== el.value) el.value = String(n);
+    }
+    applyAutoContractNew(d);
+    clearMsg('newMsg');
+  });
+  $('inNewUnits').addEventListener('change', function () {
+    if (!state.newSite) return;
+    var d = state.newSite;
+    var el = $('inNewUnits');
+    if (String(el.value || '').replace(/[^0-9]/g, '') === '') el.value = String(unitsOf(d));
+  });
+  $('inNewContract').addEventListener('input', function () {
+    if (!state.newSite) return;
+    var d = state.newSite;
+    var el = $('inNewContract');
+    var digits = el.value.replace(/[^0-9]/g, '').slice(0, 12);
+    var val = digits ? parseInt(digits, 10) : 0;
+    el.value = digits ? fmtNum(val) : '';
+    d.contract = val;
+    d.contractManual = val > 0;
+    $('newContractHint').textContent = contractHintText(d.pyeongs, d.unitPrice, d.units, d.contractManual, d.scope, d.rates);
+    clearMsg('newMsg');
+  });
+  $('newScopeSeg').addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('.seg-btn') : null;
+    if (!btn || !state.newSite) return;
+    var sc = btn.getAttribute('data-scope');
+    if (sc !== 'all' && sc !== 'ceiling' && sc !== 'wall') return;
+    if (state.newSite.scope === sc) return;
+    state.newSite.scope = sc;
+    updateNewScopeUI();
+    applyAutoContractNew(state.newSite);
+    clearMsg('newMsg');
+  });
+  bindNewRateInput('inNewRateCeiling', 'ceiling');
+  bindNewRateInput('inNewRateWall', 'wall');
+  bindNewRateInput('inNewRateRoom', 'roomCeil');
+  bindNewRateInput('inNewRateLiving', 'livingCeil');
+  $('btnCreateSite').addEventListener('click', onCreateSite);
+
+  // day nav
+  $('dayPrev').addEventListener('click', function () { setDay(shiftDateStr(state.day, -1)); });
+  $('dayNext').addEventListener('click', function () { setDay(shiftDateStr(state.day, 1)); });
+  $('dayToday').addEventListener('click', function () { setDay(todayStr()); });
+  $('dayDate').addEventListener('change', function () {
+    var v = $('dayDate').value;
+    if (isValidDate(v)) setDay(v);
+    else $('dayDate').value = state.day;
+  });
+  $('dayDate').addEventListener('input', function () {
+    var v = $('dayDate').value;
+    if (isValidDate(v) && v !== state.day) setDay(v);
+  });
+
+  // attendance chips
+  $('attList').addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!t || !t.closest) return;
+    var site = getActiveSite();
+    if (!site) return;
+    var wageBtn = t.closest('.att-wage-btn');
+    if (wageBtn) {
+      var wsid = wageBtn.getAttribute('data-staff');
+      if (!findStaff(site, wsid)) return;
+      state.dayWageEditSid = (state.dayWageEditSid === wsid) ? null : wsid;
+      renderAttList(site);
+      return;
+    }
+    var clearBtn = t.closest('.day-wage-clear');
+    if (clearBtn) {
+      setDayWage(site, clearBtn.getAttribute('data-staff'), '');
+      return;
+    }
+    var btn = t.closest('.att-btn');
+    if (!btn) return;
+    var sid = btn.getAttribute('data-staff');
+    var val = parseFloat(btn.getAttribute('data-val'));
+    if (!sid || !isFinite(val)) return;
+    clearMsg('dailyMsg');
+    setAttendance(site, sid, val);
+  });
+
+  // work progress
+  $('workList').addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('.work-btn') : null;
+    if (!btn) return;
+    var site = getActiveSite();
+    if (!site) return;
+    var proc = btn.getAttribute('data-proc');
+    var delta = parseFloat(btn.getAttribute('data-delta'));
+    if (!isWorkKey(proc) || !isFinite(delta)) return;
+    var cur = dayWork(site, state.day)[proc];
+    clearMsg('dailyMsg');
+    setDayWork(site, proc, Math.max(0, round2(cur + delta)));
+  });
+
+  $('btnWorkAll').addEventListener('click', function () {
+    var site = getActiveSite();
+    if (!site) return;
+    var w = dayWork(site, state.day);
+    var rec = ensureDay(site, state.day);
+    var procs = visibleWorkProcs(site);
+    for (var i = 0; i < procs.length; i++) {
+      var k = procs[i].key;
+      rec.work[k] = round2(w[k] + 1);
+    }
+    persistSite(site);
+    clearMsg('dailyMsg');
+    afterWorkChange(site);
+  });
+
+  $('btnWorkReset').addEventListener('click', function () {
+    var site = getActiveSite();
+    if (!site) return;
+    var r = site.daily[state.day];
+    if (r) {
+      r.work = emptyWork();
+      cleanupDay(site, state.day);
+    }
+    persistSite(site);
+    clearMsg('dailyMsg');
+    afterWorkChange(site);
+  });
+
+  // meal
+  $('inMeal').addEventListener('input', onMealInput);
+
+  // etc expenses
+  $('inEtcAmount').addEventListener('input', function () {
+    var el = $('inEtcAmount');
+    var digits = el.value.replace(/[^0-9]/g, '').slice(0, 10);
+    el.value = digits ? fmtNum(parseInt(digits, 10)) : '';
+    clearMsg('dailyMsg');
+  });
+  $('inEtcLabel').addEventListener('input', function () { clearMsg('dailyMsg'); });
+  $('btnAddEtc').addEventListener('click', onAddEtc);
+  $('etcList').addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('.etc-del') : null;
+    if (!btn) return;
+    var idx = parseInt(btn.getAttribute('data-idx'), 10);
+    onDeleteEtc(idx);
+  });
+
+  // staff
+  $('inStaffName').addEventListener('input', function () { clearMsg('staffMsg'); });
+  $('inStaffWage').addEventListener('input', function () {
+    var el = $('inStaffWage');
+    var digits = el.value.replace(/[^0-9]/g, '').slice(0, 9);
+    el.value = digits ? fmtNum(parseInt(digits, 10)) : '';
+    clearMsg('staffMsg');
+  });
+  $('btnAddStaff').addEventListener('click', onAddStaff);
+  $('presetChips').addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('.chip') : null;
+    if (!btn) return;
+    var idx = parseInt(btn.getAttribute('data-idx'), 10);
+    addPresetStaff(idx);
+  });
+  $('staffList').addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!t || !t.closest) return;
+    var site = getActiveSite();
+    if (!site) return;
+    var chgBtn = t.closest('.staff-wage-btn');
+    if (chgBtn) {
+      var chgSid = chgBtn.getAttribute('data-sid');
+      var chgSt = findStaff(site, chgSid);
+      if (!chgSt) return;
+      state.staffWageEdit = { sid: chgSid, wage: latestStaffWage(site, chgSt), mode: 'from', from: todayStr() };
+      clearMsg('staffMsg');
+      renderStaffList(site);
+      return;
+    }
+    var modeBtn = t.closest('.wage-mode-btn');
+    if (modeBtn) {
+      if (!state.staffWageEdit) return;
+      var md = modeBtn.getAttribute('data-wmode');
+      if (md !== 'from' && md !== 'all') return;
+      state.staffWageEdit.mode = md;
+      renderStaffList(site);
+      return;
+    }
+    var applyBtn = t.closest('.wage-apply');
+    if (applyBtn) {
+      applyWageEdit(site);
+      return;
+    }
+    var wageCancelBtn = t.closest('.wage-cancel');
+    if (wageCancelBtn) {
+      state.staffWageEdit = null;
+      clearMsg('staffMsg');
+      renderStaffList(site);
+      return;
+    }
+    var histDel = t.closest('.wage-chip-del');
+    if (histDel) {
+      deleteWageHistory(site, histDel.getAttribute('data-sid'), histDel.getAttribute('data-from'));
+      return;
+    }
+    var cancelBtn = t.closest('.staff-del-cancel');
+    if (cancelBtn) {
+      state.pendingStaffDelete = null;
+      renderStaffList(site);
+      return;
+    }
+    var yesBtn = t.closest('.staff-del-yes');
+    if (yesBtn) {
+      deleteStaff(site, yesBtn.getAttribute('data-sid'));
+      return;
+    }
+    var delBtn = t.closest('.staff-del');
+    if (delBtn) {
+      state.pendingStaffDelete = delBtn.getAttribute('data-sid');
+      renderStaffList(site);
+    }
+  });
+
+  // interim settlements
+  $('btnAddSettle').addEventListener('click', onAddSettle);
+  $('inSettleAmount').addEventListener('input', function () {
+    var el = $('inSettleAmount');
+    var digits = el.value.replace(/[^0-9]/g, '').slice(0, 12);
+    el.value = digits ? fmtNum(parseInt(digits, 10)) : '';
+    clearMsg('settleMsg');
+    updateSettlePreview(getActiveSite());
+  });
+  $('inSettleLabel').addEventListener('input', function () { clearMsg('settleMsg'); });
+  $('inSettleMemo').addEventListener('input', function () { clearMsg('settleMsg'); });
+  $('inSettleDate').addEventListener('change', function () { clearMsg('settleMsg'); });
+  $('settleList').addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('.settle-del') : null;
+    if (!btn) return;
+    onDeleteSettle(btn.getAttribute('data-id'));
+  });
+
+  // info fields
+  $('inName').addEventListener('input', function () {
+    var site = getActiveSite();
+    if (!site) return;
+    site.name = String($('inName').value || '').slice(0, 40);
+    persistSite(site);
+    $('panelTitle').textContent = displayName(site);
+    renderList();
+    clearMsg('infoMsg');
+  });
+  $('inDate').addEventListener('change', function () {
+    var site = getActiveSite();
+    if (!site) return;
+    var v = $('inDate').value;
+    if (!isValidDate(v)) {
+      $('inDate').value = site.date || '';
+      setMsg('infoMsg', '시작일을 입력해 주세요.', 'err');
+      return;
+    }
+    if (v !== site.date) {
+      site.date = v;
+      persistSite(site);
+      clearMsg('infoMsg');
+      renderAll();
+    }
+  });
+  $('inPyeongs').addEventListener('input', function () {
+    var site = getActiveSite();
+    if (!site) return;
+    var el = $('inPyeongs');
+    var cleaned = el.value.replace(/,/g, '.').replace(/[^0-9.]/g, '');
+    var i = cleaned.indexOf('.');
+    if (i !== -1) cleaned = cleaned.slice(0, i + 1) + cleaned.slice(i + 1).replace(/\./g, '');
+    if (cleaned.charAt(0) === '.') cleaned = '';
+    if (cleaned.length > 7) cleaned = cleaned.slice(0, 7);
+    if (cleaned !== el.value) el.value = cleaned;
+    var v = cleaned ? parseFloat(cleaned) : null;
+    site.pyeongs = (v === null || !isFinite(v)) ? null : round2(v);
+    applyAutoContractSite(site);
+    persistSite(site);
+    refreshContractInfo(site);
+    clearMsg('infoMsg');
+  });
+  $('inUnit').addEventListener('input', function () {
+    var site = getActiveSite();
+    if (!site) return;
+    var el = $('inUnit');
+    var digits = el.value.replace(/[^0-9]/g, '').slice(0, 9);
+    var val = digits ? parseInt(digits, 10) : null;
+    el.value = digits ? fmtNum(val) : '';
+    site.unitPrice = val;
+    applyAutoContractSite(site);
+    persistSite(site);
+    refreshContractInfo(site);
+    clearMsg('infoMsg');
+  });
+  $('inUnits').addEventListener('input', function () {
+    var site = getActiveSite();
+    if (!site) return;
+    var el = $('inUnits');
+    var digits = el.value.replace(/[^0-9]/g, '').slice(0, 4);
+    if (!digits) {
+      site.units = 1;
+      el.value = '';
+    } else {
+      var n = Math.max(1, parseInt(digits, 10));
+      site.units = n;
+      if (String(n) !== el.value) el.value = String(n);
+    }
+    applyAutoContractSite(site);
+    persistSite(site);
+    refreshContractInfo(site);
+    clearMsg('infoMsg');
+  });
+  $('inUnits').addEventListener('change', function () {
+    var site = getActiveSite();
+    if (!site) return;
+    var el = $('inUnits');
+    if (String(el.value || '').replace(/[^0-9]/g, '') === '') el.value = String(unitsOf(site));
+  });
+  $('inContract').addEventListener('input', function () {
+    var site = getActiveSite();
+    if (!site) return;
+    var el = $('inContract');
+    var digits = el.value.replace(/[^0-9]/g, '').slice(0, 12);
+    var val = digits ? parseInt(digits, 10) : 0;
+    el.value = digits ? fmtNum(val) : '';
+    site.contract = val;
+    site.contractManual = val > 0;
+    persistSite(site);
+    refreshContractInfo(site);
+    clearMsg('infoMsg');
+  });
+  $('scopeSeg').addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('.seg-btn') : null;
+    if (!btn) return;
+    var site = getActiveSite();
+    if (!site) return;
+    var sc = btn.getAttribute('data-scope');
+    if (sc !== 'all' && sc !== 'ceiling' && sc !== 'wall') return;
+    if (normalizeScope(site.scope) === sc) return;
+    site.scope = sc;
+    updateSiteScopeUI(site);
+    applyAutoContractSite(site);
+    persistSite(site);
+    refreshContractInfo(site);
+    clearMsg('infoMsg');
+  });
+  bindSiteRateInput('inRateCeiling', 'ceiling');
+  bindSiteRateInput('inRateWall', 'wall');
+  bindSiteRateInput('inRateRoom', 'roomCeil');
+  bindSiteRateInput('inRateLiving', 'livingCeil');
+  $('inMemo').addEventListener('input', function () {
+    var site = getActiveSite();
+    if (!site) return;
+    site.memo = String($('inMemo').value || '').slice(0, 80);
+    persistSite(site);
+    clearMsg('infoMsg');
+  });
+  $('btnUnpaid').addEventListener('click', function () {
+    var site = getActiveSite();
+    if (!site) return;
+    site.paid = false;
+    persistSite(site);
+    updatePaidUI(site);
+    updateCalc(site);
+    updateSettleSummary(site);
+    renderSummary();
+    renderList();
+    clearMsg('infoMsg');
+  });
+  $('btnPaid').addEventListener('click', function () {
+    var site = getActiveSite();
+    if (!site) return;
+    site.paid = true;
+    persistSite(site);
+    updatePaidUI(site);
+    updateCalc(site);
+    updateSettleSummary(site);
+    renderSummary();
+    renderList();
+    clearMsg('infoMsg');
+  });
+  $('btnActive').addEventListener('click', function () {
+    var site = getActiveSite();
+    if (!site) return;
+    site.done = false;
+    persistSite(site);
+    updateDoneUI(site);
+    renderList();
+    clearMsg('infoMsg');
+  });
+  $('btnDone').addEventListener('click', function () {
+    var site = getActiveSite();
+    if (!site) return;
+    site.done = true;
+    persistSite(site);
+    updateDoneUI(site);
+    renderList();
+    clearMsg('infoMsg');
+  });
+
+  // delete site
+  $('btnDelete').addEventListener('click', function () {
+    var site = getActiveSite();
+    if (!site) return;
+    $('btnDelete').hidden = true;
+    $('deleteConfirm').hidden = false;
+    focusEl($('btnDelCancel'));
+  });
+  $('btnDelCancel').addEventListener('click', function () {
+    $('deleteConfirm').hidden = true;
+    if (getActiveSite()) $('btnDelete').hidden = false;
+  });
+  $('btnDelYes').addEventListener('click', function () {
+    var site = getActiveSite();
+    if (!site) return;
+    lsRemove(SITE_PREFIX + site.id);
+    delete state.sites[site.id];
+    closePanel();
+  });
+
+  // ---- backup / restore / csv events ----
+  $('btnBackup').addEventListener('click', onBackup);
+  $('btnRestore').addEventListener('click', function () {
+    clearMsg('backupMsg');
+    $('restoreFile').value = '';
+    $('restoreFile').click();
+  });
+  $('restoreFile').addEventListener('change', function () {
+    var f = $('restoreFile').files && $('restoreFile').files[0];
+    if (f) onRestoreFile(f);
+  });
+  $('btnRestoreCancel').addEventListener('click', function () {
+    state.pendingRestore = null;
+    $('restoreBox').hidden = true;
+    $('restoreFile').value = '';
+    clearMsg('backupMsg');
+  });
+  $('btnRestoreApply').addEventListener('click', applyRestore);
+  $('btnCsv').addEventListener('click', onCsv);
+
+  // ---- start (read only, no writes on load) ----
+  renderAll();
+  applyTab();
+
+  // ---- PWA: Service Worker 등록 (오프라인 캐시) ----
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      try {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      } catch (e) {}
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+/* 도배 현장 정산장 — 오프라인 캐시 Service Worker
+ * - 앱 껍데기(HTML/CSS/JS/아이콘/배경)를 미리 캐시해 인터넷이 없어도 열린다.
+ * - 데이터는 브라우저 localStorage에 저장되며, 파일로는 [백업]/[불러오기]로 옮긴다.
+ * - 새 버전을 배포할 때는 아래 VERSION만 올리면 예전 캐시가 자동으로 정리된다.
+ */
+'use strict';
+
+var VERSION = '1.0.0';
+var CACHE_PREFIX = 'dobae-pwa-';
+var STATIC_CACHE = CACHE_PREFIX + 'static-' + VERSION;
+var RUNTIME_CACHE = CACHE_PREFIX + 'runtime-' + VERSION;
+
+var PRECACHE_FILES = [
+  './',
+  './index.html',
+  './manifest.json',
+  './hero-bg.svg',
+  './icon-192.png',
+  './icon-512.png'
+];
+
+self.addEventListener('install', function (event) {
+  event.waitUntil(
+    caches.open(STATIC_CACHE).then(function (cache) {
+      return cache.addAll(PRECACHE_FILES.map(function (url) {
+        return new Request(url, { cache: 'reload' });
+      }));
+    }).then(function () {
+      return self.skipWaiting();
+    })
+  );
+});
+
+self.addEventListener('activate', function (event) {
+  event.waitUntil(
+    caches.keys().then(function (keys) {
+      return Promise.all(keys.map(function (key) {
+        if (key.indexOf(CACHE_PREFIX) === 0 && key !== STATIC_CACHE && key !== RUNTIME_CACHE) {
+          return caches.delete(key);
+        }
+        return null;
+      }));
+    }).then(function () {
+      return self.clients.claim();
+    })
+  );
+});
+
+self.addEventListener('message', function (event) {
+  if (event && event.data === 'SKIP_WAITING') self.skipWaiting();
+});
+
+function cacheFirst(req) {
+  return caches.match(req).then(function (hit) {
+    if (hit) return hit;
+    return fetch(req).then(function (res) {
+      if (res && (res.ok || res.type === 'opaque')) {
+        var copy = res.clone();
+        caches.open(RUNTIME_CACHE).then(function (cache) {
+          cache.put(req, copy).catch(function () {});
+        });
+      }
+      return res;
+    });
+  });
+}
+
+function networkFirstPage(req) {
+  var cachePromise = caches.match('./index.html').then(function (hit) {
+    return hit || caches.match('./');
+  });
+  var netPromise = fetch(req).then(function (res) {
+    if (res && res.ok) {
+      var copy = res.clone();
+      caches.open(STATIC_CACHE).then(function (cache) {
+        cache.put('./index.html', copy).catch(function () {});
+      });
+    }
+    return res;
+  });
+  return new Promise(function (resolve) {
+    var settled = false;
+    function finish(res) {
+      if (!settled && res) {
+        settled = true;
+        resolve(res);
+      }
+    }
+    var timer = setTimeout(function () {
+      cachePromise.then(finish).catch(function () {});
+    }, 3500);
+    netPromise.then(function (res) {
+      clearTimeout(timer);
+      if (res && res.ok) {
+        finish(res);
+      } else {
+        cachePromise.then(function (hit) {
+          finish(hit || res || Response.error());
+        }).catch(function () {
+          finish(res || Response.error());
+        });
+      }
+    }).catch(function () {
+      clearTimeout(timer);
+      cachePromise.then(function (hit) {
+        finish(hit || Response.error());
+      }).catch(function () {
+        finish(Response.error());
+      });
+    });
+  });
+}
+
+self.addEventListener('fetch', function (event) {
+  var req = event.request;
+  if (!req || req.method !== 'GET') return;
+  var url;
+  try { url = new URL(req.url); } catch (e) { return; }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+  if (req.headers && req.headers.has('range')) return;
+
+  if (req.mode === 'navigate') {
+    event.respondWith(networkFirstPage(req));
+    return;
+  }
+  event.respondWith(cacheFirst(req).catch(function () {
+    return Response.error();
+  }));
+});
