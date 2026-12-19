@@ -1397,6 +1397,67 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   z-index: 200;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* 인앱 [앱 설치] 버튼 · 설치 안내 시트 */
+.top-btn.install-btn {
+  background: var(--key);
+  color: var(--on-key);
+  box-shadow: none;
+}
+.install-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 210;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  background: rgb(0 0 0 / .45);
+}
+.install-sheet {
+  width: 100%;
+  max-width: 420px;
+  background: var(--card);
+  color: var(--text);
+  border-radius: 20px;
+  padding: 20px 18px 18px;
+  box-shadow: 0 16px 40px rgb(0 0 0 / .3);
+}
+.install-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.install-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.install-lead {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  color: var(--quiet);
+  line-height: 1.5;
+}
+.install-steps {
+  margin: 0 0 16px;
+  padding: 0 0 0 20px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.install-steps li { margin: 0 0 4px; }
+.install-actions { display: flex; }
+.install-actions .btn-primary {
+  flex: 1;
+  min-height: 44px;
+}
+@media (min-width: 880px) {
+  .install-backdrop { align-items: center; }
+}
 </style>
 </head>
 <body>
@@ -1414,12 +1475,17 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     <symbol id="glyph-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></symbol>
     <symbol id="glyph-sheet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h8M8 9h2"/></symbol>
     <symbol id="glyph-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></symbol>
+    <symbol id="glyph-install" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 8v7M9 12l3 3 3-3"/><path d="M10 18h4"/></symbol>
   </defs>
 </svg>
 <div class="wrap" id="appWrap">
   <header class="topbar">
     <h1>도배 현장 정산장</h1>
-    <div class="top-actions" id="topActions" role="group" aria-label="공유·데이터 백업·복원·정산서 내보내기">
+    <div class="top-actions" id="topActions" role="group" aria-label="앱 설치·공유·데이터 백업·복원·정산서 내보내기">
+      <button type="button" class="top-btn install-btn" id="btnInstall" title="홈 화면에 앱으로 설치" hidden>
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-install"></use></svg>
+        <span>앱 설치</span>
+      </button>
       <button type="button" class="top-btn" id="btnShare" title="카카오톡·문자 등으로 앱 링크 공유">
         <svg class="glyph" aria-hidden="true"><use href="#glyph-share"></use></svg>
         <span>공유</span>
@@ -1890,6 +1956,21 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   </div>
 </div>
 <div class="scrim" id="scrim"></div>
+<div class="install-backdrop" id="installGuide" hidden role="dialog" aria-modal="true" aria-labelledby="installGuideTitle">
+  <div class="install-sheet">
+    <div class="install-head">
+      <h2 class="install-title" id="installGuideTitle">홈 화면에 앱 설치</h2>
+      <button type="button" class="icon-btn" id="btnInstallClose" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <p class="install-lead" id="installGuideLead"></p>
+    <ol class="install-steps" id="installSteps"></ol>
+    <div class="install-actions">
+      <button type="button" class="btn-primary" id="btnInstallOk">확인</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="appToast" role="status" aria-live="polite" hidden></div>
 
 <!-- 2단계: 설정(비어 있으면 1단계 로컬 모드) · Supabase SDK · 인증/클라우드/관리자 -->
@@ -1904,8 +1985,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   var LAST_RATES_KEY = 'dobae:setting:lastRates';
   var MAX_PRESETS = 20;
   var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-  var DEFAULT_RATES = { ceiling: 37, roomCeil: 60, livingCeil: 40, wall: 69 };
-  var RATE_KEYS = ['ceiling', 'roomCeil', 'livingCeil', 'wall'];
+  var DEFAULT_RATES = { ceiling: 37, roomCeil: 60, livingCeil: 40, wall: 69, tex: 0 };
+  var RATE_KEYS = ['ceiling', 'roomCeil', 'livingCeil', 'wall', 'tex'];
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function ymd(y, m, d) { return y + '-' + pad2(m + 1) + '-' + pad2(d); }
@@ -2002,7 +2083,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   }
 
   function normalizeRates(o) {
-    var out = { ceiling: DEFAULT_RATES.ceiling, roomCeil: DEFAULT_RATES.roomCeil, livingCeil: DEFAULT_RATES.livingCeil, wall: DEFAULT_RATES.wall };
+    var out = { ceiling: DEFAULT_RATES.ceiling, roomCeil: DEFAULT_RATES.roomCeil, livingCeil: DEFAULT_RATES.livingCeil, wall: DEFAULT_RATES.wall, tex: DEFAULT_RATES.tex };
     if (o && typeof o === 'object') {
       for (var i = 0; i < RATE_KEYS.length; i++) {
         var k = RATE_KEYS[i];
@@ -2015,7 +2096,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 
   function cloneRates(r) {
     var n = normalizeRates(r);
-    return { ceiling: n.ceiling, roomCeil: n.roomCeil, livingCeil: n.livingCeil, wall: n.wall };
+    return { ceiling: n.ceiling, roomCeil: n.roomCeil, livingCeil: n.livingCeil, wall: n.wall, tex: n.tex };
   }
 
   function fmtRate(n) {
@@ -2064,18 +2145,23 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         ceiling: c,
         room: Math.round(c * (r.roomCeil / 100)),
         living: Math.round(c * (r.livingCeil / 100)),
-        wall: 0
+        wall: 0,
+        tex: 0
       };
     }
     if (sc === 'wall') {
-      return { ceiling: 0, room: 0, living: 0, wall: c };
+      var wallTexOnly = Math.round(c * (r.tex / 100));
+      return { ceiling: 0, room: 0, living: 0, wall: c - wallTexOnly, tex: wallTexOnly };
     }
     var ceiling = Math.round(c * (r.ceiling / 100));
+    var wallAll = Math.round(c * (r.wall / 100));
+    var wallTexPart = Math.round(wallAll * (r.tex / 100));
     return {
       ceiling: ceiling,
       room: Math.round(ceiling * (r.roomCeil / 100)),
       living: Math.round(ceiling * (r.livingCeil / 100)),
-      wall: Math.round(c * (r.wall / 100))
+      wall: wallAll - wallTexPart,
+      tex: wallTexPart
     };
   }
 
@@ -2083,16 +2169,29 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   var WORK_PROCS = [
     { key: 'roomCeil', label: '방천장' },
     { key: 'livingCeil', label: '거실천장' },
-    { key: 'wall', label: '벽' }
+    { key: 'wall', label: '벽' },
+    { key: 'tex', label: '텍스' }
   ];
+
+  function texRateOf(t) {
+    return normalizeRates(t && t.rates).tex;
+  }
+
+  function workProcLabel(p, t) {
+    if (!p) return '';
+    if (p.key === 'wall' && texRateOf(t) > 0) return '일반벽';
+    return p.label;
+  }
 
   function visibleWorkProcs(t) {
     var sc = normalizeScope(t && t.scope);
+    var texOn = texRateOf(t) > 0;
     var out = [];
     for (var i = 0; i < WORK_PROCS.length; i++) {
       var p = WORK_PROCS[i];
-      if (sc === 'ceiling' && p.key === 'wall') continue;
-      if (sc === 'wall' && p.key !== 'wall') continue;
+      if (sc === 'ceiling' && (p.key === 'wall' || p.key === 'tex')) continue;
+      if (sc === 'wall' && p.key !== 'wall' && p.key !== 'tex') continue;
+      if (p.key === 'tex' && !texOn) continue;
       out.push(p);
     }
     return out;
@@ -2244,18 +2343,21 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   function rateWeights(t) {
     var r = normalizeRates(t && t.rates);
     var sc = normalizeScope(t && t.scope);
+    var texShare = r.tex / 100;
     if (sc === 'ceiling') {
-      return { ceiling: 1, roomCeil: r.roomCeil / 100, livingCeil: r.livingCeil / 100, wall: 0 };
+      return { ceiling: 1, roomCeil: r.roomCeil / 100, livingCeil: r.livingCeil / 100, wall: 0, tex: 0 };
     }
     if (sc === 'wall') {
-      return { ceiling: 0, roomCeil: 0, livingCeil: 0, wall: 1 };
+      return { ceiling: 0, roomCeil: 0, livingCeil: 0, wall: 1 - texShare, tex: texShare };
     }
     var c = r.ceiling / 100;
+    var wallShare = r.wall / 100;
     return {
       ceiling: c,
       roomCeil: c * (r.roomCeil / 100),
       livingCeil: c * (r.livingCeil / 100),
-      wall: r.wall / 100
+      wall: wallShare * (1 - texShare),
+      tex: wallShare * texShare
     };
   }
 
@@ -2304,11 +2406,12 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       ceiling: (c * w.ceiling) / n,
       roomCeil: (c * w.roomCeil) / n,
       livingCeil: (c * w.livingCeil) / n,
-      wall: (c * w.wall) / n
+      wall: (c * w.wall) / n,
+      tex: (c * w.tex) / n
     };
   }
 
-  function emptyWork() { return { roomCeil: 0, livingCeil: 0, wall: 0 }; }
+  function emptyWork() { return { roomCeil: 0, livingCeil: 0, wall: 0, tex: 0 }; }
 
   function normalizeWorkObj(w) {
     var out = emptyWork();
@@ -2324,7 +2427,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 
   function hasWorkValues(w) {
     if (!w || typeof w !== 'object') return false;
-    return (Number(w.roomCeil) || 0) > 0 || (Number(w.livingCeil) || 0) > 0 || (Number(w.wall) || 0) > 0;
+    return (Number(w.roomCeil) || 0) > 0 || (Number(w.livingCeil) || 0) > 0 || (Number(w.wall) || 0) > 0 || (Number(w.tex) || 0) > 0;
   }
 
   function hasAnyWork(rec) {
@@ -2344,13 +2447,14 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       out.roomCeil = Math.max(0, round2(Number(w.roomCeil) || 0));
       out.livingCeil = Math.max(0, round2(Number(w.livingCeil) || 0));
       out.wall = Math.max(0, round2(Number(w.wall) || 0));
+      out.tex = Math.max(0, round2(Number(w.tex) || 0));
     }
     return out;
   }
 
   function typeWorkAmountFloat(site, t, w) {
     var r = typeWorkRates(site, t);
-    return (w.roomCeil || 0) * r.roomCeil + (w.livingCeil || 0) * r.livingCeil + (w.wall || 0) * r.wall;
+    return (w.roomCeil || 0) * r.roomCeil + (w.livingCeil || 0) * r.livingCeil + (w.wall || 0) * r.wall + (w.tex || 0) * r.tex;
   }
 
   function dayWorkAmount(site, date) {
@@ -2370,19 +2474,21 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       out.roomCeil += w.roomCeil;
       out.livingCeil += w.livingCeil;
       out.wall += w.wall;
+      out.tex += w.tex;
     }
     out.roomCeil = round2(out.roomCeil);
     out.livingCeil = round2(out.livingCeil);
     out.wall = round2(out.wall);
+    out.tex = round2(out.tex);
     return out;
   }
 
   function typeProgressPct(site, t, work) {
     var n = unitsOfType(t);
     var w = rateWeights(t);
-    var total = w.roomCeil + w.livingCeil + w.wall;
+    var total = w.roomCeil + w.livingCeil + w.wall + w.tex;
     if (!(total > 0)) return 0;
-    var v = ((Number(work && work.roomCeil) || 0) * w.roomCeil + (Number(work && work.livingCeil) || 0) * w.livingCeil + (Number(work && work.wall) || 0) * w.wall) / total / n * 100;
+    var v = ((Number(work && work.roomCeil) || 0) * w.roomCeil + (Number(work && work.livingCeil) || 0) * w.livingCeil + (Number(work && work.wall) || 0) * w.wall + (Number(work && work.tex) || 0) * w.tex) / total / n * 100;
     if (!isFinite(v) || v < 0) v = 0;
     return v;
   }
@@ -2432,13 +2538,16 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     function partFor(t, wt) {
       var n = unitsOfType(t);
       var sc = normalizeScope(t.scope);
+      var hasTex = texRateOf(t) > 0;
+      var wallLbl = hasTex ? '일반벽' : '벽';
+      var texPart = hasTex ? ' · 텍스 ' + fmtQty(wt.tex) + '/' + n : '';
       if (sc === 'ceiling') {
         return '방천장 ' + fmtQty(wt.roomCeil) + '/' + n + ' · 거실천장 ' + fmtQty(wt.livingCeil) + '/' + n + '세대';
       }
       if (sc === 'wall') {
-        return '벽 ' + fmtQty(wt.wall) + '/' + n + '세대';
+        return wallLbl + ' ' + fmtQty(wt.wall) + '/' + n + texPart + '세대';
       }
-      return '방천장 ' + fmtQty(wt.roomCeil) + '/' + n + ' · 거실천장 ' + fmtQty(wt.livingCeil) + '/' + n + ' · 벽 ' + fmtQty(wt.wall) + '/' + n + '세대';
+      return '방천장 ' + fmtQty(wt.roomCeil) + '/' + n + ' · 거실천장 ' + fmtQty(wt.livingCeil) + '/' + n + ' · ' + wallLbl + ' ' + fmtQty(wt.wall) + '/' + n + texPart + '세대';
     }
     if (types.length === 1) return partFor(types[0], typeWorkTotals(site, types[0].id));
     var parts = [];
@@ -3079,15 +3188,16 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         workByType[typeList[wi].id] = {
           roomCeil: Math.max(0, round2(Number(w.roomCeil) || 0)),
           livingCeil: Math.max(0, round2(Number(w.livingCeil) || 0)),
-          wall: Math.max(0, round2(Number(w.wall) || 0))
+          wall: Math.max(0, round2(Number(w.wall) || 0)),
+          tex: Math.max(0, round2(Number(w.tex) || 0))
         };
       }
-      var firstW = workByType[firstType.id] || { roomCeil: 0, livingCeil: 0, wall: 0 };
+      var firstW = workByType[firstType.id] || { roomCeil: 0, livingCeil: 0, wall: 0, tex: 0 };
       var dayOut = {
         att: att,
         meal: Math.round(Number(rec.meal) || 0),
         etc: etc,
-        work: { roomCeil: firstW.roomCeil, livingCeil: firstW.livingCeil, wall: firstW.wall },
+        work: { roomCeil: firstW.roomCeil, livingCeil: firstW.livingCeil, wall: firstW.wall, tex: firstW.tex },
         workByType: workByType
       };
       var wgs = {};
@@ -3358,12 +3468,36 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     return out.join(', ');
   }
 
+  function csvTexRateLabel(site) {
+    var types = typesOf(site);
+    if (!types.length) return '';
+    var first = normalizeRates(types[0].rates).tex;
+    var same = true;
+    for (var i = 1; i < types.length; i++) {
+      if (normalizeRates(types[i].rates).tex !== first) { same = false; break; }
+    }
+    if (types.length === 1 || same) return round2(first);
+    var parts = [];
+    for (var j = 0; j < types.length; j++) parts.push(typeDisplayName(types[j]) + ' ' + round2(normalizeRates(types[j].rates).tex) + '%');
+    return parts.join(' / ');
+  }
+
+  function texWorkTotalOf(site) {
+    var types = typesOf(site);
+    var sum = 0;
+    for (var i = 0; i < types.length; i++) {
+      if (normalizeScope(types[i].scope) === 'ceiling') continue;
+      sum += typeWorkTotals(site, types[i].id).tex;
+    }
+    return round2(sum);
+  }
+
   function buildCsv() {
     var list = scopedSites();
     if (!list.length) return null;
-    var head = ['현장명', '시작일', '정산상태', '입금상태', '작업범위', '평형', '평수', '평단가(원)', '세대수', '총공사비(원)', '입금액(원)', '남은잔금(원)', '직원인건비(원)', '식대(원)', '기타경비(원)', '총지출(원)', '진행도(%)', '총근무일수', '누적공수(공)', '현재순수익(원)', '예상순수익(원)', '실수령순수익(원)', '중간정산내역', '메모'];
+    var head = ['현장명', '시작일', '정산상태', '입금상태', '작업범위', '평형', '평수', '평단가(원)', '세대수', '총공사비(원)', '입금액(원)', '남은잔금(원)', '직원인건비(원)', '식대(원)', '기타경비(원)', '총지출(원)', '진행도(%)', '텍스 비율(%)', '텍스 완료(세대)', '총근무일수', '누적공수(공)', '현재순수익(원)', '예상순수익(원)', '실수령순수익(원)', '중간정산내역', '메모'];
     var rows = [csvRow(head)];
-    var sum = { contract: 0, paidAmount: 0, remaining: 0, labor: 0, meal: 0, etc: 0, expense: 0, nowNet: 0, net: 0, takeNet: 0, days: 0, gongsu: 0 };
+    var sum = { contract: 0, paidAmount: 0, remaining: 0, labor: 0, meal: 0, etc: 0, expense: 0, nowNet: 0, net: 0, takeNet: 0, days: 0, gongsu: 0, tex: 0 };
     for (var i = 0; i < list.length; i++) {
       var s = list[i];
       var t = siteTotals(s);
@@ -3396,6 +3530,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         t.etc,
         t.expense,
         Math.round(pct * 10) / 10,
+        csvTexRateLabel(s),
+        texWorkTotalOf(s),
         wd.days,
         wd.gongsu,
         t.nowNet,
@@ -3407,9 +3543,9 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       sum.contract += t.contract; sum.paidAmount += t.paidAmount; sum.remaining += t.remaining;
       sum.labor += t.labor; sum.meal += t.meal; sum.etc += t.etc; sum.expense += t.expense;
       sum.nowNet += t.nowNet; sum.net += t.net; if (t.hasSettle) sum.takeNet += t.takeNet;
-      sum.days += wd.days; sum.gongsu += wd.gongsu;
+      sum.days += wd.days; sum.gongsu += wd.gongsu; sum.tex += texWorkTotalOf(s);
     }
-    rows.push(csvRow(['합계(' + list.length + '곳)', '', '', '', '', '', '', '', '', sum.contract, sum.paidAmount, sum.remaining, sum.labor, sum.meal, sum.etc, sum.expense, '', sum.days, round2(sum.gongsu), sum.nowNet, sum.net, sum.takeNet, '', '']));
+    rows.push(csvRow(['합계(' + list.length + '곳)', '', '', '', '', '', '', '', '', sum.contract, sum.paidAmount, sum.remaining, sum.labor, sum.meal, sum.etc, sum.expense, '', '', round2(sum.tex), sum.days, round2(sum.gongsu), sum.nowNet, sum.net, sum.takeNet, '', '']));
     return rows.join('\r\n') + '\r\n';
   }
 
@@ -3715,6 +3851,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       var expr = fmtPyeong(t.pyeongs) + '평 × ' + fmtNum(t.unitPrice) + '원 × ' + u + '세대';
       if (sc === 'ceiling') expr += ' × 천장 ' + fmtRate(r.ceiling) + '%';
       else if (sc === 'wall') expr += ' × 벽 ' + fmtRate(r.wall) + '%';
+      if (sc !== 'ceiling' && r.tex > 0) expr += ' (벽 중 텍스 ' + fmtRate(r.tex) + '%)';
       return expr + ' = ' + fmtWon(autoSum);
     }
     var parts = [];
@@ -3730,7 +3867,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       var rj = normalizeRates(tj.rates);
       var note = '';
       if (scj === 'ceiling') note = '천장만 ' + fmtRate(rj.ceiling) + '%';
-      else if (scj === 'wall') note = '벽만 ' + fmtRate(rj.wall) + '%';
+      else if (scj === 'wall') note = '벽만 ' + fmtRate(rj.wall) + '%' + (rj.tex > 0 ? ' (텍스 ' + fmtRate(rj.tex) + '%)' : '');
       if (note && !seenNote[note]) { seenNote[note] = true; scopeNotes.push(note); }
     }
     var line = parts.join(' + ') + ' = 총 ' + totalUnits + '세대 · 합계 ' + fmtWon(autoSum);
@@ -3756,6 +3893,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     var expr = fmtPyeong(t.pyeongs) + '평 × ' + fmtNum(t.unitPrice) + '원 × ' + u + '세대';
     if (sc === 'ceiling') expr += ' × 천장 ' + fmtRate(r.ceiling) + '%';
     else if (sc === 'wall') expr += ' × 벽 ' + fmtRate(r.wall) + '%';
+    if (sc !== 'ceiling' && r.tex > 0) expr += ' · 벽 중 텍스 ' + fmtRate(r.tex) + '% (일반벽 ' + fmtRate(100 - r.tex) + '%)';
     return '이 평형 공사비 ' + fmtWon(typeContract(t)) + ' (' + expr + ')';
   }
 
@@ -3788,9 +3926,10 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     if (!box) return;
     box.textContent = '';
     var types = typesOf(site);
-    var totals = { ceiling: 0, room: 0, living: 0, wall: 0 };
+    var totals = { ceiling: 0, room: 0, living: 0, wall: 0, tex: 0 };
     var anyCeilPart = false;
     var anyWallPart = false;
+    var anyTexPart = false;
     for (var i = 0; i < types.length; i++) {
       var t = types[i];
       var sc = normalizeScope(t.scope);
@@ -3802,8 +3941,10 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       totals.room += a.room;
       totals.living += a.living;
       totals.wall += a.wall;
+      totals.tex += a.tex;
       if (sc !== 'wall') anyCeilPart = true;
       if (sc !== 'ceiling') anyWallPart = true;
+      if (sc !== 'ceiling' && rt.tex > 0) anyTexPart = true;
 
       var block = document.createElement('div');
       block.className = 'alloc-type';
@@ -3825,12 +3966,22 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         allocLine(block, { name: '방천장 (천장의 ' + fmtRate(rt.roomCeil) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.roomCeil)), amount: a.room, sub: true });
         allocLine(block, { name: '거실천장 (천장의 ' + fmtRate(rt.livingCeil) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.livingCeil)), amount: a.living, sub: true });
       } else if (sc === 'wall') {
-        allocLine(block, { name: '벽 (100%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall)), amount: a.wall });
+        allocLine(block, { name: '벽 (100%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall + rates.tex)), amount: a.wall + a.tex });
+        if (rt.tex > 0) {
+          allocLine(block, { name: '일반벽 (벽의 ' + fmtRate(100 - rt.tex) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall)), amount: a.wall, sub: true });
+          allocLine(block, { name: '텍스 (벽의 ' + fmtRate(rt.tex) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.tex)), amount: a.tex, sub: true });
+        }
       } else {
         allocLine(block, { name: '천장 (' + fmtRate(rt.ceiling) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.ceiling)), amount: a.ceiling });
         allocLine(block, { name: '방천장 (천장의 ' + fmtRate(rt.roomCeil) + '%, 총공사비의 ' + fmtRate(rt.ceiling * rt.roomCeil / 100) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.roomCeil)), amount: a.room, sub: true });
         allocLine(block, { name: '거실천장 (천장의 ' + fmtRate(rt.livingCeil) + '%, 총공사비의 ' + fmtRate(rt.ceiling * rt.livingCeil / 100) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.livingCeil)), amount: a.living, sub: true });
-        allocLine(block, { name: '벽 (' + fmtRate(rt.wall) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall)), amount: a.wall });
+        if (rt.tex > 0) {
+          allocLine(block, { name: '벽 (' + fmtRate(rt.wall) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall + rates.tex)), amount: a.wall + a.tex });
+          allocLine(block, { name: '일반벽 (벽의 ' + fmtRate(100 - rt.tex) + '%, 총공사비의 ' + fmtRate(rt.wall * (100 - rt.tex) / 100) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall)), amount: a.wall, sub: true });
+          allocLine(block, { name: '텍스 (벽의 ' + fmtRate(rt.tex) + '%, 총공사비의 ' + fmtRate(rt.wall * rt.tex / 100) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.tex)), amount: a.tex, sub: true });
+        } else {
+          allocLine(block, { name: '벽 (' + fmtRate(rt.wall) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall)), amount: a.wall });
+        }
       }
       box.appendChild(block);
     }
@@ -3846,13 +3997,17 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         allocLine(tb, { name: '방천장', amount: totals.room, sub: true });
         allocLine(tb, { name: '거실천장', amount: totals.living, sub: true });
       }
-      if (anyWallPart) allocLine(tb, { name: '벽', amount: totals.wall });
+      if (anyWallPart) allocLine(tb, { name: '벽', amount: totals.wall + totals.tex });
+      if (anyTexPart) {
+        allocLine(tb, { name: '일반벽', amount: totals.wall, sub: true });
+        allocLine(tb, { name: '텍스', amount: totals.tex, sub: true });
+      }
       box.appendChild(tb);
     }
     if (types.length === 1) {
       var sc0 = normalizeScope(types[0].scope);
       if (sc0 === 'ceiling') $('allocHint').textContent = '천장만 작업이라 총공사비를 방천장·거실천장 비율로 나눠요.';
-      else if (sc0 === 'wall') $('allocHint').textContent = '벽만 작업이라 총공사비 전액이 벽 몫이에요.';
+      else if (sc0 === 'wall') $('allocHint').textContent = normalizeRates(types[0].rates).tex > 0 ? '벽만 작업이라 총공사비 전액이 벽 몫이고, 벽 금액을 일반벽·텍스 비율로 나눠요.' : '벽만 작업이라 총공사비 전액이 벽 몫이에요.';
       else $('allocHint').textContent = '총공사비 기준으로 비율대로 자동 배분돼요.';
     } else {
       $('allocHint').textContent = '평형별 1세대 단가와 전체 합계 배분이에요. 비율·범위가 다른 평형은 각자 기준으로 계산돼요.';
@@ -4377,11 +4532,12 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 
     var top = document.createElement('div');
     top.className = 'work-top';
+    var procLbl = workProcLabel(p, t);
     var who = document.createElement('div');
     who.className = 'work-who';
     var nm = document.createElement('span');
     nm.className = 'work-name';
-    nm.textContent = p.label;
+    nm.textContent = procLbl;
     var rate = document.createElement('span');
     rate.className = 'work-rate';
     rate.textContent = '1세대당 ' + fmtWon(Math.round(rateVal));
@@ -4402,7 +4558,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     minus.setAttribute('data-proc', p.key);
     minus.setAttribute('data-type', t.id);
     minus.setAttribute('data-delta', '-1');
-    minus.setAttribute('aria-label', (isMulti ? typeDisplayName(t) + ' ' : '') + p.label + ' 1세대 빼기');
+    minus.setAttribute('aria-label', (isMulti ? typeDisplayName(t) + ' ' : '') + procLbl + ' 1세대 빼기');
     minus.textContent = '-1';
 
     var count = document.createElement('div');
@@ -4413,7 +4569,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     inp.setAttribute('inputmode', 'decimal');
     inp.setAttribute('autocomplete', 'off');
     inp.setAttribute('placeholder', '0');
-    inp.setAttribute('aria-label', (isMulti ? typeDisplayName(t) + ' ' : '') + p.label + ' 오늘 완료 세대수');
+    inp.setAttribute('aria-label', (isMulti ? typeDisplayName(t) + ' ' : '') + procLbl + ' 오늘 완료 세대수');
     inp.setAttribute('data-proc', p.key);
     inp.setAttribute('data-type', t.id);
     inp.value = val > 0 ? fmtQty(val) : '';
@@ -4429,7 +4585,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     half.setAttribute('data-proc', p.key);
     half.setAttribute('data-type', t.id);
     half.setAttribute('data-delta', '0.5');
-    half.setAttribute('aria-label', (isMulti ? typeDisplayName(t) + ' ' : '') + p.label + ' 0.5세대 더하기');
+    half.setAttribute('aria-label', (isMulti ? typeDisplayName(t) + ' ' : '') + procLbl + ' 0.5세대 더하기');
     half.textContent = '+0.5';
 
     var plus = document.createElement('button');
@@ -4438,7 +4594,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     plus.setAttribute('data-proc', p.key);
     plus.setAttribute('data-type', t.id);
     plus.setAttribute('data-delta', '1');
-    plus.setAttribute('aria-label', (isMulti ? typeDisplayName(t) + ' ' : '') + p.label + ' 1세대 더하기');
+    plus.setAttribute('aria-label', (isMulti ? typeDisplayName(t) + ' ' : '') + procLbl + ' 1세대 더하기');
     plus.textContent = '+1';
 
     ctrl.appendChild(minus);
@@ -5154,6 +5310,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     }
     addRateGrid([['ceiling', '천장 (%)'], ['wall', '벽 (%)']]);
     addRateGrid([['roomCeil', '방천장 (천장 중 %)'], ['livingCeil', '거실천장 (천장 중 %)']]);
+    addRateGrid([['tex', '텍스 (벽 중 %)']]);
 
     nameIn.addEventListener('input', function () {
       t.name = String(nameIn.value || '').slice(0, 20);
@@ -6301,6 +6458,130 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     else showToast('복사에 실패했어요. 주소를 길게 눌러 복사해 주세요.');
   }
   $('btnShare').addEventListener('click', shareApp);
+
+  // ---- PWA: 인앱 [앱 설치] ----
+  //  beforeinstallprompt 를 잡아 두었다가 버튼으로 기본 설치 팝업을 띄운다.
+  //  이벤트가 없는 환경(아이폰 Safari·인앱 브라우저 등)에서는 설치 안내 시트를 보여 준다.
+  var deferredInstallPrompt = null;
+  function isStandaloneMode() {
+    try {
+      if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+    } catch (e) {}
+    try {
+      if (window.navigator && window.navigator.standalone === true) return true;
+    } catch (e) {}
+    return false;
+  }
+  function installEnv() {
+    var ua = '';
+    try { ua = String((window.navigator && window.navigator.userAgent) || ''); } catch (e) {}
+    var inApp = /kakaotalk|instagram|fbav|fban|fb_iab|line\/|naver\(inapp|daumapps|everytimeapp|bandapp|inappbrowser|; wv\)/i.test(ua);
+    var ios = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && !!(window.navigator && window.navigator.maxTouchPoints > 1));
+    var android = /android/i.test(ua);
+    return { inApp: inApp, ios: ios, android: android };
+  }
+  function setInstallGuideText() {
+    var env = installEnv();
+    var lead = $('installGuideLead');
+    var list = $('installSteps');
+    if (!lead || !list) return;
+    var items = [];
+    if (env.inApp) {
+      lead.textContent = '지금은 카카오톡·인스타그램 같은 앱 안 브라우저로 보고 있어요. 바깥 브라우저로 열면 홈 화면에 앱으로 설치할 수 있어요.';
+      items = [
+        '오른쪽 위 ⋮ 또는 ··· 버튼을 누릅니다.',
+        "'다른 브라우저로 열기'에서 Chrome(안드로이드) 또는 Safari(아이폰)를 고릅니다.",
+        "열린 브라우저에서 주소창의 설치 아이콘을 누르거나, 공유 → '홈 화면에 추가'를 선택합니다."
+      ];
+    } else if (env.ios) {
+      lead.textContent = '아이폰 Safari에서는 공유 버튼으로 홈 화면에 추가하면 앱처럼 열려요.';
+      items = [
+        '화면 아래 가운데의 공유 버튼(네모에서 위로 화살표)을 누릅니다.',
+        "목록을 내려 '홈 화면에 추가'를 누릅니다.",
+        "오른쪽 위 '추가'를 누르면 홈 화면에 도배 정산장 아이콘이 생겨요."
+      ];
+    } else if (env.android) {
+      lead.textContent = '안드로이드 Chrome에서는 메뉴에서 앱으로 설치할 수 있어요.';
+      items = [
+        '오른쪽 위 ⋮ 메뉴를 누릅니다.',
+        "'앱 설치' 또는 '홈 화면에 추가'를 누릅니다.",
+        "'설치'를 누르면 홈 화면 아이콘으로 앱처럼 열려요. 인터넷이 없어도 열립니다."
+      ];
+    } else {
+      lead.textContent = '브라우저 메뉴에서 이 앱을 홈 화면·바탕화면에 앱으로 설치할 수 있어요.';
+      items = [
+        '주소창 오른쪽의 설치 아이콘(모니터에 화살표 모양)을 누릅니다.',
+        "또는 브라우저 메뉴(⋮)에서 '앱 설치'를 고릅니다.",
+        '설치하면 인터넷이 없어도 앱처럼 열 수 있어요.'
+      ];
+    }
+    $('installGuideTitle').textContent = env.inApp ? '브라우저에서 열기' : '홈 화면에 앱 설치';
+    list.textContent = '';
+    for (var i = 0; i < items.length; i++) {
+      var li = document.createElement('li');
+      li.textContent = items[i];
+      list.appendChild(li);
+    }
+  }
+  function openInstallGuide() {
+    setInstallGuideText();
+    var g = $('installGuide');
+    if (g) g.hidden = false;
+  }
+  function closeInstallGuide() {
+    var g = $('installGuide');
+    if (g) g.hidden = true;
+  }
+  function hideInstallButton() {
+    var btn = $('btnInstall');
+    if (btn) btn.hidden = true;
+  }
+  function updateInstallButtonVisibility() {
+    var btn = $('btnInstall');
+    if (!btn) return;
+    btn.hidden = isStandaloneMode();
+  }
+  function onInstallClick() {
+    if (isStandaloneMode()) { hideInstallButton(); return; }
+    var ev = deferredInstallPrompt;
+    if (!ev) { openInstallGuide(); return; }
+    deferredInstallPrompt = null;
+    try {
+      var choice = ev.userChoice;
+      if (typeof ev.prompt === 'function') ev.prompt();
+      if (choice && typeof choice.then === 'function') {
+        choice.then(function (res) {
+          if (res && res.outcome === 'accepted') {
+            hideInstallButton();
+            showToast('앱 설치를 시작했어요. 설치가 끝나면 홈 화면에서 열 수 있어요.');
+          } else {
+            showToast('설치를 취소했어요. 필요할 때 다시 [앱 설치]를 눌러 주세요.');
+          }
+        }, function () {});
+      } else {
+        hideInstallButton();
+        showToast('앱 설치를 시작했어요. 설치가 끝나면 홈 화면에서 열 수 있어요.');
+      }
+    } catch (e) {
+      openInstallGuide();
+    }
+  }
+  window.addEventListener('beforeinstallprompt', function (ev) {
+    try { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); } catch (e) {}
+    deferredInstallPrompt = ev;
+    updateInstallButtonVisibility();
+  });
+  window.addEventListener('appinstalled', function () {
+    deferredInstallPrompt = null;
+    hideInstallButton();
+    closeInstallGuide();
+    showToast('홈 화면에 앱을 설치했어요!');
+  });
+  if ($('btnInstall')) $('btnInstall').addEventListener('click', onInstallClick);
+  if ($('btnInstallClose')) $('btnInstallClose').addEventListener('click', closeInstallGuide);
+  if ($('btnInstallOk')) $('btnInstallOk').addEventListener('click', closeInstallGuide);
+  if ($('installGuide')) $('installGuide').addEventListener('click', function (ev) { if (ev && ev.target === $('installGuide')) closeInstallGuide(); });
+  updateInstallButtonVisibility();
 
   // ---- 2단계(로그인·클라우드) 연동 훅 ----
   //  auth-cloud.js 가 서버 데이터를 localStorage 에 반영한 뒤 이 함수로 화면을 다시 그린다.
