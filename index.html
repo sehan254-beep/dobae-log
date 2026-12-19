@@ -1673,7 +1673,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
               <span class="prog-pct" id="progPct">0.0%</span>
             </div>
             <div class="prog-bar" aria-hidden="true"><span class="prog-fill" id="progFill"></span></div>
-            <div class="prog-sub" id="progSub">방천장 0/1 · 거실천장 0/1 · 벽 0/1세대</div>
+            <div class="prog-sub" id="progSub">방천장 0/1 · 거실천장 0/1 · 방정배 0/1 · 거실정배 0/1세대</div>
             <div class="prog-days" id="progDays">총 근무 0일 · 누적 0공</div>
             <div class="prog-nets">
               <div class="prog-net">
@@ -2247,24 +2247,20 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   function workProcLabel(p, t) {
     if (!p) return '';
     if (p.key === 'roomJb') return '방정배';
-    if (p.key === 'wall') {
-      if (roomJbRateOf(t) > 0) return '거실정배';
-      if (texRateOf(t) > 0) return '벽정배';
-    }
+    if (p.key === 'wall') return normalizeScope(t && t.scope) === 'ceiling' ? p.label : '거실정배';
     return p.label;
   }
 
   function visibleWorkProcs(t) {
     var sc = normalizeScope(t && t.scope);
     var texOn = texRateOf(t) > 0;
-    var jbOn = roomJbRateOf(t) > 0;
     var out = [];
     for (var i = 0; i < WORK_PROCS.length; i++) {
       var p = WORK_PROCS[i];
+      // 천장만: 방천장·거실천장만. 벽만/전체: 방정배·거실정배(wall)는 방정배 비율과 상관없이 항상 보여 주고, 텍스는 비율 > 0일 때만.
       if (sc === 'ceiling' && (p.key === 'wall' || p.key === 'tex' || p.key === 'roomJb')) continue;
       if (sc === 'wall' && p.key !== 'wall' && p.key !== 'tex' && p.key !== 'roomJb') continue;
       if (p.key === 'tex' && !texOn) continue;
-      if (p.key === 'roomJb' && !jbOn) continue;
       out.push(p);
     }
     return out;
@@ -2627,17 +2623,16 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       var n = unitsOfType(t);
       var sc = normalizeScope(t.scope);
       var hasTex = texRateOf(t) > 0;
-      var jbOn = roomJbRateOf(t) > 0;
-      var wallLbl = jbOn ? '거실정배' : (hasTex ? '벽정배' : '벽');
-      var jbPart = jbOn ? '방정배 ' + fmtQty(wt.roomJb) + '/' + n + ' · ' : '';
       var texPart = hasTex ? ' · 텍스 ' + fmtQty(wt.tex) + '/' + n : '';
       if (sc === 'ceiling') {
         return '방천장 ' + fmtQty(wt.roomCeil) + '/' + n + ' · 거실천장 ' + fmtQty(wt.livingCeil) + '/' + n + '세대';
       }
+      // 벽만/전체: 방정배 비율이 0%여도 방정배·거실정배를 항상 표시한다.
+      var jbPart = '방정배 ' + fmtQty(wt.roomJb) + '/' + n + ' · 거실정배 ' + fmtQty(wt.wall) + '/' + n;
       if (sc === 'wall') {
-        return jbPart + wallLbl + ' ' + fmtQty(wt.wall) + '/' + n + texPart + '세대';
+        return jbPart + texPart + '세대';
       }
-      return '방천장 ' + fmtQty(wt.roomCeil) + '/' + n + ' · 거실천장 ' + fmtQty(wt.livingCeil) + '/' + n + ' · ' + jbPart + wallLbl + ' ' + fmtQty(wt.wall) + '/' + n + texPart + '세대';
+      return '방천장 ' + fmtQty(wt.roomCeil) + '/' + n + ' · 거실천장 ' + fmtQty(wt.livingCeil) + '/' + n + ' · ' + jbPart + texPart + '세대';
     }
     if (types.length === 1) return partFor(types[0], typeWorkTotals(site, types[0].id));
     var parts = [];
@@ -4697,7 +4692,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     nm.textContent = procLbl;
     var rate = document.createElement('span');
     rate.className = 'work-rate';
-    rate.textContent = '1세대당 ' + fmtWon(Math.round(rateVal));
+    rate.textContent = '1세대당 ' + fmtWon(Math.round(rateVal)) + (p.key === 'roomJb' && roomJbRateOf(t) <= 0 ? ' · 비율 0%' : '');
     who.appendChild(nm);
     who.appendChild(rate);
     var amt = document.createElement('span');
@@ -4858,9 +4853,12 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     var w = dayTypeWork(site, state.day, typeId);
     var rec = ensureDay(site, state.day);
     var procs = visibleWorkProcs(t);
+    var procWeights = rateWeights(t);
     if (!rec.workByType[typeId]) rec.workByType[typeId] = emptyWork();
     for (var i = 0; i < procs.length; i++) {
       var k = procs[i].key;
+      // 비율 0%로 금액·진행도 가중치가 없는 항목(예: 방정배 0%일 때 roomJb)은 1세대 전체(+1)에 포함하지 않는다.
+      if (!(procWeights[k] > 0)) continue;
       rec.workByType[typeId][k] = round2(w[k] + 1);
     }
     persistSite(site);
