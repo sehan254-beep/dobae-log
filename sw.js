@@ -1,11 +1,13 @@
 /* 도배 현장 정산장 — 오프라인 캐시 Service Worker
  * - 앱 껍데기(HTML/CSS/JS/아이콘/배경)를 미리 캐시해 인터넷이 없어도 열린다.
  * - 데이터는 브라우저 localStorage에 저장되며, 파일로는 [백업]/[불러오기]로 옮긴다.
+ * - 2단계(로그인·클라우드): config.js / auth-cloud.js 도 같은 껍데기에 포함한다.
+ *   단, Supabase API(supabase.co) 요청은 캐시하지 않고 항상 네트워크로 보낸다(회원 상태가 묵으면 안 됨).
  * - 새 버전을 배포할 때는 아래 VERSION만 올리면 예전 캐시가 자동으로 정리된다.
  */
 'use strict';
 
-var VERSION = '1.0.1';
+var VERSION = '2.0.0-draft';
 var CACHE_PREFIX = 'dobae-pwa-';
 var STATIC_CACHE = CACHE_PREFIX + 'static-' + VERSION;
 var RUNTIME_CACHE = CACHE_PREFIX + 'runtime-' + VERSION;
@@ -14,6 +16,8 @@ var PRECACHE_FILES = [
   './',
   './index.html',
   './manifest.json',
+  './config.js',
+  './auth-cloud.js',
   './hero-bg.svg',
   './icon-192.png',
   './icon-512.png'
@@ -118,6 +122,9 @@ self.addEventListener('fetch', function (event) {
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
   if (req.headers && req.headers.has('range')) return;
+
+  // Supabase API·인증 요청은 캐시하지 않는다 (승인/만료/회원 상태가 항상 최신이어야 함)
+  if (/(^|\.)supabase\.(co|in)$/i.test(url.hostname)) return;
 
   if (req.mode === 'navigate') {
     event.respondWith(networkFirstPage(req));

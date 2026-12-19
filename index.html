@@ -8,6 +8,19 @@
 <meta name="description" content="도배 현장별 총공사비·직원 일당·출근·식대·기타경비·중간정산·순수익을 기록하는 정산장">
 <title>도배 현장 정산장</title>
 
+<!-- 공유 미리보기 (Open Graph / Twitter) — 카카오톡·문자 등으로 링크를 보낼 때 표시 -->
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:site_name" content="도배 현장 정산장">
+<meta property="og:title" content="도배 현장 정산장">
+<meta property="og:description" content="도배 현장별 총공사비·평형별 진행도·직원 일당·경비·중간정산·순수익을 한눈에 관리하는 정산 웹앱">
+<meta property="og:url" content="https://sehan254-beep.github.io/dobae-log/">
+<meta property="og:image" content="https://sehan254-beep.github.io/dobae-log/icon-512.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="도배 현장 정산장">
+<meta name="twitter:description" content="도배 현장별 총공사비·평형별 진행도·직원 일당·경비·중간정산·순수익을 한눈에 관리하는 정산 웹앱">
+<meta name="twitter:image" content="https://sehan254-beep.github.io/dobae-log/icon-512.png">
+
 <!-- PWA -->
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -1362,6 +1375,28 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   .scrim { display: none; }
   body.sheet-open { overflow: auto; }
 }
+
+/* 공유 토스트 */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  transform: translate(-50%, 10px);
+  max-width: calc(100vw - 32px);
+  padding: 11px 16px;
+  border-radius: 999px;
+  background: #14181F;
+  color: #FFFFFF;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 8px 24px rgb(0 0 0 / .25);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease;
+  z-index: 200;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
 </style>
 </head>
 <body>
@@ -1378,12 +1413,17 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     <symbol id="glyph-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></symbol>
     <symbol id="glyph-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></symbol>
     <symbol id="glyph-sheet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h8M8 9h2"/></symbol>
+    <symbol id="glyph-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></symbol>
   </defs>
 </svg>
-<div class="wrap">
+<div class="wrap" id="appWrap">
   <header class="topbar">
     <h1>도배 현장 정산장</h1>
-    <div class="top-actions" role="group" aria-label="데이터 백업·복원·정산서 내보내기">
+    <div class="top-actions" id="topActions" role="group" aria-label="공유·데이터 백업·복원·정산서 내보내기">
+      <button type="button" class="top-btn" id="btnShare" title="카카오톡·문자 등으로 앱 링크 공유">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-share"></use></svg>
+        <span>공유</span>
+      </button>
       <button type="button" class="top-btn" id="btnBackup" title="모든 현장 데이터를 JSON 파일로 백업">
         <svg class="glyph" aria-hidden="true"><use href="#glyph-download"></use></svg>
         <span>백업</span>
@@ -1850,7 +1890,11 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   </div>
 </div>
 <div class="scrim" id="scrim"></div>
+<div class="toast" id="appToast" role="status" aria-live="polite" hidden></div>
 
+<!-- 2단계: 설정(비어 있으면 1단계 로컬 모드) · Supabase SDK · 인증/클라우드/관리자 -->
+<script src="./config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function () {
   'use strict';
@@ -1926,14 +1970,24 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     var n = site && typeof site.name === 'string' ? site.name.trim() : '';
     return n || '이름 없는 현장';
   }
+  function notifyLocalChange(key) {
+    try {
+      if (window.DobaeAuthCloud && typeof window.DobaeAuthCloud.onLocalChange === 'function') {
+        window.DobaeAuthCloud.onLocalChange(key);
+      }
+    } catch (e) {}
+  }
   function lsGet(key) {
     try { return window.localStorage.getItem(key); } catch (e) { return null; }
   }
   function lsSet(key, value) {
-    try { window.localStorage.setItem(key, value); return true; } catch (e) { return false; }
+    try { window.localStorage.setItem(key, value); } catch (e) { return false; }
+    notifyLocalChange(key);
+    return true;
   }
   function lsRemove(key) {
     try { window.localStorage.removeItem(key); } catch (e) {}
+    notifyLocalChange(key);
   }
   function makeId(prefix) {
     return prefix + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
@@ -6191,6 +6245,91 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   $('btnRestoreApply').addEventListener('click', applyRestore);
   $('btnCsv').addEventListener('click', onCsv);
 
+  // ---- 공유 (모바일 공유 시트 / 미지원 시 링크 복사 + 토스트) ----
+  var SHARE_URL = 'https://sehan254-beep.github.io/dobae-log/';
+  var SHARE_TITLE = '도배 현장 정산장';
+  var SHARE_TEXT = '도배 현장별 총공사비·평형별 진행도·직원 일당·경비·중간정산·순수익을 한눈에 관리하는 정산 웹앱';
+  var toastTimer = null;
+  function showToast(text) {
+    var el = $('appToast');
+    if (!el) return;
+    el.textContent = text;
+    el.hidden = false;
+    if (el.classList) el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastTimer = null;
+      if (el.classList) el.classList.remove('show');
+      el.hidden = true;
+    }, 2600);
+  }
+  function copyTextFallback(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      if (ta.style) { ta.style.position = 'fixed'; ta.style.top = '-1000px'; }
+      document.body.appendChild(ta);
+      var ok = false;
+      try { if (typeof ta.select === 'function') ta.select(); ok = !!document.execCommand('copy'); } catch (e) { ok = false; }
+      if (ta.parentNode && typeof ta.parentNode.removeChild === 'function') ta.parentNode.removeChild(ta);
+      return !!ok;
+    } catch (e) { return false; }
+  }
+  function shareApp() {
+    if (typeof navigator !== 'undefined' && navigator && typeof navigator.share === 'function') {
+      try {
+        var p = navigator.share({ title: SHARE_TITLE, text: SHARE_TEXT, url: SHARE_URL });
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+        return;
+      } catch (e) {}
+    }
+    var clipText = SHARE_TITLE + '\n' + SHARE_TEXT + '\n' + SHARE_URL;
+    if (typeof navigator !== 'undefined' && navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        var cp = navigator.clipboard.writeText(clipText);
+        if (cp && typeof cp.then === 'function') {
+          cp.then(function () { showToast('공유 링크가 복사됐어요!'); }, function () {
+            if (copyTextFallback(clipText)) showToast('공유 링크가 복사됐어요!');
+            else showToast('복사에 실패했어요. 주소를 길게 눌러 복사해 주세요.');
+          });
+          return;
+        }
+      } catch (e) {}
+    }
+    if (copyTextFallback(clipText)) showToast('공유 링크가 복사됐어요!');
+    else showToast('복사에 실패했어요. 주소를 길게 눌러 복사해 주세요.');
+  }
+  $('btnShare').addEventListener('click', shareApp);
+
+  // ---- 2단계(로그인·클라우드) 연동 훅 ----
+  //  auth-cloud.js 가 서버 데이터를 localStorage 에 반영한 뒤 이 함수로 화면을 다시 그린다.
+  window.DobaeApp = {
+    reloadFromStorage: function () {
+      state.sites = loadSites();
+      state.presets = loadPresets();
+      state.lastRates = loadLastRates();
+      if (state.activeSiteId && !state.sites[state.activeSiteId]) {
+        state.activeSiteId = null;
+        state.newSite = null;
+        state.pendingStaffDelete = null;
+        state.staffWageEdit = null;
+        state.dayWageEditSid = null;
+        var panelEl = $('panel');
+        if (panelEl) {
+          panelEl.classList.remove('has-site');
+          panelEl.classList.remove('open');
+        }
+        var scrimEl = $('scrim');
+        if (scrimEl) scrimEl.classList.remove('open');
+        if (document.body && document.body.classList) document.body.classList.remove('sheet-open');
+      }
+      renderAll();
+      if (state.activeSiteId || state.newSite) renderPanel();
+      return true;
+    }
+  };
+
   // ---- start (read only, no writes on load) ----
   renderAll();
   applyTab();
@@ -6205,5 +6344,6 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   }
 })();
 </script>
+<script src="./auth-cloud.js"></script>
 </body>
 </html>

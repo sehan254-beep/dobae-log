@@ -1,0 +1,2243 @@
+/* 도배 현장 정산장 — 2단계: 로그인 · 승인제 이용권 잠금 · 클라우드 동기화 · 관리자 화면
+ *
+ *  · config.js(window.DOBAE_CONFIG)의 supabaseUrl / supabaseAnonKey 가 둘 다 비어 있으면
+ *    이 파일은 아무것도 하지 않고 기존 1단계(이 기기 로컬 저장) 모드로 둔다.
+ *  · 주소에 ?previewAuth=1 이 붙어 있으면(config 가 비어 있을 때만) 실제 서버 없이
+ *    로컬 모의(mock) 데이터로 로그인·승인대기·관리자 화면을 미리 볼 수 있다.
+ *  · 기존 앱(index.html 인라인 스크립트)과의 연결점은 두 가지뿐이다.
+ *      1) window.DobaeAuthCloud.onLocalChange(key)  ← 앱이 localStorage 에 쓸 때 호출
+ *      2) window.DobaeApp.reloadFromStorage()       ← 서버 데이터를 로컬에 반영한 뒤 화면 재렌더
+ *    앱 데이터는 localStorage 의 'dobae:' 접두사 키들을 그대로 스냅샷으로 주고받는다.
+ */
+(function () {
+  'use strict';
+
+  var win = window;
+  var doc = document;
+
+  // ---------------------------------------------------------------- 0. 설정
+  var CFG = win.DOBAE_CONFIG || {};
+  var SUPA_URL = String(CFG.supabaseUrl || '').trim();
+  var SUPA_KEY = String(CFG.supabaseAnonKey || '').trim();
+  var CONFIG_PRESENT = !!(SUPA_URL && SUPA_KEY);
+  var PREVIEW = !CONFIG_PRESENT && getQueryParam('previewAuth') === '1';
+
+  // 1단계(로컬 저장) 모드: 아무것도 하지 않는다.
+  if (!CONFIG_PRESENT && !PREVIEW) return;
+
+  var APP_NAME = String(CFG.appName || '도배 현장 정산장');
+  var CONTACT_TEXT = String(CFG.contactText || '가입 승인·이용권 문의는 관리자에게 연락해 주세요.');
+  var PRICE_GUIDE = String(CFG.priceGuide || '이용권 승인 후 모든 기기에서 자동 저장·동기화됩니다.');
+
+  var CLIENT_MISSING = CONFIG_PRESENT && !(win.supabase && typeof win.supabase.createClient === 'function');
+
+  var DAY = 24 * 60 * 60 * 1000;
+  var SAVE_DEBOUNCE = 1000;     // 로컬 변경 → 클라우드 업서트 디바운스(ms)
+  var RETRY_DELAY = 15000;      // 오프라인/실패 후 재시도 간격(ms)
+  var PROFILE_POLL = 5 * 60 * 1000;
+
+  var LOCAL_PREFIX = 'dobae:';        // 앱 데이터 (동기화 대상)
+  var META_PREFIX = 'dobae-cloud:';   // 클라우드 메타 (동기화 대상 아님)
+  var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+  var PREVIEW_ACCOUNTS = [
+    { email: 'admin@demo.local', password: '123456', label: '관리자' },
+    { email: 'active@demo.local', password: '123456', label: '사용중' },
+    { email: 'pending@demo.local', password: '123456', label: '승인대기' },
+    { email: 'expired@demo.local', password: '123456', label: '만료' },
+    { email: 'suspended@demo.local', password: '123456', label: '중지' }
+  ];
+
+  // ------------------------------------------------------------ 1. 유틸리티
+  function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function trim(s) { return String(s === undefined || s === null ? '' : s).trim(); }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function isObject(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  function cloneJson(o) { return o === undefined ? undefined : JSON.parse(JSON.stringify(o)); }
+
+  function getQueryParam(name) {
+    try {
+      var qs = (win.location && win.location.search) ? String(win.location.search) : '';
+      if (!qs) return '';
+      var s = qs.charAt(0) === '?' ? qs.slice(1) : qs;
+      var parts = s.split('&');
+      for (var i = 0; i < parts.length; i++) {
+        var kv = parts[i].split('=');
+        if (decodeURIComponent(kv[0] || '') === name) {
+          return decodeURIComponent((kv[1] || '').replace(/\+/g, ' '));
+        }
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function lsGet(key) {
+    try { return win.localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function lsSet(key, value) {
+    try { win.localStorage.setItem(key, value); return true; } catch (e) { return false; }
+  }
+  function lsRemove(key) {
+    try { win.localStorage.removeItem(key); } catch (e) {}
+  }
+
+  function isOnline() {
+    try { return !(typeof navigator !== 'undefined' && navigator && navigator.onLine === false); }
+    catch (e) { return true; }
+  }
+
+  function isNetworkError(err) {
+    if (!isOnline()) return true;
+    if (!err) return false;
+    if (err.status === 0) return true;
+    var m = String(err.message || err.error_description || err || '');
+    return /failed to fetch|networkerror|network request failed|load failed|fetch failed|timeout|offline|enotfound/i.test(m);
+  }
+
+  function isAuthError(err) {
+    if (!err) return false;
+    var code = String(err.code || '');
+    var status = Number(err.status || 0);
+    var msg = String(err.message || '');
+    return code === '42501' || code === 'PGRST301' || status === 401 || status === 403 ||
+      /jwt|row-level security|permission denied|not authenticated/i.test(msg);
+  }
+
+  function translateAuthError(err) {
+    var msg = String((err && (err.message || err.error_description || err.msg)) || '');
+    var code = String((err && (err.code || err.error_code)) || '');
+    if (/invalid login credentials/i.test(msg)) return '이메일 또는 비밀번호가 올바르지 않아요.';
+    if (/email not confirmed/i.test(msg)) return '이메일 인증이 아직 완료되지 않았어요. 메일함의 확인 링크를 눌러 주세요.';
+    if (/user already registered|already been registered|already registered/i.test(msg)) return '이미 가입된 이메일이에요. 로그인해 주세요.';
+    if (/password should be at least|password.*at least.*6/i.test(msg)) return '비밀번호는 6자 이상이어야 해요.';
+    if (/unable to validate email|invalid email|email address.*invalid/i.test(msg)) return '이메일 형식을 확인해 주세요.';
+    if (/rate limit|too many/i.test(msg) || code === 'over_email_send_rate_limit') return '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.';
+    if (/signups? not allowed|signup is disabled/i.test(msg)) return '현재 회원가입이 잠시 닫혀 있어요. 관리자에게 문의해 주세요.';
+    if (/row-level security|permission denied/i.test(msg) || code === '42501') return '권한이 없어요. 이용 상태를 다시 확인해 주세요.';
+    if (/not authenticated|jwt/i.test(msg)) return '로그인이 필요해요. 다시 로그인해 주세요.';
+    if (isNetworkError(err)) return '인터넷 연결을 확인해 주세요.';
+    return msg || '문제가 생겼어요. 잠시 후 다시 시도해 주세요.';
+  }
+
+  function isValidEmail(s) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || ''));
+  }
+  function fmtDate(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (!isFinite(d.getTime())) return '';
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function fmtDateKo(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (!isFinite(d.getTime())) return '';
+    return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + WEEKDAYS[d.getDay()] + ')';
+  }
+  // 'YYYY-MM-DD' → 그날 하루 끝(23:59:59.999, 로컬 시간) Date. 잘못된 값이면 null.
+  function parseYmdEndOfDay(s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+    var p = s.split('-');
+    var y = Number(p[0]), m = Number(p[1]), d = Number(p[2]);
+    var dt = new Date(y, m - 1, d, 23, 59, 59, 999);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+    return dt;
+  }
+
+  // ------------------------------------------------------------ 2. 상태
+  var app = {
+    mode: PREVIEW ? 'preview' : 'cloud',
+    client: null,
+    session: null,
+    user: null,
+    profile: null,
+    view: 'loading',          // loading | login | signup | confirm | pending | expired | suspended | app | noprofile | error | loaderror
+    busy: false,
+    refreshBusy: false,
+    gateNotice: '',
+    gateNoticeKind: '',
+    pendingConfirmEmail: '',
+    accountOpen: false
+  };
+
+  var sync = {
+    started: false,
+    uid: null,
+    initialized: false,
+    timer: null,
+    retryTimer: null,
+    savingNow: false,
+    dirty: false,
+    queued: false,
+    lastUploadedJson: null,
+    status: 'idle',           // idle | saving | saved | offline
+    migration: null           // { siteCount, totalCount, fromArchive }
+  };
+
+  var admin = {
+    open: false,
+    loading: false,
+    loaded: false,
+    members: [],
+    filter: 'all',
+    query: '',
+    error: '',
+    busyId: null,
+    msg: null                 // { uid, kind, text }
+  };
+
+  // DOM 참조
+  var gateEl = null, gateBody = null, bannerEl = null, accountEl = null, adminEls = {};
+  var headerEls = { syncBadge: null, adminBtn: null, accountBtn: null };
+  var toastTimer = null;
+
+  // ------------------------------------------------------------ 3. DOM 헬퍼
+  function $(id) { return doc.getElementById(id); }
+
+  function mk(tag, className, text) {
+    var n = doc.createElement(tag);
+    if (className) n.className = className;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  }
+  function mkBtn(text, className, onClick, attrs) {
+    var b = mk('button', className || 'btn-sub', text);
+    b.type = 'button';
+    if (attrs) {
+      for (var k in attrs) {
+        if (hasOwn(attrs, k)) b.setAttribute(k, attrs[k]);
+      }
+    }
+    if (onClick) b.addEventListener('click', onClick);
+    return b;
+  }
+  function mkField(labelText, inputEl, hintText) {
+    var f = mk('div', 'field');
+    var lab = mk('label', 'label', labelText);
+    if (inputEl.id) lab.setAttribute('for', inputEl.id);
+    f.appendChild(lab);
+    f.appendChild(inputEl);
+    if (hintText) f.appendChild(mk('p', 'hint', hintText));
+    return f;
+  }
+  function readVal(id) {
+    var el = $(id);
+    return el ? String(el.value === undefined || el.value === null ? '' : el.value) : '';
+  }
+  function setBusy(btn, busy, busyText) {
+    if (!btn) return;
+    if (!btn.getAttribute('data-idle-text')) {
+      btn.setAttribute('data-idle-text', btn.textContent || '');
+    }
+    btn.disabled = !!busy;
+    btn.textContent = busy ? busyText : btn.getAttribute('data-idle-text');
+  }
+  function clearNode(n) { if (n) n.textContent = ''; }
+
+  function showToast(text) {
+    var t = $('appToast');
+    if (!t) return;
+    t.textContent = text;
+    t.hidden = false;
+    if (t.classList) t.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastTimer = null;
+      if (t.classList) t.classList.remove('show');
+      t.hidden = true;
+    }, 2600);
+  }
+
+  // ------------------------------------------------------------ 4. 로컬 스냅샷 / 메타
+  function normalizeKeys(raw) {
+    var out = {};
+    if (!isObject(raw)) return out;
+    for (var k in raw) {
+      if (!hasOwn(raw, k)) continue;
+      if (typeof k !== 'string' || k.indexOf(LOCAL_PREFIX) !== 0) continue;
+      if (typeof raw[k] !== 'string') continue;
+      out[k] = raw[k];
+    }
+    return out;
+  }
+  function countKeys(keys) {
+    var n = 0;
+    for (var k in keys) if (hasOwn(keys, k)) n++;
+    return n;
+  }
+  function countSiteKeys(keys) {
+    var n = 0;
+    for (var k in keys) {
+      if (hasOwn(keys, k) && k.indexOf('dobae:site:') === 0 && keys[k]) n++;
+    }
+    return n;
+  }
+  // jsonb 는 키 순서를 보장하지 않으므로 정렬된 키 순서로 비교한다.
+  function canonicalKeysJson(keys) {
+    var sorted = Object.keys(normalizeKeys(keys)).sort();
+    var ordered = {};
+    for (var i = 0; i < sorted.length; i++) ordered[sorted[i]] = keys[sorted[i]];
+    return JSON.stringify(ordered);
+  }
+
+  function listLocalAppKeys() {
+    var out = [];
+    try {
+      var ls = win.localStorage;
+      for (var i = 0; i < ls.length; i++) {
+        var k = ls.key(i);
+        if (k && k.indexOf(LOCAL_PREFIX) === 0) out.push(k);
+      }
+    } catch (e) {}
+    return out;
+  }
+  function clearLocalAppKeys() {
+    var keys = listLocalAppKeys();
+    for (var i = 0; i < keys.length; i++) lsRemove(keys[i]);
+  }
+  function collectLocalSnapshot() {
+    var keys = {};
+    var list = listLocalAppKeys();
+    for (var i = 0; i < list.length; i++) {
+      var k = list[i];
+      var v = lsGet(k);
+      if (typeof v === 'string') keys[k] = v;
+    }
+    return {
+      schema: 1,
+      app: 'dobae-log',
+      savedAt: new Date().toISOString(),
+      keys: keys
+    };
+  }
+  function reloadAppUi() {
+    try {
+      if (win.DobaeApp && typeof win.DobaeApp.reloadFromStorage === 'function') {
+        win.DobaeApp.reloadFromStorage();
+      }
+    } catch (e) {}
+  }
+  // 서버 키를 로컬에 반영한다. 바뀐 게 있으면 앱 화면을 다시 그린다.
+  function applySnapshotToLocal(serverKeys) {
+    var clean = normalizeKeys(serverKeys);
+    var cur = collectLocalSnapshot().keys;
+    if (canonicalKeysJson(clean) === canonicalKeysJson(cur)) return false;
+    clearLocalAppKeys();
+    for (var k in clean) {
+      if (hasOwn(clean, k)) lsSet(k, clean[k]);
+    }
+    reloadAppUi();
+    return true;
+  }
+
+  function cachedProfileKey(uid) { return META_PREFIX + 'profile:' + uid; }
+  function readCachedProfile(uid) {
+    var raw = lsGet(cachedProfileKey(uid));
+    if (!raw) return null;
+    try {
+      var p = JSON.parse(raw);
+      return (p && typeof p === 'object' && p.id === uid) ? p : null;
+    } catch (e) { return null; }
+  }
+  function writeCachedProfile(p) {
+    if (p && p.id) lsSet(cachedProfileKey(p.id), JSON.stringify(p));
+  }
+  function removeCachedProfile(uid) { lsRemove(cachedProfileKey(uid)); }
+
+  function skipKey(uid) { return META_PREFIX + 'skipMigrate:' + uid; }
+  function wasMigrationSkipped(uid) { return lsGet(skipKey(uid)) === '1'; }
+  function setMigrationSkipped(uid) { lsSet(skipKey(uid), '1'); }
+  function clearMigrationSkipped(uid) { lsRemove(skipKey(uid)); }
+
+  // 아직 클라우드에 올리지 못한 로컬 변경이 있다는 표시(오프라인 편집 보호용)
+  function pendingKey(uid) { return META_PREFIX + 'pendingUpload:' + uid; }
+  function hasPendingUpload(uid) { return lsGet(pendingKey(uid)) === '1'; }
+  function markPendingUpload(uid) { if (uid) lsSet(pendingKey(uid), '1'); }
+  function clearPendingUpload(uid) { if (uid) lsRemove(pendingKey(uid)); }
+
+  function archiveKey(uid) { return META_PREFIX + 'archive:' + uid; }
+  function readArchive(uid) {
+    var raw = lsGet(archiveKey(uid));
+    if (!raw) return null;
+    try { return normalizeKeys(JSON.parse(raw)); } catch (e) { return null; }
+  }
+  function writeArchive(uid, keys) { lsSet(archiveKey(uid), JSON.stringify(keys)); }
+  function clearArchive(uid) { lsRemove(archiveKey(uid)); }
+
+  // ------------------------------------------------------------ 5. 스타일 주입
+  function injectStyle() {
+    if ($('dobaeCloudStyle')) return;
+    var css = [
+      'body.dobae-locked > .wrap, body.dobae-locked > .scrim { display: none !important; }',
+      'body.dobae-modal-open { overflow: hidden; }',
+
+      /* 게이트(로그인·승인대기·만료·중지) */
+      '.auth-gate { position: fixed; inset: 0; z-index: 120; overflow-y: auto; background: var(--ground); padding: calc(28px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }',
+      '.auth-gate-inner { min-height: 100%; display: flex; align-items: flex-start; justify-content: center; }',
+      '.auth-card { width: 100%; max-width: 420px; margin: auto 0; background: var(--card); border-radius: 24px; padding: 22px 18px 20px; box-shadow: 0 12px 40px rgb(0 0 0 / .08); }',
+      '.gate-brand { display: flex; align-items: center; gap: 11px; margin-bottom: 14px; }',
+      '.gate-logo { width: 44px; height: 44px; flex: none; border-radius: 13px; background: #14181F; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }',
+      '.gate-brand-text { min-width: 0; }',
+      '.gate-appname { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; }',
+      '.gate-sub { margin-top: 2px; font-size: 12.5px; color: var(--quiet); }',
+      '.gate-title { margin: 4px 0 6px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; }',
+      '.gate-desc { margin: 0 0 6px; font-size: 14px; color: var(--quiet); line-height: 1.55; }',
+      '.gate-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 4px; margin: 6px 0 16px; border-radius: 13px; background: var(--fill); }',
+      '.gate-tab { min-height: 42px; border: 0; border-radius: 10px; background: transparent; color: var(--quiet); font-size: 14px; font-weight: 600; }',
+      '.gate-tab[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgb(0 0 0 / .10); }',
+      '.gate-info { margin: 12px 0 0; padding: 13px 14px; border-radius: 14px; background: var(--fill); font-size: 13.5px; line-height: 1.55; }',
+      '.gate-info + .gate-info { margin-top: 8px; }',
+      '.gate-info-k { display: block; font-size: 11.5px; font-weight: 600; color: var(--quiet); margin-bottom: 2px; }',
+      '.gate-info-v { display: block; font-size: 14.5px; font-weight: 700; word-break: break-all; }',
+      '.gate-info-p { margin: 0; color: var(--quiet); }',
+      '.gate-actions { display: grid; gap: 8px; margin-top: 16px; }',
+      '.gate-actions .btn-sub { box-shadow: inset 0 0 0 1px rgb(127 127 127 / .18); }',
+      '.gate-msg { margin-top: 12px; }',
+      '.gate-preview { margin-top: 16px; padding: 12px 13px; border-radius: 14px; background: var(--fill); }',
+      '.gate-preview-title { font-size: 12px; font-weight: 700; color: var(--amber); }',
+      '.gate-preview-text { margin: 4px 0 0; font-size: 12px; color: var(--quiet); line-height: 1.5; }',
+      '.gate-preview-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }',
+      '.gate-preview-chips .chip { min-height: 36px; padding: 0 11px; font-size: 12.5px; }',
+      '.gate-center { text-align: center; padding: 14px 0 4px; }',
+
+      /* 동기화 배지 */
+      '.sync-badge { min-height: 28px; display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }',
+      '.sync-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }',
+      '.sync-badge.saved { background: rgb(22 163 74 / .13); color: var(--green); }',
+      '.sync-badge.saving { background: rgb(180 83 9 / .13); color: var(--amber); }',
+      '.sync-badge.offline { background: rgb(200 40 29 / .13); color: var(--red); }',
+      '.cloud-banner { margin-bottom: 12px; }',
+
+      /* 모달(내 계정) */
+      '.dobae-modal { position: fixed; inset: 0; z-index: 110; display: flex; align-items: flex-end; justify-content: center; background: rgb(0 0 0 / .45); }',
+      '.dobae-modal-card { width: 100%; max-width: 480px; max-height: 88vh; overflow-y: auto; background: var(--card); border-radius: 22px 22px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }',
+      '.dobae-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }',
+      '.dobae-modal-head h3 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }',
+      '.acc-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; font-size: 13.5px; color: var(--quiet); }',
+      '.acc-email { color: var(--text); font-weight: 600; word-break: break-all; }',
+      '.acc-actions { display: grid; gap: 8px; margin-top: 14px; }',
+      '.acc-actions .btn-sub { box-shadow: inset 0 0 0 1px rgb(127 127 127 / .18); }',
+
+      /* 관리자 화면 */
+      '.admin-screen { position: fixed; inset: 0; z-index: 115; overflow-y: auto; background: var(--ground); padding: calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(30px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }',
+      '.admin-wrap { max-width: 860px; margin: 0 auto; }',
+      '.admin-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }',
+      '.admin-head h2 { margin: 0 auto 0 0; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }',
+      '.adm-count { font-size: 12.5px; color: var(--quiet); margin-right: 4px; }',
+      '.adm-search { margin-bottom: 8px; }',
+      '.adm-filters { margin-bottom: 4px; }',
+      '.adm-filters .chip { min-height: 40px; font-size: 13.5px; padding: 0 13px; }',
+      '.adm-msg { margin: 8px 0 0; }',
+      '.adm-card { margin-top: 10px; padding: 14px; border-radius: 18px; background: var(--card); }',
+      '.adm-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }',
+      '.adm-name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 15.5px; font-weight: 700; min-width: 0; }',
+      '.adm-role { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--key); color: var(--on-key); }',
+      '.adm-me { background: var(--fill); color: var(--text); }',
+      '.adm-badge { flex: none; font-size: 11.5px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }',
+      '.adm-badge.active { background: rgb(22 163 74 / .14); color: var(--green); }',
+      '.adm-badge.pending { background: rgb(180 83 9 / .14); color: var(--amber); }',
+      '.adm-badge.ended { background: rgb(200 40 29 / .14); color: var(--red); }',
+      '.adm-line { margin-top: 4px; font-size: 13px; line-height: 1.45; }',
+      '.adm-k { display: inline-block; min-width: 48px; margin-right: 6px; color: var(--faint); }',
+      '.adm-v { color: var(--text); word-break: break-all; }',
+      '.adm-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }',
+      '.adm-qbtn { min-height: 40px; padding: 0 12px; border: 0; border-radius: 11px; background: var(--fill); color: var(--text); font-size: 13px; font-weight: 600; white-space: nowrap; }',
+      '.adm-qbtn.danger { color: var(--red); }',
+      '.adm-qbtn[disabled] { opacity: .45; }',
+      '.adm-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; }',
+      '.adm-row .input { min-height: 42px; padding: 8px 11px; font-size: 14px; flex: 1 1 auto; min-width: 0; }',
+      '.adm-mini { flex: none; min-height: 42px; padding: 0 12px; border: 0; border-radius: 11px; background: var(--key); color: var(--on-key); font-size: 13px; font-weight: 600; white-space: nowrap; }',
+      '.adm-mini[disabled] { opacity: .45; }',
+      '.adm-card-msg { margin-top: 8px; }',
+      '.adm-empty { margin: 18px 0 0; padding: 26px 8px; text-align: center; font-size: 14px; color: var(--quiet); }',
+
+      '@media (min-width: 560px) {',
+      '  .auth-card { padding: 28px 24px 24px; }',
+      '  .dobae-modal { align-items: center; padding: 16px; }',
+      '  .dobae-modal-card { border-radius: 22px; padding: 20px 18px; }',
+      '}'
+    ].join('\n');
+
+    var style = doc.createElement('style');
+    style.id = 'dobaeCloudStyle';
+    style.textContent = css;
+    if (doc.head && doc.head.appendChild) doc.head.appendChild(style);
+  }
+
+  // ------------------------------------------------------------ 6. 게이트(셸 + 렌더)
+  function buildShell() {
+    gateEl = mk('div', 'auth-gate');
+    gateEl.id = 'authGate';
+    gateEl.hidden = true;
+    var inner = mk('div', 'auth-gate-inner');
+    var card = mk('div', 'auth-card');
+    gateBody = mk('div', 'auth-body');
+    card.appendChild(gateBody);
+    inner.appendChild(card);
+    gateEl.appendChild(inner);
+    doc.body.appendChild(gateEl);
+
+    bannerEl = mk('div', 'restore-box cloud-banner');
+    bannerEl.id = 'cloudBanner';
+    bannerEl.hidden = true;
+    attachBanner();
+
+    accountEl = mk('div', 'dobae-modal');
+    accountEl.id = 'accountModal';
+    accountEl.hidden = true;
+    accountEl.addEventListener('click', function (ev) {
+      if (ev && ev.target === accountEl) closeAccount();
+    });
+    doc.body.appendChild(accountEl);
+
+    buildAdminShell();
+    doc.body.appendChild(adminEls.root);
+  }
+
+  function gateBrand() {
+    var brand = mk('div', 'gate-brand');
+    brand.appendChild(mk('div', 'gate-logo', '도'));
+    var t = mk('div', 'gate-brand-text');
+    t.appendChild(mk('div', 'gate-appname', APP_NAME));
+    t.appendChild(mk('div', 'gate-sub', '현장 정산을 한눈에'));
+    brand.appendChild(t);
+    return brand;
+  }
+
+  function gateTabs(activeView) {
+    var tabs = mk('div', 'gate-tabs');
+    tabs.setAttribute('role', 'tablist');
+    var loginTab = mkBtn('로그인', 'gate-tab', function () {
+      if (app.busy) return;
+      app.gateNotice = '';
+      showGate('login');
+    }, { 'data-action': 'tab-login' });
+    loginTab.id = 'gateTabLogin';
+    loginTab.setAttribute('aria-pressed', activeView === 'login' ? 'true' : 'false');
+    var signupTab = mkBtn('회원가입', 'gate-tab', function () {
+      if (app.busy) return;
+      app.gateNotice = '';
+      showGate('signup');
+    }, { 'data-action': 'tab-signup' });
+    signupTab.id = 'gateTabSignup';
+    signupTab.setAttribute('aria-pressed', activeView === 'signup' ? 'true' : 'false');
+    tabs.appendChild(loginTab);
+    tabs.appendChild(signupTab);
+    return tabs;
+  }
+
+  function gatePreviewBox() {
+    if (!PREVIEW) return null;
+    var box = mk('div', 'gate-preview');
+    box.appendChild(mk('div', 'gate-preview-title', '미리보기 모드 (실제 서버 아님)'));
+    box.appendChild(mk('p', 'gate-preview-text', 'config.js 가 비어 있어 모의 데이터로 화면만 미리 보는 중이에요. 아래 계정을 누르면 로그인 칸이 채워집니다.'));
+    var chips = mk('div', 'gate-preview-chips');
+    for (var i = 0; i < PREVIEW_ACCOUNTS.length; i++) {
+      (function (acc) {
+        var c = mkBtn(acc.label, 'chip', function () {
+          var e = $('gateEmail'); var p = $('gatePassword');
+          if (e) e.value = acc.email;
+          if (p) p.value = acc.password;
+          setGateMsg(acc.label + ' 데모 계정을 채웠어요. [로그인]을 눌러 주세요.', '');
+        }, { 'data-action': 'fill-demo', 'data-email': acc.email });
+        chips.appendChild(c);
+      })(PREVIEW_ACCOUNTS[i]);
+    }
+    box.appendChild(chips);
+    return box;
+  }
+
+  function mkInput(id, type, placeholder, opts) {
+    var inp = mk('input', 'input');
+    inp.id = id;
+    inp.type = type;
+    if (placeholder) inp.placeholder = placeholder;
+    if (opts) {
+      for (var k in opts) if (hasOwn(opts, k)) inp.setAttribute(k, opts[k]);
+    }
+    return inp;
+  }
+
+  function renderGate() {
+    if (!gateBody) return;
+    clearNode(gateBody);
+    var v = app.view;
+
+    if (v === 'loaderror') {
+      gateBody.appendChild(gateBrand());
+      gateBody.appendChild(mk('h1', 'gate-title', '서비스를 불러오지 못했어요'));
+      gateBody.appendChild(mk('p', 'gate-desc', '인터넷 연결을 확인한 뒤 다시 열어 주세요. 잠시 후에도 안 되면 관리자에게 문의해 주세요.'));
+      var lerr = mk('div', 'gate-actions');
+      lerr.appendChild(mkBtn('다시 시도', 'btn-primary', function () { try { win.location.reload(); } catch (e) {} }, { 'data-action': 'reload' }));
+      gateBody.appendChild(lerr);
+      return;
+    }
+
+    if (v === 'loading') {
+      gateBody.appendChild(gateBrand());
+      gateBody.appendChild(mk('p', 'gate-desc gate-center', '계정 정보를 확인하는 중이에요...'));
+      return;
+    }
+
+    if (v === 'login') {
+      gateBody.appendChild(gateBrand());
+      gateBody.appendChild(gateTabs('login'));
+      gateBody.appendChild(mkField('이메일', mkInput('gateEmail', 'email', 'example@email.com', { autocomplete: 'username', inputmode: 'email' })));
+      var pwField = mkField('비밀번호', mkInput('gatePassword', 'password', '비밀번호', { autocomplete: 'current-password' }));
+      gateBody.appendChild(pwField);
+      var loginMsg = mk('p', 'msg gate-msg' + (app.gateNoticeKind ? ' ' + app.gateNoticeKind : ''), app.gateNotice || '');
+      loginMsg.id = 'gateMsg';
+      loginMsg.setAttribute('role', 'status');
+      gateBody.appendChild(loginMsg);
+      var loginBtn = mkBtn('로그인', 'btn-primary', doLogin, { 'data-action': 'login' });
+      loginBtn.id = 'gateSubmit';
+      var loginActions = mk('div', 'gate-actions');
+      loginActions.appendChild(loginBtn);
+      gateBody.appendChild(loginActions);
+      var pv = gatePreviewBox();
+      if (pv) gateBody.appendChild(pv);
+      return;
+    }
+
+    if (v === 'signup') {
+      gateBody.appendChild(gateBrand());
+      gateBody.appendChild(gateTabs('signup'));
+      gateBody.appendChild(mkField('이메일', mkInput('gateEmail', 'email', 'example@email.com', { autocomplete: 'email', inputmode: 'email' })));
+      gateBody.appendChild(mkField('비밀번호', mkInput('gatePassword', 'password', '6자 이상', { autocomplete: 'new-password' }), '비밀번호는 6자 이상으로 만들어 주세요.'));
+      gateBody.appendChild(mkField('이름 (또는 현장 닉네임)', mkInput('gateName', 'text', '예: 준모', { maxlength: '30', autocomplete: 'name' })));
+      gateBody.appendChild(mkField('휴대폰 번호 (선택)', mkInput('gatePhone', 'tel', '010-0000-0000', { maxlength: '30', inputmode: 'tel', autocomplete: 'tel' })));
+      var suMsg = mk('p', 'msg gate-msg', '');
+      suMsg.id = 'gateMsg';
+      suMsg.setAttribute('role', 'status');
+      gateBody.appendChild(suMsg);
+      var suBtn = mkBtn('가입 신청하기', 'btn-primary', doSignup, { 'data-action': 'signup' });
+      suBtn.id = 'gateSubmit';
+      var suActions = mk('div', 'gate-actions');
+      suActions.appendChild(suBtn);
+      gateBody.appendChild(suActions);
+      gateBody.appendChild(mk('p', 'hint', '가입 후 관리자가 승인하면 바로 사용할 수 있어요.'));
+      var pv2 = gatePreviewBox();
+      if (pv2) gateBody.appendChild(pv2);
+      return;
+    }
+
+    if (v === 'confirm') {
+      gateBody.appendChild(gateBrand());
+      gateBody.appendChild(mk('h1', 'gate-title', '가입 확인 이메일을 보냈어요'));
+      gateBody.appendChild(mk('p', 'gate-desc', (app.pendingConfirmEmail || '') + ' 로 확인 링크를 보냈어요. 메일함에서 이메일 인증을 마친 뒤 로그인해 주세요. 관리자가 승인하면 사용할 수 있어요.'));
+      var cActions = mk('div', 'gate-actions');
+      cActions.appendChild(mkBtn('로그인 화면으로', 'btn-primary', function () { app.gateNotice = ''; showGate('login'); }, { 'data-action': 'to-login' }));
+      gateBody.appendChild(cActions);
+      return;
+    }
+
+    if (v === 'pending') {
+      gateBody.appendChild(gateBrand());
+      gateBody.appendChild(mk('h1', 'gate-title', '가입 신청이 접수됐어요'));
+      var myEmail = (app.profile && app.profile.email) || (app.user && app.user.email) || '';
+      var myName = (app.profile && app.profile.display_name) || '';
+      gateBody.appendChild(mk('p', 'gate-desc', (myName ? myName + '님, ' : '') + '관리자가 승인하면 바로 사용할 수 있어요.'));
+      var pi1 = mk('div', 'gate-info');
+      pi1.appendChild(mk('span', 'gate-info-k', '내 이메일'));
+      pi1.appendChild(mk('span', 'gate-info-v gate-email', myEmail));
+      gateBody.appendChild(pi1);
+      var pi2 = mk('div', 'gate-info');
+      pi2.appendChild(mk('p', 'gate-info-p', CONTACT_TEXT));
+      pi2.appendChild(mk('p', 'gate-info-p', PRICE_GUIDE));
+      gateBody.appendChild(pi2);
+      gateBody.appendChild(gateMsgEl());
+      var pa = mk('div', 'gate-actions');
+      var pr = mkBtn('승인 상태 새로고침', 'btn-primary', onGateRefresh, { 'data-action': 'refresh-status' });
+      pr.id = 'gateRefresh';
+      pa.appendChild(pr);
+      pa.appendChild(gateLogoutBtn());
+      gateBody.appendChild(pa);
+      return;
+    }
+
+    if (v === 'expired') {
+      gateBody.appendChild(gateBrand());
+      gateBody.appendChild(mk('h1', 'gate-title', '이용 기간이 만료됐어요'));
+      gateBody.appendChild(mk('p', 'gate-desc', '이용권 기간이 끝나 계정이 잠겼어요. 갱신은 관리자에게 문의해 주세요.'));
+      var ei1 = mk('div', 'gate-info');
+      ei1.appendChild(mk('span', 'gate-info-k', '내 이메일'));
+      ei1.appendChild(mk('span', 'gate-info-v gate-email', (app.profile && app.profile.email) || (app.user && app.user.email) || ''));
+      gateBody.appendChild(ei1);
+      var ei2 = mk('div', 'gate-info');
+      ei2.appendChild(mk('span', 'gate-info-k', '만료일'));
+      ei2.appendChild(mk('span', 'gate-info-v', fmtDateKo(app.profile && app.profile.expires_at)));
+      gateBody.appendChild(ei2);
+      var ei3 = mk('div', 'gate-info');
+      ei3.appendChild(mk('p', 'gate-info-p', CONTACT_TEXT));
+      ei3.appendChild(mk('p', 'gate-info-p', PRICE_GUIDE));
+      gateBody.appendChild(ei3);
+      gateBody.appendChild(gateMsgEl());
+      var ea = mk('div', 'gate-actions');
+      var er = mkBtn('새로고침', 'btn-primary', onGateRefresh, { 'data-action': 'refresh-status' });
+      er.id = 'gateRefresh';
+      ea.appendChild(er);
+      ea.appendChild(gateLogoutBtn());
+      gateBody.appendChild(ea);
+      return;
+    }
+
+    if (v === 'suspended') {
+      gateBody.appendChild(gateBrand());
+      gateBody.appendChild(mk('h1', 'gate-title', '이용이 일시 중지된 계정이에요'));
+      gateBody.appendChild(mk('p', 'gate-desc', '관리자가 이용을 잠시 중지했어요. 문의 후 다시 확인해 주세요.'));
+      var si1 = mk('div', 'gate-info');
+      si1.appendChild(mk('span', 'gate-info-k', '내 이메일'));
+      si1.appendChild(mk('span', 'gate-info-v gate-email', (app.profile && app.profile.email) || (app.user && app.user.email) || ''));
+      gateBody.appendChild(si1);
+      var si2 = mk('div', 'gate-info');
+      si2.appendChild(mk('p', 'gate-info-p', CONTACT_TEXT));
+      gateBody.appendChild(si2);
+      gateBody.appendChild(gateMsgEl());
+      var sa = mk('div', 'gate-actions');
+      var sr = mkBtn('새로고침', 'btn-primary', onGateRefresh, { 'data-action': 'refresh-status' });
+      sr.id = 'gateRefresh';
+      sa.appendChild(sr);
+      sa.appendChild(gateLogoutBtn());
+      gateBody.appendChild(sa);
+      return;
+    }
+
+    if (v === 'noprofile') {
+      gateBody.appendChild(gateBrand());
+      gateBody.appendChild(mk('h1', 'gate-title', '회원 정보를 찾지 못했어요'));
+      gateBody.appendChild(mk('p', 'gate-desc', '가입 직후라면 잠시 후 다시 시도해 주세요. 계속 안 되면 관리자에게 문의해 주세요.'));
+      var ni = mk('div', 'gate-info');
+      ni.appendChild(mk('p', 'gate-info-p', CONTACT_TEXT));
+      gateBody.appendChild(ni);
+      gateBody.appendChild(gateMsgEl());
+      var na = mk('div', 'gate-actions');
+      var nr = mkBtn('다시 시도', 'btn-primary', onGateRefresh, { 'data-action': 'refresh-status' });
+      nr.id = 'gateRefresh';
+      na.appendChild(nr);
+      na.appendChild(gateLogoutBtn());
+      gateBody.appendChild(na);
+      return;
+    }
+
+    // error / 그 밖의 상태
+    gateBody.appendChild(gateBrand());
+    gateBody.appendChild(mk('h1', 'gate-title', '문제가 생겼어요'));
+    gateBody.appendChild(mk('p', 'gate-desc', app.gateNotice || '잠시 후 다시 시도해 주세요. 계속 안 되면 관리자에게 문의해 주세요.'));
+    var xi = mk('div', 'gate-info');
+    xi.appendChild(mk('p', 'gate-info-p', CONTACT_TEXT));
+    gateBody.appendChild(xi);
+    gateBody.appendChild(gateMsgEl());
+    var xa = mk('div', 'gate-actions');
+    var xr = mkBtn('다시 시도', 'btn-primary', onGateRefresh, { 'data-action': 'refresh-status' });
+    xr.id = 'gateRefresh';
+    xa.appendChild(xr);
+    xa.appendChild(gateLogoutBtn());
+    gateBody.appendChild(xa);
+  }
+
+  function gateMsgEl() {
+    var m = mk('p', 'msg gate-msg', app.gateNotice || '');
+    if (app.gateNoticeKind) m.className = 'msg gate-msg ' + app.gateNoticeKind;
+    m.id = 'gateMsg';
+    m.setAttribute('role', 'status');
+    return m;
+  }
+
+  function gateLogoutBtn() {
+    var b = mkBtn('로그아웃', 'btn-sub', function () { doLogout('로그아웃됐어요.'); }, { 'data-action': 'logout' });
+    b.id = 'gateLogout';
+    return b;
+  }
+
+  function setGateMsg(text, kind) {
+    var m = $('gateMsg');
+    if (!m) return;
+    m.textContent = text || '';
+    m.className = 'msg gate-msg' + (kind ? ' ' + kind : '');
+  }
+
+  function showGate(view, notice, noticeKind) {
+    if (app.view === 'app' || sync.started) pauseSync();
+    hideBanner();
+    hideHeaderExtras();
+    app.view = view;
+    app.gateNotice = notice || '';
+    app.gateNoticeKind = noticeKind || '';
+    if (doc.body && doc.body.classList) doc.body.classList.add('dobae-locked');
+    if (gateEl) gateEl.hidden = false;
+    renderGate();
+    if (typeof win.scrollTo === 'function') { try { win.scrollTo(0, 0); } catch (e) {} }
+  }
+
+  function enterApp() {
+    var was = app.view;
+    app.view = 'app';
+    if (doc.body && doc.body.classList) doc.body.classList.remove('dobae-locked');
+    if (gateEl) gateEl.hidden = true;
+    ensureHeaderExtras();
+    updateHeaderExtras();
+    if (was !== 'app') startSync();
+    else if (!sync.started) startSync();
+  }
+
+  // ------------------------------------------------------------ 7. 인증 흐름
+  function computeView(profile) {
+    if (!profile) return 'noprofile';
+    var status = profile.status || 'pending';
+    if (status === 'pending') return 'pending';
+    if (status === 'suspended') return 'suspended';
+    if (status === 'active') {
+      if (profile.expires_at) {
+        var t = new Date(profile.expires_at).getTime();
+        if (isFinite(t) && t <= Date.now()) return 'expired';
+      }
+      return 'app';
+    }
+    return 'pending';
+  }
+
+  function applyProfile(profile) {
+    app.profile = profile;
+    writeCachedProfile(profile);
+    var next = computeView(profile);
+    if (next === 'app') {
+      enterApp();
+    } else {
+      showGate(next);
+    }
+  }
+
+  function fetchProfile(uid) {
+    return Promise.resolve().then(function () {
+      return app.client.from('profiles').select('*').eq('id', uid).maybeSingle();
+    }).then(function (res) {
+      if (res && res.error) throw res.error;
+      return res && res.data ? res.data : null;
+    });
+  }
+
+  function afterSignedIn(trigger) {
+    if (!app.user) return;
+    var uid = app.user.id;
+    app.profile = null;
+    var cached = readCachedProfile(uid);
+    if (cached) {
+      applyProfile(cached);
+    } else {
+      showGate('loading');
+    }
+    fetchProfile(uid).then(function (profile) {
+      if (!app.user || app.user.id !== uid) return;
+      if (!profile) {
+        if (!cached) showGate('noprofile');
+        return;
+      }
+      applyProfile(profile);
+    }).catch(function (err) {
+      if (!app.user || app.user.id !== uid) return;
+      if (cached) {
+        if (computeView(cached) === 'app') setSyncStatus(isOnline() ? 'saved' : 'offline');
+        return;
+      }
+      if (isNetworkError(err)) showGate('error', '인터넷 연결을 확인해 주세요.');
+      else showGate('error', '회원 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    });
+  }
+
+  function doLogin() {
+    if (app.busy) return;
+    var email = trim(readVal('gateEmail')).toLowerCase();
+    var pw = readVal('gatePassword');
+    if (!isValidEmail(email)) { setGateMsg('이메일을 올바르게 입력해 주세요.', 'err'); return; }
+    if (!pw) { setGateMsg('비밀번호를 입력해 주세요.', 'err'); return; }
+    app.busy = true;
+    var btn = $('gateSubmit');
+    setBusy(btn, true, '로그인 중...');
+    setGateMsg('');
+    Promise.resolve().then(function () {
+      return app.client.auth.signInWithPassword({ email: email, password: pw });
+    }).then(function (res) {
+      app.busy = false;
+      if (res && res.error) {
+        setBusy(btn, false);
+        setGateMsg(translateAuthError(res.error), 'err');
+        return;
+      }
+      var data = (res && res.data) || {};
+      var session = data.session || null;
+      var user = (session && session.user) || data.user || null;
+      if (!session || !user) {
+        setBusy(btn, false);
+        setGateMsg('로그인하지 못했어요. 이메일 인증을 확인해 주세요.', 'err');
+        return;
+      }
+      app.session = session;
+      app.user = user;
+      afterSignedIn('login');
+    }).catch(function (err) {
+      app.busy = false;
+      setBusy(btn, false);
+      setGateMsg(translateAuthError(err), 'err');
+    });
+  }
+
+  function doSignup() {
+    if (app.busy) return;
+    var email = trim(readVal('gateEmail')).toLowerCase();
+    var pw = readVal('gatePassword');
+    var name = trim(readVal('gateName')).slice(0, 30);
+    var phone = trim(readVal('gatePhone')).slice(0, 30);
+    if (!isValidEmail(email)) { setGateMsg('이메일 형식을 확인해 주세요.', 'err'); return; }
+    if (pw.length < 6) { setGateMsg('비밀번호는 6자 이상으로 만들어 주세요.', 'err'); return; }
+    if (!name) { setGateMsg('이름(또는 현장 닉네임)을 입력해 주세요.', 'err'); return; }
+    app.busy = true;
+    var btn = $('gateSubmit');
+    setBusy(btn, true, '가입 신청 중...');
+    setGateMsg('');
+    Promise.resolve().then(function () {
+      return app.client.auth.signUp({
+        email: email,
+        password: pw,
+        options: { data: { display_name: name, phone: phone } }
+      });
+    }).then(function (res) {
+      app.busy = false;
+      if (res && res.error) {
+        setBusy(btn, false);
+        setGateMsg(translateAuthError(res.error), 'err');
+        return;
+      }
+      var data = (res && res.data) || {};
+      var session = data.session || null;
+      var user = data.user || (session && session.user) || null;
+      if (session && user) {
+        app.session = session;
+        app.user = user;
+        afterSignedIn('signup');
+      } else {
+        // 이메일 인증이 켜져 있는 경우: 세션이 아직 없다 → 안내 화면
+        app.pendingConfirmEmail = email;
+        showGate('confirm');
+      }
+    }).catch(function (err) {
+      app.busy = false;
+      setBusy(btn, false);
+      setGateMsg(translateAuthError(err), 'err');
+    });
+  }
+
+  function onGateRefresh() {
+    if (app.refreshBusy) return;
+    if (!app.user) { showGate('login'); return; }
+    if (app.view === 'noprofile') {
+      // 프로필이 아직 없을 수 있으니 다시 조회
+      app.refreshBusy = true;
+      var nb = $('gateRefresh'); setBusy(nb, true, '확인 중...');
+      fetchProfile(app.user.id).then(function (profile) {
+        app.refreshBusy = false;
+        if (!profile) { setBusy(nb, false); setGateMsg('아직 회원 정보가 없어요. 잠시 후 다시 시도해 주세요.', ''); return; }
+        applyProfile(profile);
+      }).catch(function (err) {
+        app.refreshBusy = false; setBusy(nb, false);
+        setGateMsg(translateAuthError(err), 'err');
+      });
+      return;
+    }
+    app.refreshBusy = true;
+    var btn = $('gateRefresh');
+    setBusy(btn, true, '확인 중...');
+    var uid = app.user.id;
+    fetchProfile(uid).then(function (profile) {
+      app.refreshBusy = false;
+      if (!app.user || app.user.id !== uid) return;
+      if (!profile) { setBusy(btn, false); setGateMsg('회원 정보를 찾지 못했어요. 잠시 후 다시 시도해 주세요.', 'err'); return; }
+      var next = computeView(profile);
+      if (next === 'app') { applyProfile(profile); return; }
+      app.profile = profile;
+      writeCachedProfile(profile);
+      if (next !== app.view) { showGate(next); return; }
+      setBusy(btn, false);
+      if (next === 'pending') setGateMsg('아직 승인 대기 중이에요. 승인되면 바로 들어갈 수 있어요.', '');
+      else if (next === 'expired') setGateMsg('아직 이용 기간이 만료된 상태예요.', '');
+      else if (next === 'suspended') setGateMsg('아직 이용이 중지된 상태예요.', '');
+      else setGateMsg('상태가 아직 바뀌지 않았어요.', '');
+    }).catch(function (err) {
+      app.refreshBusy = false;
+      setBusy(btn, false);
+      setGateMsg(translateAuthError(err), 'err');
+    });
+  }
+
+  function doLogout(notice) {
+    var uid = app.user ? app.user.id : null;
+    closeAdmin();
+    closeAccount();
+    pauseSync();
+    app.session = null;
+    app.user = null;
+    app.profile = null;
+    if (uid) removeCachedProfile(uid);
+    hideHeaderExtras();
+    var p = null;
+    try { p = app.client.auth.signOut(); } catch (e) { p = null; }
+    var done = function () {
+      showGate('login', notice || '', notice ? 'ok' : '');
+    };
+    if (p && typeof p.then === 'function') p.then(done, done);
+    else done();
+  }
+
+  function resumeSession() {
+    Promise.resolve().then(function () {
+      return app.client.auth.getSession();
+    }).then(function (res) {
+      var session = res && res.data ? res.data.session : null;
+      if (session && session.user) {
+        app.session = session;
+        app.user = session.user;
+        afterSignedIn('resume');
+        if (sync.started && sync.dirty) syncNow();
+        else if (sync.started && !sync.initialized) initialSync();
+      } else {
+        pauseSync();
+        hideHeaderExtras();
+        app.session = null; app.user = null; app.profile = null;
+        showGate('login', '세션이 끝났어요. 다시 로그인해 주세요.', '');
+      }
+    }).catch(function () {});
+  }
+
+  // ------------------------------------------------------------ 8. 헤더 확장(배지·내 계정·회원 관리)
+  function ensureHeaderExtras() {
+    var top = $('topActions');
+    if (!top) return;
+    if (!headerEls.syncBadge) {
+      var badge = mk('span', 'sync-badge idle', '');
+      badge.id = 'syncBadge';
+      badge.hidden = true;
+      if (typeof top.insertBefore === 'function' && top.children && top.children.length) {
+        top.insertBefore(badge, top.children[0]);
+      } else {
+        top.appendChild(badge);
+      }
+      headerEls.syncBadge = badge;
+
+      var acc = mkBtn('내 계정', 'top-btn', openAccount, { 'data-action': 'open-account' });
+      acc.id = 'btnAccount';
+      top.appendChild(acc);
+      headerEls.accountBtn = acc;
+
+      var adm = mkBtn('회원 관리', 'top-btn', openAdmin, { 'data-action': 'open-admin' });
+      adm.id = 'btnAdmin';
+      adm.hidden = true;
+      top.appendChild(adm);
+      headerEls.adminBtn = adm;
+    }
+    updateHeaderExtras();
+  }
+
+  function isAdminProfile() {
+    return !!(app.profile && app.profile.role === 'admin' && app.profile.status === 'active');
+  }
+
+  function updateHeaderExtras() {
+    if (headerEls.syncBadge) headerEls.syncBadge.hidden = (app.view !== 'app') || sync.status === 'idle';
+    if (headerEls.adminBtn) headerEls.adminBtn.hidden = !(app.view === 'app' && isAdminProfile());
+    if (headerEls.accountBtn) {
+      headerEls.accountBtn.hidden = app.view !== 'app';
+      var label = (app.profile && (app.profile.display_name || app.profile.email)) || (app.user && app.user.email) || '내 계정';
+      headerEls.accountBtn.textContent = label;
+    }
+  }
+
+  function hideHeaderExtras() {
+    if (headerEls.syncBadge) headerEls.syncBadge.hidden = true;
+    if (headerEls.adminBtn) headerEls.adminBtn.hidden = true;
+    if (headerEls.accountBtn) headerEls.accountBtn.hidden = true;
+  }
+
+  function setSyncStatus(status) {
+    sync.status = status;
+    var b = headerEls.syncBadge;
+    if (!b) return;
+    if (status === 'idle') { b.hidden = true; return; }
+    b.hidden = app.view !== 'app';
+    b.className = 'sync-badge ' + status;
+    b.textContent = status === 'saved' ? '동기화됨' : (status === 'saving' ? '저장 중...' : '오프라인');
+    b.title = status === 'saved'
+      ? '클라우드와 동기화됐어요.'
+      : (status === 'saving'
+        ? '클라우드에 저장하는 중이에요...'
+        : '인터넷 연결을 기다리는 중이에요. 다시 연결되면 자동으로 저장됩니다.');
+  }
+
+  // ------------------------------------------------------------ 9. 클라우드 동기화
+  function prepareLocalForUid(uid) {
+    var lastUid = lsGet(META_PREFIX + 'lastUid');
+    if (lastUid && lastUid !== uid) {
+      // 이 기기에 남아 있는 다른 계정의 캐시 데이터 — 새 계정으로 새어나가지 않게 비우고 보관만 해 둔다.
+      var prevKeys = collectLocalSnapshot().keys;
+      if (countKeys(prevKeys) > 0) {
+        writeArchive(lastUid, prevKeys);
+        clearLocalAppKeys();
+        reloadAppUi();
+      }
+      clearPendingUpload(lastUid);
+    }
+    lsSet(META_PREFIX + 'lastUid', uid);
+  }
+
+  function fetchStateRow(uid) {
+    return Promise.resolve().then(function () {
+      return app.client.from('user_app_state').select('data, updated_at').eq('user_id', uid).maybeSingle();
+    }).then(function (res) {
+      if (res && res.error) throw res.error;
+      return res && res.data ? res.data : null;
+    });
+  }
+
+  function pauseSync() {
+    sync.started = false;
+    sync.uid = null;
+    sync.initialized = false;
+    sync.savingNow = false;
+    sync.dirty = false;
+    sync.queued = false;
+    sync.lastUploadedJson = null;
+    sync.migration = null;
+    if (sync.timer) { clearTimeout(sync.timer); sync.timer = null; }
+    if (sync.retryTimer) { clearTimeout(sync.retryTimer); sync.retryTimer = null; }
+    sync.status = 'idle';
+    hideBanner();
+    if (headerEls.syncBadge) headerEls.syncBadge.hidden = true;
+  }
+
+  function startSync() {
+    if (!app.user) return;
+    if (sync.started && sync.uid === app.user.id) return;
+    pauseSync();
+    sync.started = true;
+    sync.uid = app.user.id;
+    prepareLocalForUid(sync.uid);
+    setSyncStatus(isOnline() ? 'saving' : 'offline');
+    initialSync();
+  }
+
+  function initialSync() {
+    if (!sync.started || !app.user) return;
+    var uid = sync.uid;
+    fetchStateRow(uid).then(function (row) {
+      if (!sync.started || sync.uid !== uid) return;
+      sync.initialized = true;
+      // 이 기기에 아직 못 올린 오프라인 변경이 있으면 서버 데이터로 덮지 않고, 이 기기 데이터를 올린다.
+      if (hasPendingUpload(uid)) {
+        sync.dirty = true;
+        setSyncStatus(isOnline() ? 'saving' : 'offline');
+        syncNow();
+        return;
+      }
+      var serverKeys = row && row.data && isObject(row.data.keys) ? normalizeKeys(row.data.keys) : null;
+      if (serverKeys && countKeys(serverKeys) > 0) {
+        // 서버 데이터가 있으면 서버가 기준: 로컬에 반영하고 화면을 다시 그린다.
+        applySnapshotToLocal(serverKeys);
+        sync.lastUploadedJson = canonicalKeysJson(serverKeys);
+        sync.dirty = false;
+        setSyncStatus('saved');
+        return;
+      }
+      // 서버 데이터가 비어 있음
+      var localSnap = collectLocalSnapshot();
+      var localSiteCount = countSiteKeys(localSnap.keys);
+      var localTotal = countKeys(localSnap.keys);
+      if (localTotal === 0) {
+        var archive = readArchive(uid);
+        if (archive && countKeys(archive) > 0) {
+          showBanner(countSiteKeys(archive), countKeys(archive), true);
+          return;
+        }
+        setSyncStatus('saved');
+        return;
+      }
+      if (wasMigrationSkipped(uid)) {
+        sync.lastUploadedJson = canonicalKeysJson(localSnap.keys);
+        setSyncStatus(isOnline() ? 'saved' : 'offline');
+        return;
+      }
+      if (localSiteCount > 0) {
+        showBanner(localSiteCount, localTotal, false);
+        return;
+      }
+      // 현장은 없고 설정 값만 있는 경우: 조용히 올린다.
+      sync.dirty = true;
+      syncNow();
+    }).catch(function () {
+      if (!sync.started || sync.uid !== uid) return;
+      sync.initialized = false;
+      setSyncStatus('offline');
+      scheduleRetry();
+    });
+  }
+
+  function showBanner(siteCount, totalCount, fromArchive) {
+    sync.migration = { siteCount: siteCount, totalCount: totalCount, fromArchive: !!fromArchive };
+    clearNode(bannerEl);
+    var title = mk('p', 'restore-title', (fromArchive ? '이 기기에 보관된 기존 현장 기록 ' : '이 기기에 저장된 기존 현장 기록 ') +
+      siteCount + '건을 내 계정으로 옮길까요?');
+    var text = mk('p', 'restore-text', '옮기면 다른 기기에서 로그인해도 그대로 이어서 볼 수 있어요. (현장 ' + siteCount + '건 · 저장 항목 ' + totalCount + '개)');
+    var actions = mk('div', 'restore-actions');
+    var yes = mkBtn('내 계정으로 옮기기', 'btn-primary', onMigrateYes, { 'data-action': 'migrate-yes' });
+    if (yes.style) yes.style.minHeight = '44px';
+    var skip = mkBtn('건너뛰기', 'btn-sub', onMigrateSkip, { 'data-action': 'migrate-skip' });
+    actions.appendChild(yes);
+    actions.appendChild(skip);
+    bannerEl.appendChild(title);
+    bannerEl.appendChild(text);
+    bannerEl.appendChild(actions);
+
+    attachBanner();
+    bannerEl.hidden = false;
+    setSyncStatus('idle');   // 결정 전에는 배지를 숨긴다
+  }
+
+  // 배너는 앱 헤더 바로 아래에 둔다(헤더는 #appWrap 의 첫 번째 자식).
+  function attachBanner() {
+    if (!bannerEl) return;
+    var wrap = $('appWrap');
+    if (!wrap) {
+      if (doc.body && bannerEl.parentNode !== doc.body) doc.body.appendChild(bannerEl);
+      return;
+    }
+    if (bannerEl.parentNode === wrap) return;
+    if (typeof wrap.insertBefore === 'function' && wrap.children && wrap.children.length > 1) {
+      wrap.insertBefore(bannerEl, wrap.children[1]);
+    } else if (wrap.appendChild) {
+      wrap.appendChild(bannerEl);
+    }
+  }
+
+  function hideBanner() {
+    sync.migration = null;
+    if (bannerEl) bannerEl.hidden = true;
+  }
+
+  function onMigrateYes() {
+    var m = sync.migration;
+    if (!m) return;
+    var uid = sync.uid;
+    hideBanner();
+    if (m.fromArchive) {
+      var archived = readArchive(uid);
+      if (archived && countKeys(archived) > 0) {
+        clearLocalAppKeys();
+        for (var k in archived) if (hasOwn(archived, k)) lsSet(k, archived[k]);
+        reloadAppUi();
+      }
+      clearArchive(uid);
+    }
+    clearMigrationSkipped(uid);
+    sync.dirty = true;
+    sync.queued = false;
+    setSyncStatus('saving');
+    syncNow();
+  }
+
+  function onMigrateSkip() {
+    if (!sync.migration) return;
+    hideBanner();
+    setMigrationSkipped(sync.uid);
+    var snap = collectLocalSnapshot();
+    sync.lastUploadedJson = canonicalKeysJson(snap.keys);
+    setSyncStatus(isOnline() ? 'saved' : 'offline');
+  }
+
+  function scheduleRetry() {
+    if (sync.retryTimer) return;
+    sync.retryTimer = setTimeout(function () {
+      sync.retryTimer = null;
+      if (app.view !== 'app' || !sync.started) return;
+      if (!sync.initialized) initialSync();
+      else if (sync.dirty) syncNow();
+    }, RETRY_DELAY);
+  }
+
+  function handleSyncAuthError(err) {
+    var uid = app.user ? app.user.id : null;
+    if (!uid) return;
+    var isRls = err && String(err.code || '') === '42501';
+    fetchProfile(uid).then(function (profile) {
+      if (!profile || !app.user || app.user.id !== uid) return;
+      var next = computeView(profile);
+      if (next !== 'app') { applyProfile(profile); return; }
+      app.profile = profile;
+      writeCachedProfile(profile);
+      updateHeaderExtras();
+      if (!isRls) {
+        doLogout('세션이 만료됐어요. 다시 로그인해 주세요.');
+      } else {
+        // 아직 사용중인데 RLS 가 막혔다면 일시 문제로 보고 오프라인 배지 + 재시도
+        sync.dirty = true;
+        setSyncStatus('offline');
+        scheduleRetry();
+      }
+    }).catch(function () {
+      sync.dirty = true;
+      setSyncStatus('offline');
+      scheduleRetry();
+    });
+  }
+
+  function syncNow() {
+    if (app.view !== 'app' || !sync.started || !app.user) return;
+    if (sync.savingNow) { sync.queued = true; return; }
+    var uid = sync.uid;
+    var snap = collectLocalSnapshot();
+    var json = canonicalKeysJson(snap.keys);
+    if (sync.lastUploadedJson !== null && json === sync.lastUploadedJson) {
+      sync.dirty = false;
+      setSyncStatus(isOnline() ? 'saved' : 'offline');
+      return;
+    }
+    if (!isOnline()) {
+      sync.dirty = true;
+      setSyncStatus('offline');
+      scheduleRetry();
+      return;
+    }
+    sync.savingNow = true;
+    sync.dirty = false;
+    setSyncStatus('saving');
+    var payload = {
+      user_id: uid,
+      data: snap,
+      updated_at: new Date().toISOString()
+    };
+    var p;
+    try {
+      p = app.client.from('user_app_state').upsert(payload, { onConflict: 'user_id' });
+    } catch (e) {
+      sync.savingNow = false;
+      sync.dirty = true;
+      setSyncStatus('offline');
+      scheduleRetry();
+      return;
+    }
+    Promise.resolve(p).then(function (res) {
+      sync.savingNow = false;
+      if (!sync.started || sync.uid !== uid) return;
+      if (res && res.error) {
+        if (isNetworkError(res.error)) {
+          sync.dirty = true;
+          setSyncStatus('offline');
+          scheduleRetry();
+        } else if (isAuthError(res.error)) {
+          handleSyncAuthError(res.error);
+        } else {
+          sync.dirty = true;
+          setSyncStatus('offline');
+          scheduleRetry();
+        }
+        if (sync.queued) { sync.queued = false; if (sync.dirty) syncNow(); }
+        return;
+      }
+      sync.lastUploadedJson = json;
+      if (sync.dirty || sync.queued) {
+        sync.queued = false;
+        syncNow();
+      } else {
+        clearPendingUpload(uid);
+        setSyncStatus(isOnline() ? 'saved' : 'offline');
+      }
+    }, function (err) {
+      sync.savingNow = false;
+      if (!sync.started || sync.uid !== uid) return;
+      if (isAuthError(err) && !isNetworkError(err)) {
+        handleSyncAuthError(err);
+      } else {
+        sync.dirty = true;
+        setSyncStatus('offline');
+        scheduleRetry();
+      }
+      if (sync.queued) { sync.queued = false; if (sync.dirty) syncNow(); }
+    });
+  }
+
+  // 앱(index.html)이 localStorage 에 쓸 때마다 호출하는 훅
+  function onLocalChange(key) {
+    if (app.view !== 'app' || !sync.started) return;
+    if (typeof key === 'string' && key.indexOf(LOCAL_PREFIX) !== 0) return;
+    if (sync.migration) hideBanner();
+    sync.dirty = true;
+    markPendingUpload(sync.uid);
+    if (sync.timer) clearTimeout(sync.timer);
+    setSyncStatus(isOnline() ? 'saving' : 'offline');
+    sync.timer = setTimeout(function () {
+      sync.timer = null;
+      syncNow();
+    }, SAVE_DEBOUNCE);
+  }
+
+  function onOnline() {
+    if (app.view !== 'app' || !sync.started) return;
+    if (!app.session) { resumeSession(); return; }
+    if (!sync.initialized) { setSyncStatus('saving'); initialSync(); }
+    else if (sync.dirty) syncNow();
+    else setSyncStatus('saved');
+    silentProfileCheck();
+  }
+
+  function onOffline() {
+    if (app.view !== 'app' || !sync.started) return;
+    setSyncStatus('offline');
+  }
+
+  function silentProfileCheck() {
+    if (!app.user || app.view !== 'app') return;
+    var uid = app.user.id;
+    fetchProfile(uid).then(function (profile) {
+      if (!profile || !app.user || app.user.id !== uid) return;
+      var next = computeView(profile);
+      if (next !== 'app') { applyProfile(profile); return; }
+      app.profile = profile;
+      writeCachedProfile(profile);
+      updateHeaderExtras();
+    }).catch(function () {});
+  }
+
+  // ------------------------------------------------------------ 10. 내 계정 모달
+  function openAccount() {
+    if (app.view !== 'app' || !app.user) return;
+    renderAccount();
+    app.accountOpen = true;
+    accountEl.hidden = false;
+    if (doc.body.classList) doc.body.classList.add('dobae-modal-open');
+  }
+
+  function closeAccount() {
+    app.accountOpen = false;
+    if (accountEl) accountEl.hidden = true;
+    if (!admin.open && doc.body.classList) doc.body.classList.remove('dobae-modal-open');
+  }
+
+  function setAccMsg(text, kind) {
+    var m = $('accMsg');
+    if (!m) return;
+    m.textContent = text || '';
+    m.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+
+  function renderAccount() {
+    clearNode(accountEl);
+    var card = mk('div', 'dobae-modal-card');
+    var head = mk('div', 'dobae-modal-head');
+    head.appendChild(mk('h3', null, '내 계정'));
+    var closeBtn = mkBtn('닫기', 'top-btn', closeAccount, { 'data-action': 'close-account' });
+    closeBtn.id = 'btnAccountClose';
+    head.appendChild(closeBtn);
+    card.appendChild(head);
+
+    var p = app.profile || {};
+    var exp = p.expires_at ? fmtDateKo(p.expires_at) : '평생 이용';
+    var info = mk('div', 'acc-line');
+    info.appendChild(mk('span', 'adm-badge active', '사용중'));
+    info.appendChild(mk('span', 'acc-email', p.email || (app.user && app.user.email) || ''));
+    card.appendChild(info);
+    card.appendChild(mk('p', 'hint', '이용 만료일: ' + exp));
+
+    var nameInp = mkInput('accName', 'text', '이름', { maxlength: '30', autocomplete: 'name' });
+    nameInp.value = p.display_name || '';
+    card.appendChild(mkField('이름 (또는 현장 닉네임)', nameInp));
+    var phoneInp = mkInput('accPhone', 'tel', '010-0000-0000 (선택)', { maxlength: '30', inputmode: 'tel', autocomplete: 'tel' });
+    phoneInp.value = p.phone || '';
+    card.appendChild(mkField('휴대폰 번호', phoneInp));
+
+    var msgEl = mk('p', 'msg', '');
+    msgEl.id = 'accMsg';
+    msgEl.setAttribute('role', 'status');
+    card.appendChild(msgEl);
+
+    var actions = mk('div', 'acc-actions');
+    var saveBtn = mkBtn('변경 저장', 'btn-primary', saveAccountProfile, { 'data-action': 'save-account' });
+    saveBtn.id = 'btnAccSave';
+    actions.appendChild(saveBtn);
+
+    var localKeys = collectLocalSnapshot().keys;
+    var localSites = countSiteKeys(localKeys);
+    if (localSites > 0) {
+      var upBtn = mkBtn('이 기기 기록(' + localSites + '건)을 계정으로 올리기', 'btn-sub', uploadLocalNow, { 'data-action': 'upload-local' });
+      upBtn.id = 'btnAccUpload';
+      actions.appendChild(upBtn);
+    }
+    var outBtn = mkBtn('로그아웃', 'btn-sub', function () { doLogout('로그아웃됐어요.'); }, { 'data-action': 'logout-account' });
+    outBtn.id = 'btnAccLogout';
+    actions.appendChild(outBtn);
+    card.appendChild(actions);
+
+    accountEl.appendChild(card);
+  }
+
+  function saveAccountProfile() {
+    if (!app.user || app.busy) return;
+    var name = trim(readVal('accName')).slice(0, 30);
+    var phone = trim(readVal('accPhone')).slice(0, 30);
+    if (!name) { setAccMsg('이름을 입력해 주세요.', 'err'); return; }
+    app.busy = true;
+    var btn = $('btnAccSave');
+    setBusy(btn, true, '저장 중...');
+    var uid = app.user.id;
+    Promise.resolve().then(function () {
+      return app.client.from('profiles').update({ display_name: name, phone: phone }).eq('id', uid).select('*').maybeSingle();
+    }).then(function (res) {
+      app.busy = false;
+      setBusy(btn, false);
+      if (res && res.error) { setAccMsg(translateAuthError(res.error), 'err'); return; }
+      if (app.profile) {
+        app.profile.display_name = name;
+        app.profile.phone = phone;
+        if (res && res.data) app.profile = res.data;
+        writeCachedProfile(app.profile);
+      }
+      updateHeaderExtras();
+      setAccMsg('저장했어요.', 'ok');
+    }).catch(function (err) {
+      app.busy = false;
+      setBusy(btn, false);
+      setAccMsg(translateAuthError(err), 'err');
+    });
+  }
+
+  function uploadLocalNow() {
+    if (app.view !== 'app' || !sync.started) return;
+    clearMigrationSkipped(sync.uid);
+    sync.dirty = true;
+    sync.queued = false;
+    setSyncStatus('saving');
+    syncNow();
+    setAccMsg('이 기기 기록을 계정으로 올리는 중이에요...', '');
+  }
+
+  // ------------------------------------------------------------ 11. 관리자 화면
+  function buildAdminShell() {
+    var root = mk('div', 'admin-screen');
+    root.id = 'adminScreen';
+    root.hidden = true;
+
+    var wrap = mk('div', 'admin-wrap');
+    var head = mk('div', 'admin-head');
+    head.appendChild(mk('h2', null, '회원 관리'));
+    var count = mk('span', 'adm-count', '');
+    count.id = 'admCount';
+    head.appendChild(count);
+    var refresh = mkBtn('새로고침', 'top-btn', function () { loadMembers(false); }, { 'data-action': 'admin-refresh' });
+    refresh.id = 'btnAdminRefresh';
+    head.appendChild(refresh);
+    var close = mkBtn('닫기', 'top-btn', closeAdmin, { 'data-action': 'admin-close' });
+    close.id = 'btnAdminClose';
+    head.appendChild(close);
+    wrap.appendChild(head);
+
+    var search = mk('input', 'input adm-search');
+    search.id = 'admSearch';
+    search.type = 'search';
+    search.placeholder = '이름·이메일·연락처 검색';
+    search.setAttribute('autocomplete', 'off');
+    search.setAttribute('aria-label', '회원 검색');
+    search.addEventListener('input', function () {
+      admin.query = String(search.value || '');
+      renderAdminList();
+    });
+    wrap.appendChild(search);
+
+    var filters = mk('div', 'chips adm-filters');
+    filters.id = 'admFilters';
+    filters.setAttribute('role', 'group');
+    filters.setAttribute('aria-label', '회원 상태 필터');
+    wrap.appendChild(filters);
+
+    var msg = mk('p', 'msg adm-msg', '');
+    msg.id = 'admMsg';
+    wrap.appendChild(msg);
+
+    var list = mk('div', 'adm-list');
+    list.id = 'admList';
+    wrap.appendChild(list);
+
+    root.appendChild(wrap);
+
+    adminEls = { root: root, count: count, search: search, filters: filters, msg: msg, list: list };
+    return root;
+  }
+
+  function openAdmin() {
+    if (!(app.view === 'app' && isAdminProfile())) return;
+    admin.open = true;
+    adminEls.root.hidden = false;
+    if (doc.body.classList) doc.body.classList.add('dobae-modal-open');
+    loadMembers(admin.loaded);
+  }
+
+  function closeAdmin() {
+    admin.open = false;
+    if (adminEls.root) adminEls.root.hidden = true;
+    if (!app.accountOpen && doc.body.classList) doc.body.classList.remove('dobae-modal-open');
+  }
+
+  function loadMembers(silent) {
+    admin.loading = true;
+    if (!silent) { admin.error = ''; renderAdmin(); }
+    Promise.resolve().then(function () {
+      return app.client.from('profiles').select('*').order('created_at', { ascending: false });
+    }).then(function (res) {
+      admin.loading = false;
+      if (res && res.error) {
+        admin.error = '회원 목록을 불러오지 못했어요. ' + translateAuthError(res.error);
+        renderAdmin();
+        return;
+      }
+      admin.members = Array.isArray(res && res.data) ? res.data : [];
+      admin.loaded = true;
+      admin.error = '';
+      renderAdmin();
+    }).catch(function (err) {
+      admin.loading = false;
+      admin.error = '회원 목록을 불러오지 못했어요. ' + translateAuthError(err);
+      renderAdmin();
+    });
+  }
+
+  function memberStatusInfo(m) {
+    var now = Date.now();
+    if (!m) return { cls: 'pending', label: '대기' };
+    if (m.status === 'suspended') return { cls: 'ended', label: '중지' };
+    if (m.status === 'pending') return { cls: 'pending', label: '승인대기' };
+    if (m.status === 'active') {
+      if (m.expires_at) {
+        var t = new Date(m.expires_at).getTime();
+        if (isFinite(t) && t <= now) return { cls: 'ended', label: '만료' };
+      }
+      return { cls: 'active', label: '사용중' };
+    }
+    return { cls: 'pending', label: String(m.status || '대기') };
+  }
+
+  function adminCounts() {
+    var c = { all: admin.members.length, pending: 0, active: 0, ended: 0 };
+    for (var i = 0; i < admin.members.length; i++) {
+      var cls = memberStatusInfo(admin.members[i]).cls;
+      if (cls === 'pending') c.pending++;
+      else if (cls === 'active') c.active++;
+      else c.ended++;
+    }
+    return c;
+  }
+
+  function memberMatchesFilter(m, f) {
+    if (!f || f === 'all') return true;
+    var cls = memberStatusInfo(m).cls;
+    if (f === 'pending') return cls === 'pending';
+    if (f === 'active') return cls === 'active';
+    if (f === 'ended') return cls === 'ended';
+    return true;
+  }
+
+  function renderAdmin() {
+    if (!adminEls.root) return;
+    var counts = adminCounts();
+    adminEls.count.textContent = admin.loaded ? ('회원 ' + admin.members.length + '명') : '';
+
+    var chips = adminEls.filters;
+    clearNode(chips);
+    var defs = [
+      { key: 'all', label: '전체', n: counts.all },
+      { key: 'pending', label: '승인대기', n: counts.pending },
+      { key: 'active', label: '사용중', n: counts.active },
+      { key: 'ended', label: '만료·중지', n: counts.ended }
+    ];
+    for (var i = 0; i < defs.length; i++) {
+      (function (d) {
+        var b = mkBtn(d.label + ' ' + d.n, 'chip adm-filter', function () {
+          admin.filter = d.key;
+          renderAdmin();
+        }, { 'data-filter': d.key });
+        b.setAttribute('aria-pressed', admin.filter === d.key ? 'true' : 'false');
+        chips.appendChild(b);
+      })(defs[i]);
+    }
+
+    adminEls.msg.textContent = admin.error || '';
+    adminEls.msg.className = 'msg adm-msg' + (admin.error ? ' err' : '');
+
+    renderAdminList();
+  }
+
+  function renderAdminList() {
+    var list = adminEls.list;
+    if (!list) return;
+    clearNode(list);
+    if (admin.loading && !admin.loaded) {
+      list.appendChild(mk('p', 'adm-empty', '회원 목록을 불러오는 중...'));
+      return;
+    }
+    if (!admin.loaded && admin.error) {
+      list.appendChild(mk('p', 'adm-empty', admin.error));
+      return;
+    }
+    var q = trim(admin.query).toLowerCase();
+    var filtered = [];
+    for (var i = 0; i < admin.members.length; i++) {
+      var m = admin.members[i];
+      if (!memberMatchesFilter(m, admin.filter)) continue;
+      if (q) {
+        var hay = ((m.display_name || '') + ' ' + (m.email || '') + ' ' + (m.phone || '')).toLowerCase();
+        if (hay.indexOf(q) === -1) continue;
+      }
+      filtered.push(m);
+    }
+    if (!filtered.length) {
+      list.appendChild(mk('p', 'adm-empty', '조건에 맞는 회원이 없어요.'));
+      return;
+    }
+    for (var j = 0; j < filtered.length; j++) list.appendChild(buildMemberCard(filtered[j]));
+  }
+
+  function mkLine(k, v) {
+    var line = mk('div', 'adm-line');
+    line.appendChild(mk('span', 'adm-k', k));
+    line.appendChild(mk('span', 'adm-v', v));
+    return line;
+  }
+
+  function buildMemberCard(m) {
+    var info = memberStatusInfo(m);
+    var busy = admin.busyId === m.id;
+    var card = mk('div', 'adm-card');
+    card.setAttribute('data-uid', m.id);
+
+    var head = mk('div', 'adm-card-head');
+    var nameWrap = mk('div', 'adm-name');
+    nameWrap.appendChild(mk('span', null, m.display_name || '(이름 없음)'));
+    if (m.role === 'admin') nameWrap.appendChild(mk('span', 'adm-role', '관리자'));
+    if (app.user && m.id === app.user.id) nameWrap.appendChild(mk('span', 'adm-role adm-me', '나'));
+    head.appendChild(nameWrap);
+    head.appendChild(mk('span', 'adm-badge ' + info.cls, info.label));
+    card.appendChild(head);
+
+    card.appendChild(mkLine('이메일', m.email || '—'));
+    card.appendChild(mkLine('연락처', m.phone || '—'));
+    card.appendChild(mkLine('가입일', fmtDate(m.created_at) || '—'));
+    var expText = m.expires_at ? (fmtDate(m.expires_at) + (info.label === '만료' ? ' (만료됨)' : '')) : '평생';
+    card.appendChild(mkLine('만료일', expText));
+
+    var quick = mk('div', 'adm-quick');
+    var mkQ = function (label, cls, fn, action, days) {
+      var b = mkBtn(label, 'adm-qbtn' + (cls ? ' ' + cls : ''), fn, { 'data-action': action, 'data-uid': m.id });
+      if (days !== undefined) b.setAttribute('data-days', String(days));
+      if (busy) b.disabled = true;
+      return b;
+    };
+    quick.appendChild(mkQ('+7일', '', function () { adminExtend(m, 7); }, 'extend', 7));
+    quick.appendChild(mkQ('+30일', '', function () { adminExtend(m, 30); }, 'extend', 30));
+    quick.appendChild(mkQ('+90일', '', function () { adminExtend(m, 90); }, 'extend', 90));
+    quick.appendChild(mkQ('+365일', '', function () { adminExtend(m, 365); }, 'extend', 365));
+    quick.appendChild(mkQ('평생', '', function () { adminLife(m); }, 'life'));
+    quick.appendChild(mkQ('중지', 'danger', function () { adminSuspend(m); }, 'suspend'));
+    card.appendChild(quick);
+
+    var dateRow = mk('div', 'adm-row');
+    var dateInput = mk('input', 'input');
+    dateInput.type = 'date';
+    dateInput.value = m.expires_at ? fmtDate(m.expires_at) : '';
+    dateInput.setAttribute('data-field', 'expiry');
+    dateInput.setAttribute('data-uid', m.id);
+    dateInput.setAttribute('aria-label', (m.display_name || '회원') + ' 만료일');
+    var applyBtn = mkBtn('만료일 적용', 'adm-mini', function () { adminSetExpiry(m, dateInput.value); }, { 'data-action': 'set-expiry', 'data-uid': m.id });
+    if (busy) applyBtn.disabled = true;
+    dateRow.appendChild(dateInput);
+    dateRow.appendChild(applyBtn);
+    card.appendChild(dateRow);
+
+    var memoRow = mk('div', 'adm-row');
+    var memoInput = mk('input', 'input');
+    memoInput.type = 'text';
+    memoInput.maxLength = 300;
+    memoInput.value = m.admin_note || '';
+    memoInput.placeholder = '관리자 메모';
+    memoInput.setAttribute('data-field', 'memo');
+    memoInput.setAttribute('data-uid', m.id);
+    memoInput.setAttribute('aria-label', (m.display_name || '회원') + ' 관리자 메모');
+    var memoBtn = mkBtn('메모 저장', 'adm-mini', function () { adminSaveMemo(m, memoInput.value); }, { 'data-action': 'save-memo', 'data-uid': m.id });
+    if (busy) memoBtn.disabled = true;
+    memoRow.appendChild(memoInput);
+    memoRow.appendChild(memoBtn);
+    card.appendChild(memoRow);
+
+    if (admin.msg && admin.msg.uid === m.id && admin.msg.text) {
+      card.appendChild(mk('p', 'msg adm-card-msg' + (admin.msg.kind ? ' ' + admin.msg.kind : ''), admin.msg.text));
+    }
+    return card;
+  }
+
+  function indexOfMember(id) {
+    for (var i = 0; i < admin.members.length; i++) {
+      if (admin.members[i] && admin.members[i].id === id) return i;
+    }
+    return -1;
+  }
+
+  function setAdminMsg(uid, kind, text) {
+    admin.msg = { uid: uid, kind: kind || '', text: text || '' };
+  }
+
+  function adminUpdate(member, patch, okText) {
+    if (!member || admin.busyId) return;
+    if (patch && patch.status === 'suspended' && app.user && member.id === app.user.id) {
+      setAdminMsg(member.id, 'err', '내 계정은 중지할 수 없어요.');
+      renderAdminList();
+      return;
+    }
+    admin.busyId = member.id;
+    admin.msg = null;
+    var uid = member.id;
+    Promise.resolve().then(function () {
+      return app.client.from('profiles').update(patch).eq('id', uid).select('*').maybeSingle();
+    }).then(function (res) {
+      admin.busyId = null;
+      if (res && res.error) {
+        setAdminMsg(uid, 'err', translateAuthError(res.error));
+        renderAdminList();
+        return;
+      }
+      var idx = indexOfMember(uid);
+      if (idx !== -1) {
+        if (res && res.data) {
+          admin.members[idx] = res.data;
+        } else {
+          for (var k in patch) if (hasOwn(patch, k)) admin.members[idx][k] = patch[k];
+        }
+      }
+      if (app.user && uid === app.user.id && idx !== -1) {
+        app.profile = admin.members[idx];
+        writeCachedProfile(app.profile);
+        updateHeaderExtras();
+      }
+      setAdminMsg(uid, 'ok', okText || '저장했어요.');
+      renderAdmin();
+    }).catch(function (err) {
+      admin.busyId = null;
+      setAdminMsg(uid, 'err', translateAuthError(err));
+      renderAdminList();
+    });
+  }
+
+  function adminExtend(member, days) {
+    var base = Date.now();
+    if (member.status === 'active' && member.expires_at) {
+      var cur = new Date(member.expires_at).getTime();
+      if (isFinite(cur) && cur > base) base = cur;
+    }
+    var next = new Date(base + days * DAY);
+    adminUpdate(member, { status: 'active', expires_at: next.toISOString() },
+      (member.status === 'pending' ? '승인하고 ' : '') + '+' + days + '일 적용 (' + fmtDate(next.toISOString()) + '까지)');
+  }
+
+  function adminLife(member) {
+    adminUpdate(member, { status: 'active', expires_at: null }, '평생 이용으로 바꿨어요.');
+  }
+
+  function adminSuspend(member) {
+    if (app.user && member.id === app.user.id) {
+      setAdminMsg(member.id, 'err', '내 계정은 중지할 수 없어요.');
+      renderAdminList();
+      return;
+    }
+    adminUpdate(member, { status: 'suspended' }, '이용을 중지했어요.');
+  }
+
+  function adminSetExpiry(member, value) {
+    var dt = parseYmdEndOfDay(value);
+    if (!dt) {
+      setAdminMsg(member.id, 'err', '만료일 날짜를 선택해 주세요.');
+      renderAdminList();
+      return;
+    }
+    var patch = { expires_at: dt.toISOString() };
+    if (dt.getTime() > Date.now()) patch.status = 'active';
+    adminUpdate(member, patch, '만료일을 ' + fmtDate(dt.toISOString()) + '로 바꿨어요.');
+  }
+
+  function adminSaveMemo(member, value) {
+    var note = String(value === undefined || value === null ? '' : value).slice(0, 300);
+    adminUpdate(member, { admin_note: note }, '메모를 저장했어요.');
+  }
+
+  // ------------------------------------------------------------ 12. 미리보기(mock) 백엔드
+  //  supabase-js v2 의 쓰이는 부분만 같은 모양으로 흉내 낸다.
+  //  (auth.getSession / signInWithPassword / signUp / signOut,
+  //   from(table).select().eq().order().maybeSingle(), .update().eq().select().maybeSingle(), .upsert(row, {onConflict}))
+  function createMockBackend(userOpts) {
+    userOpts = userOpts || {};
+    var DB_KEY = 'dobae-preview-db';
+    var SESSION_KEY = 'dobae-preview-session';
+    var confirmOn = userOpts.confirmEmail !== undefined
+      ? !!userOpts.confirmEmail
+      : getQueryParam('confirmEmail') === '1';
+
+    function nowIso() { return new Date().toISOString(); }
+    function uuid() {
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+        var r = Math.floor(Math.random() * 16);
+        var v = c === 'x' ? r : ((r & 0x3) | 0x8);
+        return v.toString(16);
+      });
+    }
+
+    function seedAccount(db, id, email, name, role, status, expOffsetMs, createdOffsetMs) {
+      var now = Date.now();
+      var created = new Date(now - (createdOffsetMs || 0)).toISOString();
+      db.users[email] = { id: id, email: email, password: '123456', display_name: name, phone: '' };
+      db.profiles[id] = {
+        id: id, email: email, display_name: name, phone: '',
+        role: role, status: status,
+        expires_at: expOffsetMs === null || expOffsetMs === undefined ? null : new Date(now + expOffsetMs).toISOString(),
+        admin_note: '',
+        created_at: created, updated_at: created
+      };
+    }
+
+    function freshDb() {
+      var db = { users: {}, profiles: {}, states: {} };
+      seedAccount(db, '11111111-1111-4111-8111-111111111111', 'admin@demo.local', '관리자', 'admin', 'active', null, 50 * DAY);
+      seedAccount(db, '22222222-2222-4222-8222-222222222222', 'active@demo.local', '도배공', 'user', 'active', 30 * DAY, 40 * DAY);
+      seedAccount(db, '33333333-3333-4333-8333-333333333333', 'pending@demo.local', '승인대기', 'user', 'pending', null, 3 * DAY);
+      seedAccount(db, '44444444-4444-4444-8444-444444444444', 'expired@demo.local', '만료회원', 'user', 'active', -5 * DAY, 20 * DAY);
+      seedAccount(db, '55555555-5555-4555-8555-555555555555', 'suspended@demo.local', '중지회원', 'user', 'suspended', null, 10 * DAY);
+      return db;
+    }
+
+    function loadDb() {
+      var raw = lsGet(DB_KEY);
+      if (raw) {
+        try {
+          var d = JSON.parse(raw);
+          if (d && d.users && d.profiles && d.states) return d;
+        } catch (e) {}
+      }
+      return freshDb();
+    }
+    var db = loadDb();
+    function persist() { lsSet(DB_KEY, JSON.stringify(db)); }
+    persist();   // 첫 실행이면 데모 계정 시드를 즉시 저장해 둔다(freshDb 의 now 기준이 흔들리지 않게)
+
+    function findUserById(id) {
+      for (var e in db.users) {
+        if (hasOwn(db.users, e) && db.users[e].id === id) return db.users[e];
+      }
+      return null;
+    }
+    function currentUser() {
+      var uid = lsGet(SESSION_KEY);
+      return uid ? findUserById(uid) : null;
+    }
+    function publicUser(u) {
+      return {
+        id: u.id,
+        email: u.email,
+        user_metadata: { display_name: u.display_name || '', phone: u.phone || '' }
+      };
+    }
+    function sessionFor(u) {
+      return {
+        access_token: 'mock-access-' + u.id,
+        token_type: 'bearer',
+        expires_in: 3600,
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+        refresh_token: 'mock-refresh-' + u.id,
+        user: publicUser(u)
+      };
+    }
+
+    function matchesFilters(row, filters) {
+      for (var i = 0; i < filters.length; i++) {
+        if (row[filters[i].col] !== filters[i].val) return false;
+      }
+      return true;
+    }
+
+    function run(q) {
+      var me = currentUser();
+      var myProfile = me ? db.profiles[me.id] : null;
+      var isAdminNow = !!(myProfile && myProfile.role === 'admin' && myProfile.status === 'active');
+      var isActiveNow = !!(myProfile && myProfile.status === 'active' &&
+        (!myProfile.expires_at || new Date(myProfile.expires_at).getTime() > Date.now()));
+
+      if (q.table === 'profiles') {
+        if (q.action === 'select') {
+          if (!me) return { data: null, error: { message: 'not authenticated', code: 'PGRST301', status: 401 } };
+          var rows = [];
+          for (var id in db.profiles) if (hasOwn(db.profiles, id)) rows.push(db.profiles[id]);
+          if (!isAdminNow) rows = rows.filter(function (r) { return r.id === me.id; });
+          rows = rows.filter(function (r) { return matchesFilters(r, q.filters); });
+          rows.sort(function (a, b) { return String(b.created_at || '').localeCompare(String(a.created_at || '')); });
+          if (q.single) {
+            if (rows.length > 1) return { data: null, error: { message: 'multiple rows returned', code: 'PGRST116', status: 406 } };
+            return { data: rows.length ? cloneJson(rows[0]) : null, error: null };
+          }
+          return { data: cloneJson(rows), error: null };
+        }
+        if (q.action === 'update') {
+          if (!me) return { data: null, error: { message: 'not authenticated', code: 'PGRST301', status: 401 } };
+          var target = null;
+          for (var pid in db.profiles) {
+            if (hasOwn(db.profiles, pid) && matchesFilters(db.profiles[pid], q.filters)) target = db.profiles[pid];
+          }
+          if (!target) return { data: null, error: null };
+          if (!isAdminNow && target.id !== me.id) return { data: null, error: null };
+          var patch = q.payload || {};
+          var PROTECTED = ['role', 'status', 'expires_at', 'admin_note', 'email'];
+          if (!isAdminNow) {
+            for (var pi = 0; pi < PROTECTED.length; pi++) {
+              var pk = PROTECTED[pi];
+              if (hasOwn(patch, pk) && patch[pk] !== target[pk]) {
+                return { data: null, error: { message: '보호된 프로필 항목(role, status, expires_at, admin_note, email)은 관리자만 변경할 수 있습니다.', code: '42501', status: 403 } };
+              }
+            }
+          }
+          for (var k in patch) {
+            if (!hasOwn(patch, k)) continue;
+            if (k === 'id' || k === 'created_at' || k === 'updated_at') continue;
+            if (!isAdminNow && k !== 'display_name' && k !== 'phone') continue;
+            target[k] = patch[k];
+          }
+          target.updated_at = nowIso();
+          persist();
+          if (q.returning) {
+            return { data: q.single ? cloneJson(target) : [cloneJson(target)], error: null };
+          }
+          return { data: null, error: null };
+        }
+      }
+
+      if (q.table === 'user_app_state') {
+        if (q.action === 'select') {
+          if (!me) return { data: null, error: { message: 'not authenticated', code: 'PGRST301', status: 401 } };
+          if (!isActiveNow) return { data: null, error: null };
+          var st = db.states[me.id];
+          if (!st) return { data: null, error: null };
+          if (!matchesFilters(st, q.filters)) return { data: null, error: null };
+          return { data: cloneJson(st), error: null };
+        }
+        if (q.action === 'upsert') {
+          if (!me) return { data: null, error: { message: 'not authenticated', code: 'PGRST301', status: 401 } };
+          if (!isActiveNow) {
+            return { data: null, error: { message: 'new row violates row-level security policy for table "user_app_state"', code: '42501', status: 403 } };
+          }
+          var row = q.payload || {};
+          if (row.user_id !== me.id) {
+            return { data: null, error: { message: 'new row violates row-level security policy for table "user_app_state"', code: '42501', status: 403 } };
+          }
+          db.states[me.id] = { user_id: me.id, data: cloneJson(row.data || {}), updated_at: nowIso() };
+          persist();
+          return { data: q.returning ? cloneJson(db.states[me.id]) : null, error: null };
+        }
+      }
+
+      return { data: null, error: { message: 'mock: 지원하지 않는 요청 ' + q.table + '/' + q.action, status: 400 } };
+    }
+
+    function from(table) {
+      var q = { table: table, action: 'select', payload: null, filters: [], orderBy: null, returning: false, single: null };
+      var builder = {
+        select: function () { if (q.action === 'select') q.returning = true; else q.returning = true; return builder; },
+        eq: function (col, val) { q.filters.push({ col: col, val: val }); return builder; },
+        order: function (col, opt) { q.orderBy = { col: col, ascending: !(opt && opt.ascending === false) }; return builder; },
+        maybeSingle: function () { q.single = 'maybe'; return builder; },
+        single: function () { q.single = 'one'; return builder; },
+        update: function (patch) { q.action = 'update'; q.payload = patch; return builder; },
+        insert: function (row) { q.action = 'insert'; q.payload = row; return builder; },
+        upsert: function (row, opt) { q.action = 'upsert'; q.payload = row; q.onConflict = opt && opt.onConflict; return builder; },
+        then: function (onFulfilled, onRejected) {
+          return Promise.resolve().then(function () { return run(q); }).then(onFulfilled, onRejected);
+        }
+      };
+      return builder;
+    }
+
+    return {
+      auth: {
+        getSession: function () {
+          return Promise.resolve().then(function () {
+            var u = currentUser();
+            if (!u) return { data: { session: null }, error: null };
+            return { data: { session: sessionFor(u) }, error: null };
+          });
+        },
+        signInWithPassword: function (creds) {
+          return Promise.resolve().then(function () {
+            var email = trim(creds && creds.email).toLowerCase();
+            var pw = String((creds && creds.password) || '');
+            var u = db.users[email];
+            if (!u || u.password !== pw) {
+              return { data: { user: null, session: null }, error: { message: 'Invalid login credentials', status: 400 } };
+            }
+            lsSet(SESSION_KEY, u.id);
+            var s = sessionFor(u);
+            return { data: { user: s.user, session: s }, error: null };
+          });
+        },
+        signUp: function (params) {
+          return Promise.resolve().then(function () {
+            var email = trim(params && params.email).toLowerCase();
+            var pw = String((params && params.password) || '');
+            if (!email || pw.length < 6) {
+              return { data: { user: null, session: null }, error: { message: 'Password should be at least 6 characters', status: 400 } };
+            }
+            if (db.users[email]) {
+              return { data: { user: null, session: null }, error: { message: 'User already registered', status: 422 } };
+            }
+            var meta = (params && params.options && params.options.data) || {};
+            var id = uuid();
+            var t = nowIso();
+            var u = {
+              id: id, email: email, password: pw,
+              display_name: String(meta.display_name || ''), phone: String(meta.phone || '')
+            };
+            db.users[email] = u;
+            db.profiles[id] = {
+              id: id, email: email,
+              display_name: u.display_name, phone: u.phone,
+              role: 'user', status: 'pending', expires_at: null, admin_note: '',
+              created_at: t, updated_at: t
+            };
+            persist();
+            if (confirmOn) {
+              return { data: { user: publicUser(u), session: null }, error: null };
+            }
+            lsSet(SESSION_KEY, id);
+            var s = sessionFor(u);
+            return { data: { user: s.user, session: s }, error: null };
+          });
+        },
+        signOut: function () {
+          return Promise.resolve().then(function () {
+            lsRemove(SESSION_KEY);
+            return { error: null };
+          });
+        }
+      },
+      from: from
+    };
+  }
+
+  // ------------------------------------------------------------ 13. 부트
+  function bindWindowEvents() {
+    if (typeof win.addEventListener === 'function') {
+      win.addEventListener('online', onOnline);
+      win.addEventListener('offline', onOffline);
+    }
+    if (typeof setInterval === 'function') {
+      setInterval(function () {
+        if (app.view === 'app' && sync.started) silentProfileCheck();
+      }, PROFILE_POLL);
+    }
+  }
+
+  function boot() {
+    injectStyle();
+    buildShell();
+    bindWindowEvents();
+
+    if (CLIENT_MISSING) {
+      showGate('loaderror');
+      return;
+    }
+    if (PREVIEW) {
+      app.client = createMockBackend({});
+    } else {
+      try {
+        app.client = win.supabase.createClient(SUPA_URL, SUPA_KEY);
+      } catch (e) {
+        showGate('loaderror');
+        return;
+      }
+    }
+
+    // 세션·승인 상태를 확인하기 전에는 잠금 화면을 먼저 띄워 앱 내용이 잠깐 보이지 않게 한다.
+    app.view = 'loading';
+    if (doc.body && doc.body.classList) doc.body.classList.add('dobae-locked');
+    if (gateEl) gateEl.hidden = false;
+    renderGate();
+
+    Promise.resolve().then(function () {
+      return app.client.auth.getSession();
+    }).then(function (res) {
+      var session = res && res.data ? res.data.session : null;
+      if (session && session.user) {
+        app.session = session;
+        app.user = session.user;
+        afterSignedIn('init');
+        return;
+      }
+      if (!isOnline() && tryOfflineCachedApp()) return;
+      showGate('login');
+    }).catch(function (err) {
+      if (!isOnline() && tryOfflineCachedApp()) return;
+      if (isNetworkError(err)) showGate('login', '인터넷 연결을 확인해 주세요.', 'err');
+      else showGate('login');
+    });
+  }
+
+  // 오프라인인데 이 기기에 캐시된 사용중 계정이 있으면 로컬 데이터로 계속 쓰게 해 준다.
+  // (온라인이 되면 다시 세션·승인 상태를 확인한다.)
+  function tryOfflineCachedApp() {
+    var cachedUid = lsGet(META_PREFIX + 'lastUid');
+    var cached = cachedUid ? readCachedProfile(cachedUid) : null;
+    if (cached && computeView(cached) === 'app') {
+      app.user = { id: cached.id, email: cached.email || '' };
+      app.session = null;
+      applyProfile(cached);
+      setSyncStatus('offline');
+      return true;
+    }
+    return false;
+  }
+
+  // 테스트·디버그용 상태 열람 훅 (읽기 전용 스냅샷)
+  win.DobaeAuthCloud = {
+    onLocalChange: onLocalChange,
+    _mockBackendFactory: createMockBackend,
+    _state: function () {
+      return {
+        mode: app.mode,
+        view: app.view,
+        busy: app.busy,
+        user: app.user ? { id: app.user.id, email: app.user.email } : null,
+        profile: app.profile ? cloneJson(app.profile) : null,
+        sync: {
+          status: sync.status,
+          started: sync.started,
+          uid: sync.uid,
+          initialized: sync.initialized,
+          dirty: sync.dirty,
+          savingNow: sync.savingNow,
+          lastUploadedJson: sync.lastUploadedJson,
+          migration: sync.migration ? cloneJson(sync.migration) : null
+        },
+        admin: {
+          open: admin.open,
+          loading: admin.loading,
+          loaded: admin.loaded,
+          filter: admin.filter,
+          query: admin.query,
+          count: admin.members.length,
+          busyId: admin.busyId,
+          error: admin.error
+        }
+      };
+    }
+  };
+
+  if (doc.readyState === 'loading' && typeof doc.addEventListener === 'function') {
+    doc.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
