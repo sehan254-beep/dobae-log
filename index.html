@@ -1985,8 +1985,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   var LAST_RATES_KEY = 'dobae:setting:lastRates';
   var MAX_PRESETS = 20;
   var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-  var DEFAULT_RATES = { ceiling: 37, roomCeil: 60, livingCeil: 40, wall: 69, tex: 0 };
-  var RATE_KEYS = ['ceiling', 'roomCeil', 'livingCeil', 'wall', 'tex'];
+  var DEFAULT_RATES = { ceiling: 37, roomCeil: 60, livingCeil: 40, wall: 69, wallBase: 100, tex: 0 };
+  var RATE_KEYS = ['ceiling', 'roomCeil', 'livingCeil', 'wall', 'wallBase', 'tex'];
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function ymd(y, m, d) { return y + '-' + pad2(m + 1) + '-' + pad2(d); }
@@ -2083,20 +2083,30 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   }
 
   function normalizeRates(o) {
-    var out = { ceiling: DEFAULT_RATES.ceiling, roomCeil: DEFAULT_RATES.roomCeil, livingCeil: DEFAULT_RATES.livingCeil, wall: DEFAULT_RATES.wall, tex: DEFAULT_RATES.tex };
+    var out = { ceiling: DEFAULT_RATES.ceiling, roomCeil: DEFAULT_RATES.roomCeil, livingCeil: DEFAULT_RATES.livingCeil, wall: DEFAULT_RATES.wall, wallBase: DEFAULT_RATES.wallBase, tex: DEFAULT_RATES.tex };
+    var hasWallBase = false, hasTex = false;
     if (o && typeof o === 'object') {
       for (var i = 0; i < RATE_KEYS.length; i++) {
         var k = RATE_KEYS[i];
-        var v = Number(o[k]);
-        if (isFinite(v) && v >= 0) out[k] = round2(Math.min(100, v));
+        var raw = o[k];
+        if (raw === null || raw === undefined || raw === '') continue;
+        var v = Number(raw);
+        if (!isFinite(v) || v < 0) continue;
+        out[k] = round2(Math.min(100, v));
+        if (k === 'wallBase') hasWallBase = true;
+        if (k === 'tex') hasTex = true;
       }
     }
+    // 벽정배·텍스는 합 100% 기준. 이전 저장값(rates.tex만 있음)은 벽정배 = 100 − 텍스로 읽는다.
+    if (!hasWallBase) out.wallBase = round2(100 - out.tex);
+    else if (!hasTex) out.tex = round2(100 - out.wallBase);
+    else if (Math.abs(out.wallBase + out.tex - 100) > 1e-9) out.wallBase = round2(100 - out.tex);
     return out;
   }
 
   function cloneRates(r) {
     var n = normalizeRates(r);
-    return { ceiling: n.ceiling, roomCeil: n.roomCeil, livingCeil: n.livingCeil, wall: n.wall, tex: n.tex };
+    return { ceiling: n.ceiling, roomCeil: n.roomCeil, livingCeil: n.livingCeil, wall: n.wall, wallBase: n.wallBase, tex: n.tex };
   }
 
   function fmtRate(n) {
@@ -2179,7 +2189,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 
   function workProcLabel(p, t) {
     if (!p) return '';
-    if (p.key === 'wall' && texRateOf(t) > 0) return '일반벽';
+    if (p.key === 'wall' && texRateOf(t) > 0) return '벽정배';
     return p.label;
   }
 
@@ -2343,12 +2353,13 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   function rateWeights(t) {
     var r = normalizeRates(t && t.rates);
     var sc = normalizeScope(t && t.scope);
+    var wallBaseShare = r.wallBase / 100;
     var texShare = r.tex / 100;
     if (sc === 'ceiling') {
       return { ceiling: 1, roomCeil: r.roomCeil / 100, livingCeil: r.livingCeil / 100, wall: 0, tex: 0 };
     }
     if (sc === 'wall') {
-      return { ceiling: 0, roomCeil: 0, livingCeil: 0, wall: 1 - texShare, tex: texShare };
+      return { ceiling: 0, roomCeil: 0, livingCeil: 0, wall: wallBaseShare, tex: texShare };
     }
     var c = r.ceiling / 100;
     var wallShare = r.wall / 100;
@@ -2356,7 +2367,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       ceiling: c,
       roomCeil: c * (r.roomCeil / 100),
       livingCeil: c * (r.livingCeil / 100),
-      wall: wallShare * (1 - texShare),
+      wall: wallShare * wallBaseShare,
       tex: wallShare * texShare
     };
   }
@@ -2539,7 +2550,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       var n = unitsOfType(t);
       var sc = normalizeScope(t.scope);
       var hasTex = texRateOf(t) > 0;
-      var wallLbl = hasTex ? '일반벽' : '벽';
+      var wallLbl = hasTex ? '벽정배' : '벽';
       var texPart = hasTex ? ' · 텍스 ' + fmtQty(wt.tex) + '/' + n : '';
       if (sc === 'ceiling') {
         return '방천장 ' + fmtQty(wt.roomCeil) + '/' + n + ' · 거실천장 ' + fmtQty(wt.livingCeil) + '/' + n + '세대';
@@ -3468,18 +3479,32 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     return out.join(', ');
   }
 
-  function csvTexRateLabel(site) {
+  function csvRateLabel(site, key) {
     var types = typesOf(site);
     if (!types.length) return '';
-    var first = normalizeRates(types[0].rates).tex;
+    var first = normalizeRates(types[0].rates)[key];
     var same = true;
     for (var i = 1; i < types.length; i++) {
-      if (normalizeRates(types[i].rates).tex !== first) { same = false; break; }
+      if (normalizeRates(types[i].rates)[key] !== first) { same = false; break; }
     }
     if (types.length === 1 || same) return round2(first);
     var parts = [];
-    for (var j = 0; j < types.length; j++) parts.push(typeDisplayName(types[j]) + ' ' + round2(normalizeRates(types[j].rates).tex) + '%');
+    for (var j = 0; j < types.length; j++) parts.push(typeDisplayName(types[j]) + ' ' + round2(normalizeRates(types[j].rates)[key]) + '%');
     return parts.join(' / ');
+  }
+
+  function csvWallBaseRateLabel(site) { return csvRateLabel(site, 'wallBase'); }
+
+  function csvTexRateLabel(site) { return csvRateLabel(site, 'tex'); }
+
+  function wallWorkTotalOf(site) {
+    var types = typesOf(site);
+    var sum = 0;
+    for (var i = 0; i < types.length; i++) {
+      if (normalizeScope(types[i].scope) === 'ceiling') continue;
+      sum += typeWorkTotals(site, types[i].id).wall;
+    }
+    return round2(sum);
   }
 
   function texWorkTotalOf(site) {
@@ -3495,9 +3520,9 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   function buildCsv() {
     var list = scopedSites();
     if (!list.length) return null;
-    var head = ['현장명', '시작일', '정산상태', '입금상태', '작업범위', '평형', '평수', '평단가(원)', '세대수', '총공사비(원)', '입금액(원)', '남은잔금(원)', '직원인건비(원)', '식대(원)', '기타경비(원)', '총지출(원)', '진행도(%)', '텍스 비율(%)', '텍스 완료(세대)', '총근무일수', '누적공수(공)', '현재순수익(원)', '예상순수익(원)', '실수령순수익(원)', '중간정산내역', '메모'];
+    var head = ['현장명', '시작일', '정산상태', '입금상태', '작업범위', '평형', '평수', '평단가(원)', '세대수', '총공사비(원)', '입금액(원)', '남은잔금(원)', '직원인건비(원)', '식대(원)', '기타경비(원)', '총지출(원)', '진행도(%)', '벽정배 비율(%)', '벽정배 완료(세대)', '텍스 비율(%)', '텍스 완료(세대)', '총근무일수', '누적공수(공)', '현재순수익(원)', '예상순수익(원)', '실수령순수익(원)', '중간정산내역', '메모'];
     var rows = [csvRow(head)];
-    var sum = { contract: 0, paidAmount: 0, remaining: 0, labor: 0, meal: 0, etc: 0, expense: 0, nowNet: 0, net: 0, takeNet: 0, days: 0, gongsu: 0, tex: 0 };
+    var sum = { contract: 0, paidAmount: 0, remaining: 0, labor: 0, meal: 0, etc: 0, expense: 0, nowNet: 0, net: 0, takeNet: 0, days: 0, gongsu: 0, wall: 0, tex: 0 };
     for (var i = 0; i < list.length; i++) {
       var s = list[i];
       var t = siteTotals(s);
@@ -3530,6 +3555,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         t.etc,
         t.expense,
         Math.round(pct * 10) / 10,
+        csvWallBaseRateLabel(s),
+        wallWorkTotalOf(s),
         csvTexRateLabel(s),
         texWorkTotalOf(s),
         wd.days,
@@ -3543,9 +3570,9 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       sum.contract += t.contract; sum.paidAmount += t.paidAmount; sum.remaining += t.remaining;
       sum.labor += t.labor; sum.meal += t.meal; sum.etc += t.etc; sum.expense += t.expense;
       sum.nowNet += t.nowNet; sum.net += t.net; if (t.hasSettle) sum.takeNet += t.takeNet;
-      sum.days += wd.days; sum.gongsu += wd.gongsu; sum.tex += texWorkTotalOf(s);
+      sum.days += wd.days; sum.gongsu += wd.gongsu; sum.wall += wallWorkTotalOf(s); sum.tex += texWorkTotalOf(s);
     }
-    rows.push(csvRow(['합계(' + list.length + '곳)', '', '', '', '', '', '', '', '', sum.contract, sum.paidAmount, sum.remaining, sum.labor, sum.meal, sum.etc, sum.expense, '', '', round2(sum.tex), sum.days, round2(sum.gongsu), sum.nowNet, sum.net, sum.takeNet, '', '']));
+    rows.push(csvRow(['합계(' + list.length + '곳)', '', '', '', '', '', '', '', '', sum.contract, sum.paidAmount, sum.remaining, sum.labor, sum.meal, sum.etc, sum.expense, '', '', round2(sum.wall), '', round2(sum.tex), sum.days, round2(sum.gongsu), sum.nowNet, sum.net, sum.takeNet, '', '']));
     return rows.join('\r\n') + '\r\n';
   }
 
@@ -3851,7 +3878,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       var expr = fmtPyeong(t.pyeongs) + '평 × ' + fmtNum(t.unitPrice) + '원 × ' + u + '세대';
       if (sc === 'ceiling') expr += ' × 천장 ' + fmtRate(r.ceiling) + '%';
       else if (sc === 'wall') expr += ' × 벽 ' + fmtRate(r.wall) + '%';
-      if (sc !== 'ceiling' && r.tex > 0) expr += ' (벽 중 텍스 ' + fmtRate(r.tex) + '%)';
+      if (sc !== 'ceiling' && r.tex > 0) expr += ' (벽 중 벽정배 ' + fmtRate(r.wallBase) + '%, 텍스 ' + fmtRate(r.tex) + '%)';
       return expr + ' = ' + fmtWon(autoSum);
     }
     var parts = [];
@@ -3867,7 +3894,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       var rj = normalizeRates(tj.rates);
       var note = '';
       if (scj === 'ceiling') note = '천장만 ' + fmtRate(rj.ceiling) + '%';
-      else if (scj === 'wall') note = '벽만 ' + fmtRate(rj.wall) + '%' + (rj.tex > 0 ? ' (텍스 ' + fmtRate(rj.tex) + '%)' : '');
+      else if (scj === 'wall') note = '벽만 ' + fmtRate(rj.wall) + '%' + (rj.tex > 0 ? ' (벽정배 ' + fmtRate(rj.wallBase) + '%, 텍스 ' + fmtRate(rj.tex) + '%)' : '');
       if (note && !seenNote[note]) { seenNote[note] = true; scopeNotes.push(note); }
     }
     var line = parts.join(' + ') + ' = 총 ' + totalUnits + '세대 · 합계 ' + fmtWon(autoSum);
@@ -3893,7 +3920,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     var expr = fmtPyeong(t.pyeongs) + '평 × ' + fmtNum(t.unitPrice) + '원 × ' + u + '세대';
     if (sc === 'ceiling') expr += ' × 천장 ' + fmtRate(r.ceiling) + '%';
     else if (sc === 'wall') expr += ' × 벽 ' + fmtRate(r.wall) + '%';
-    if (sc !== 'ceiling' && r.tex > 0) expr += ' · 벽 중 텍스 ' + fmtRate(r.tex) + '% (일반벽 ' + fmtRate(100 - r.tex) + '%)';
+    if (sc !== 'ceiling' && r.tex > 0) expr += ' · 벽 중 벽정배 ' + fmtRate(r.wallBase) + '%, 텍스 ' + fmtRate(r.tex) + '%';
     return '이 평형 공사비 ' + fmtWon(typeContract(t)) + ' (' + expr + ')';
   }
 
@@ -3968,7 +3995,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       } else if (sc === 'wall') {
         allocLine(block, { name: '벽 (100%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall + rates.tex)), amount: a.wall + a.tex });
         if (rt.tex > 0) {
-          allocLine(block, { name: '일반벽 (벽의 ' + fmtRate(100 - rt.tex) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall)), amount: a.wall, sub: true });
+          allocLine(block, { name: '벽정배 (벽의 ' + fmtRate(rt.wallBase) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall)), amount: a.wall, sub: true });
           allocLine(block, { name: '텍스 (벽의 ' + fmtRate(rt.tex) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.tex)), amount: a.tex, sub: true });
         }
       } else {
@@ -3977,7 +4004,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         allocLine(block, { name: '거실천장 (천장의 ' + fmtRate(rt.livingCeil) + '%, 총공사비의 ' + fmtRate(rt.ceiling * rt.livingCeil / 100) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.livingCeil)), amount: a.living, sub: true });
         if (rt.tex > 0) {
           allocLine(block, { name: '벽 (' + fmtRate(rt.wall) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall + rates.tex)), amount: a.wall + a.tex });
-          allocLine(block, { name: '일반벽 (벽의 ' + fmtRate(100 - rt.tex) + '%, 총공사비의 ' + fmtRate(rt.wall * (100 - rt.tex) / 100) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall)), amount: a.wall, sub: true });
+          allocLine(block, { name: '벽정배 (벽의 ' + fmtRate(rt.wallBase) + '%, 총공사비의 ' + fmtRate(rt.wall * rt.wallBase / 100) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall)), amount: a.wall, sub: true });
           allocLine(block, { name: '텍스 (벽의 ' + fmtRate(rt.tex) + '%, 총공사비의 ' + fmtRate(rt.wall * rt.tex / 100) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.tex)), amount: a.tex, sub: true });
         } else {
           allocLine(block, { name: '벽 (' + fmtRate(rt.wall) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall)), amount: a.wall });
@@ -3999,7 +4026,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       }
       if (anyWallPart) allocLine(tb, { name: '벽', amount: totals.wall + totals.tex });
       if (anyTexPart) {
-        allocLine(tb, { name: '일반벽', amount: totals.wall, sub: true });
+        allocLine(tb, { name: '벽정배', amount: totals.wall, sub: true });
         allocLine(tb, { name: '텍스', amount: totals.tex, sub: true });
       }
       box.appendChild(tb);
@@ -4007,7 +4034,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     if (types.length === 1) {
       var sc0 = normalizeScope(types[0].scope);
       if (sc0 === 'ceiling') $('allocHint').textContent = '천장만 작업이라 총공사비를 방천장·거실천장 비율로 나눠요.';
-      else if (sc0 === 'wall') $('allocHint').textContent = normalizeRates(types[0].rates).tex > 0 ? '벽만 작업이라 총공사비 전액이 벽 몫이고, 벽 금액을 일반벽·텍스 비율로 나눠요.' : '벽만 작업이라 총공사비 전액이 벽 몫이에요.';
+      else if (sc0 === 'wall') $('allocHint').textContent = normalizeRates(types[0].rates).tex > 0 ? '벽만 작업이라 총공사비 전액이 벽 몫이고, 벽 금액을 벽정배·텍스 비율로 나눠요.' : '벽만 작업이라 총공사비 전액이 벽 몫이에요.';
       else $('allocHint').textContent = '총공사비 기준으로 비율대로 자동 배분돼요.';
     } else {
       $('allocHint').textContent = '평형별 1세대 단가와 전체 합계 배분이에요. 비율·범위가 다른 평형은 각자 기준으로 계산돼요.';
@@ -5262,9 +5289,10 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     fSc.appendChild(seg);
     card.appendChild(fSc);
 
-    function addRateGrid(items) {
+    function addRateGrid(items, linkPair) {
       var grid = document.createElement('div');
       grid.className = 'field-grid';
+      var inputs = {};
       for (var ri = 0; ri < items.length; ri++) {
         (function (key, labelTxt) {
           var f = document.createElement('div');
@@ -5291,6 +5319,12 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
             if (String(v) !== inp.value) inp.value = String(v);
             if (t.rates[key] !== v) {
               t.rates[key] = v;
+              if (linkPair && linkPair.length === 2 && (linkPair[0] === key || linkPair[1] === key)) {
+                var otherKey = linkPair[0] === key ? linkPair[1] : linkPair[0];
+                var otherVal = round2(100 - v);
+                t.rates[otherKey] = otherVal;
+                if (inputs[otherKey] && inputs[otherKey].value !== String(otherVal)) inputs[otherKey].value = String(otherVal);
+              }
               refreshSub();
               opts.onChange('calc');
             }
@@ -5304,13 +5338,15 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
           f.appendChild(l);
           f.appendChild(m);
           grid.appendChild(f);
+          inputs[key] = inp;
         })(items[ri][0], items[ri][1]);
       }
       card.appendChild(grid);
+      return inputs;
     }
     addRateGrid([['ceiling', '천장 (%)'], ['wall', '벽 (%)']]);
     addRateGrid([['roomCeil', '방천장 (천장 중 %)'], ['livingCeil', '거실천장 (천장 중 %)']]);
-    addRateGrid([['tex', '텍스 (벽 중 %)']]);
+    addRateGrid([['wallBase', '벽정배 (%)'], ['tex', '텍스 (%)']], ['wallBase', 'tex']);
 
     nameIn.addEventListener('input', function () {
       t.name = String(nameIn.value || '').slice(0, 20);
