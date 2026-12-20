@@ -376,6 +376,10 @@
       '.auth-gate { position: fixed; inset: 0; z-index: 120; overflow-y: auto; background: var(--ground); padding: calc(28px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }',
       '.auth-gate-inner { min-height: 100%; display: flex; align-items: flex-start; justify-content: center; }',
       '.auth-card { width: 100%; max-width: 420px; margin: auto 0; background: var(--card); border-radius: 24px; padding: 22px 18px 20px; box-shadow: 0 12px 40px rgb(0 0 0 / .08); }',
+      '.gate-topbar { display: flex; justify-content: flex-end; margin: -4px 0 6px; }',
+      '.gate-guide-top { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; background: var(--key); color: var(--on-key); font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; box-shadow: 0 2px 8px rgb(49 130 246 / .25); }',
+      '.gate-guide-top::before { content: "?"; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: rgb(255 255 255 / .24); font-size: 12px; font-weight: 800; line-height: 1; }',
+      '.gate-guide-top:active { transform: scale(.97); }',
       '.gate-brand { display: flex; align-items: center; gap: 11px; margin-bottom: 14px; }',
       '.gate-logo { width: 44px; height: 44px; flex: none; border-radius: 13px; background: #14181F; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }',
       '.gate-brand-text { min-width: 0; }',
@@ -480,6 +484,14 @@
     gateEl.hidden = true;
     var inner = mk('div', 'auth-gate-inner');
     var card = mk('div', 'auth-card');
+    var guideBar = mk('div', 'gate-topbar');
+    var guideLink = mk('a', 'gate-guide-top', '사용법 보기');
+    guideLink.id = 'gateGuideTop';
+    guideLink.href = './guide.html';
+    guideLink.setAttribute('data-action', 'guide-top');
+    guideLink.setAttribute('aria-label', '큰 글씨 쉬운 사용법 보기');
+    guideBar.appendChild(guideLink);
+    card.appendChild(guideBar);
     gateBody = mk('div', 'auth-body');
     card.appendChild(gateBody);
     card.appendChild(gateLegal());

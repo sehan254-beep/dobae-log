@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F1F4F9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#090B10" media="(prefers-color-scheme: dark)">
-<meta name="description" content="도배 현장 정산장 처음 쓰는 분을 위한 큰 글씨 쉬운 사용법 — 홈 화면 설치, 가입, 현장 만들기, 직원 등록, 매일 기록, 정산 보기, 자주 묻는 질문">
+<meta name="description" content="도배 현장 정산장 처음 쓰는 분을 위한 큰 글씨 쉬운 사용법 — 홈 화면 설치, 가입, 현장 만들기, 퍼센트 비율 조절, 직원 등록, 매일 기록, 정산 보기, 자주 묻는 질문">
 <title>쉬운 사용법 — 도배 현장 정산장</title>
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -205,7 +205,7 @@ button { font: inherit; }
   font-weight: 900;
 }
 .toc a.wide { grid-column: 1 / -1; }
-.toc a.wide .n { background: var(--green-soft); color: var(--green); box-shadow: inset 0 0 0 2px var(--green); }
+.toc a.wide .n, .toc a.faq-link .n { background: var(--green-soft); color: var(--green); box-shadow: inset 0 0 0 2px var(--green); }
 
 /* ---------- 단계 카드 ---------- */
 .step {
@@ -525,10 +525,11 @@ ol.steps > li::before {
       <a href="#install"><span class="n" aria-hidden="true">1</span><span>홈 화면 설치</span></a>
       <a href="#signup"><span class="n" aria-hidden="true">2</span><span>가입하기</span></a>
       <a href="#site"><span class="n" aria-hidden="true">3</span><span>현장 만들기</span></a>
+      <a href="#rates"><span class="n" aria-hidden="true">%</span><span>% 비율 조절</span></a>
       <a href="#staff"><span class="n" aria-hidden="true">4</span><span>직원 등록</span></a>
       <a href="#daily"><span class="n" aria-hidden="true">5</span><span>매일 10초 기록</span></a>
       <a href="#settle"><span class="n" aria-hidden="true">6</span><span>정산 보기</span></a>
-      <a class="wide" href="#faq"><span class="n" aria-hidden="true">Q</span><span>자주 묻는 질문</span></a>
+      <a class="faq-link" href="#faq"><span class="n" aria-hidden="true">Q</span><span>자주 묻는 질문</span></a>
     </div>
   </nav>
 
@@ -620,7 +621,7 @@ ol.steps > li::before {
         적는 대로 <b>공사비</b>가 저절로 나와요. (34평 × 11,000원 × 40세대 = 14,960,000원)</li>
       <li><b>작업 범위</b>는 <span class="ui">전체</span> · <span class="ui">천장만</span> · <span class="ui">벽만</span> 중에서 고릅니다. 보통은 <span class="ui">전체</span> 그대로 두면 돼요.</li>
       <li>평수가 다른 집이 섞여 있으면 <span class="ui">+ 평형 추가</span>를 눌러 따로 또 적어요. (예: 34평 다음에 25평)</li>
-      <li><span class="ui">비율 · 텍스 상세 설정</span>은 미리 정해 둔 값(천장 37% / 벽 63%, 텍스 10%)이 들어 있어요. <b>바꿀 때만</b> 누르면 되고, 보통은 그냥 두세요.</li>
+      <li><span class="ui">비율 · 텍스 상세 설정</span>은 미리 정해 둔 값(천장 37% / 벽 63%)이 들어 있어요. <b>바꿀 때만</b> 누르면 되고, 보통은 그냥 두세요. 텍스는 기본 0%라서, 필요한 현장만 텍스 %를 넣어요(예: 10%). (비율 바꾸는 법은 아래 <a href="#rates">% 비율 조절</a>에서 자세히 알려 드려요.)</li>
       <li>맨 아래 <b>총공사비</b> 칸에 계산된 금액이 나온 걸 확인하고 <span class="ui blue">현장 만들기</span> 버튼을 누르면 끝!</li>
     </ol>
 
@@ -633,6 +634,48 @@ ol.steps > li::before {
       <img src="./guide/step-site.webp" width="780" height="1688" loading="lazy" decoding="async" alt="현장 탭 화면: 현장명, 시작일, 평형 1의 공사비·평형 이름·평수·평단가·세대수 입력 칸">
       <figcaption><span class="tag">예시 화면</span><b>현장</b> 탭 — 현장 이름과 평형(평수·평단가·세대수)을 적는 곳</figcaption>
     </figure>
+  </section>
+
+  <!-- ============================== 3-1 비율 조절 -->
+  <section class="step" id="rates" aria-labelledby="ratesTitle">
+    <div class="step-head">
+      <span class="badge">3-1</span>
+      <h2 id="ratesTitle">현장마다 다른 퍼센트(%) 바꾸는 법</h2>
+    </div>
+    <p class="step-lead">현장마다 적용하는 비율이 달라요. <span class="ui">현장</span> 탭 → 평형 카드 안의 <span class="ui">비율 · 텍스 상세 설정</span>을 <strong>한 번 누르면</strong> 펼쳐져요.</p>
+
+    <ol class="steps">
+      <li><b>천장 / 벽 비율</b> — 기본은 <b>천장 37% · 벽 63%</b>예요. 두 칸을 <b>각각 직접</b> 입력해서 합이 100%가 되게 맞춰요.
+        <ul class="sub-list">
+          <li>예: 천장을 <b>35%</b>로 바꿨다면, 벽도 직접 <b>65%</b>로 고쳐 주세요. (한 칸만 바꾸면 다른 칸은 자동으로 안 바뀌어요)</li>
+        </ul>
+      </li>
+      <li><b>방천장 / 거실천장</b> — 천장 안에서 방·거실 비중을 나눠요. 기본은 <b>60% / 40%</b>예요. 이것도 두 칸을 <b>각각 직접</b> 입력해요.</li>
+      <li><b>방정배 / 거실정배</b> — 벽 안에서 방·거실 비중을 나눠요. 기본은 <b>0% / 100%</b>예요. 이 두 칸은 <b>한쪽만 바꾸면 다른 쪽이 자동으로 100%에 맞춰져요.</b>
+        <ul class="sub-list">
+          <li>예: 방정배를 <b>60%</b>로 바꾸면 거실정배가 <b>40%</b>로 저절로 바뀌어요.</li>
+        </ul>
+      </li>
+      <li><b>텍스 (총공사비 기준 %)</b> — 벽이 아니라 <b>원 총공사비 기준</b>으로 계산돼요! 기본은 <b>0%</b>라서 텍스가 있는 현장만 %를 넣어요.
+        <ul class="sub-list">
+          <li>다른 팀에 맡겼다면 텍스 %를 0보다 크게 넣고 <span class="ui">외주 (제외)</span>를 누르면, 내 공사비에서 텍스 금액이 자동으로 빠져요.</li>
+        </ul>
+        <div class="callout">
+          <span class="t">예시로 한번 볼까요? (가상의 숫자)</span>
+          <p>총공사비 <b>1,000만 원</b> · 텍스 <b>10%</b>를 <span class="ui">외주 (제외)</span>로 누르면<br>− 100만 원이 빠져서 <b>내 작업 공사비는 900만 원</b>이 돼요.</p>
+        </div>
+      </li>
+    </ol>
+
+    <div class="callout warn">
+      <span class="t">잠깐! 합이 100%인지 꼭 봐 주세요</span>
+      <p><b>천장 + 벽</b>과 <b>방천장 + 거실천장</b>은 한 칸을 바꿔도 다른 칸이 저절로 바뀌지 않아요. 두 칸을 합쳐 100%가 되게 직접 맞춰 주세요.</p>
+    </div>
+
+    <div class="callout">
+      <span class="t">한 번 맞추면 다음에는 편해요</span>
+      <p>같은 현장에서 <span class="ui">+ 평형 추가</span>를 누르면 <b>바로 앞 평형의 비율이 그대로 복사</b>되고, 새 현장을 만들 때는 <b>마지막에 저장한 비율을 그대로 기억</b>해 줘서 매번 다시 안 쳐도 돼요.</p>
+    </div>
   </section>
 
   <!-- ============================== 4단계 직원 등록 -->

@@ -163,8 +163,15 @@ input { font: inherit; }
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
+  text-decoration: none;
 }
 .top-btn .glyph { width: 16px; height: 16px; }
+.top-btn.guide-top-btn {
+  background: var(--text);
+  color: var(--ground);
+  box-shadow: none;
+}
+.top-btn.guide-top-btn:active { transform: scale(.97); }
 .restore-box {
   margin: 0 0 12px;
   padding: 14px;
@@ -1776,12 +1783,17 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     <symbol id="glyph-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></symbol>
     <symbol id="glyph-install" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 8v7M9 12l3 3 3-3"/><path d="M10 18h4"/></symbol>
     <symbol id="glyph-external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></symbol>
+    <symbol id="glyph-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.4 9.4a2.7 2.7 0 1 1 4.1 2.2c-.8.6-1.5 1.2-1.5 2.2"/><path d="M12 17.1h.01"/></symbol>
   </defs>
 </svg>
 <div class="wrap" id="appWrap">
   <header class="topbar">
     <h1>도배 현장 정산장</h1>
-    <div class="top-actions" id="topActions" role="group" aria-label="앱 설치·공유·데이터 백업·복원·정산서 내보내기">
+    <div class="top-actions" id="topActions" role="group" aria-label="사용법·앱 설치·공유·데이터 백업·복원·정산서 내보내기">
+      <a class="top-btn guide-top-btn" id="btnTopGuide" href="./guide.html" title="큰 글씨 쉬운 사용법 보기" aria-label="큰 글씨 쉬운 사용법 보기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-help"></use></svg>
+        <span>사용법</span>
+      </a>
       <button type="button" class="top-btn install-btn" id="btnInstall" title="홈 화면에 앱으로 설치" hidden>
         <svg class="glyph" aria-hidden="true"><use href="#glyph-install"></use></svg>
         <span>앱 설치</span>
