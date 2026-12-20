@@ -12,6 +12,6 @@ window.DOBAE_CONFIG = {
   supabaseUrl: "https://nvuebnabckukxrjgkyrl.supabase.co",
   supabaseAnonKey: "sb_publishable_gw3p5zCIM00v8VKpCewhtw_jYDl0IYh",
   appName: "도배 현장 정산장",
-  contactText: "1개월 무료 체험 후 연 이용권으로 계속 이용하실 수 있습니다. 정식 결제·승인 안내는 운영자에게 문의해 주세요.",
-  priceGuide: "1개월 무료 체험 · 연 이용권 (가격 확정 예정)"
+  contactText: "1개월 무료 체험 후 연 20,000원으로 계속 이용하실 수 있습니다. 결제·승인 안내는 운영자에게 문의해 주세요.",
+  priceGuide: "1개월 무료 체험 · 연 20,000원 (월 약 1,660원)"
 };
