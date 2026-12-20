@@ -2087,7 +2087,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
               </div>
               <div class="settle-receipt">
                 <div class="settle-line settle-sub" id="settleGrossRow" hidden>
-                  <span class="settle-k">원 총공사비 <span class="opt">텍스 포함</span></span>
+                  <span class="settle-k"><span id="settleGrossLabel">원 총공사비</span> <span class="opt">텍스 포함</span></span>
                   <span class="settle-v" id="settleGross">0원</span>
                 </div>
                 <div class="settle-line settle-sub settle-deduct" id="settleTexRow" hidden>
@@ -2123,7 +2123,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
               <span class="section-count">작업 기준</span>
             </div>
             <div class="calc-box" aria-live="polite">
-              <div class="calc-row calc-sub" id="calcGrossRow" hidden><span>원 총공사비 <span class="opt">텍스 포함</span></span><span class="calc-v" id="calcContractGross">0원</span></div>
+              <div class="calc-row calc-sub" id="calcGrossRow" hidden><span><span id="calcGrossLabel">원 총공사비</span> <span class="opt">텍스 포함</span></span><span class="calc-v" id="calcContractGross">0원</span></div>
               <div class="calc-row calc-sub" id="calcTexOutRow" hidden><span>− 텍스 외주 <span class="opt" id="calcTexOutOpt">제외</span></span><span class="calc-v" id="calcTexOutsource">0원</span></div>
               <div class="calc-row" id="calcContractRow"><span id="calcContractLabel">총공사비</span><span class="calc-v" id="calcContract">0원</span></div>
               <div class="calc-row"><span>입금액</span><span class="calc-v" id="calcPaidAmount">0원</span></div>
@@ -2539,21 +2539,42 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     return '전체';
   }
 
+  // 천장만 평형을 뺀 모든 평형이 '벽만'이면 true (그 현장의 계약 금액은 '벽 공사비'다)
+  function siteWallScopeOnly(site) {
+    var types = typesOf(site);
+    var wall = false;
+    for (var i = 0; i < types.length; i++) {
+      var sc = normalizeScope(types[i].scope);
+      if (sc === 'ceiling') continue;
+      if (sc !== 'wall') return false;
+      wall = true;
+    }
+    return wall;
+  }
+
+  // 현장 합계 공사비를 화면에서 뭐라고 부를지 (벽만 현장이면 '벽 공사비', 여러 평형이면 '벽 공사비 합계')
+  function siteGrossTitle(site) {
+    if (!siteWallScopeOnly(site)) return '원 총공사비';
+    return typesOf(site).length > 1 ? '벽 공사비 합계' : '벽 공사비';
+  }
+
   // ---- allocation ----
-  // 텍스 금액 = 원 총공사비(평단가 × 평수 × 세대수, 수기면 평형 배분 원 공사비) × 텍스 %.
+  // 텍스 금액 = 전체 원 총공사비(평단가 × 평수 × 세대수, 벽만이어도 벽%를 적용하기 전 금액; 수기면 평형 배분 원 공사비) × 텍스 %.
   // 직접 작업·외주(제외) 모두 이 금액으로 계산한다(외주면 이 금액을 내 작업에서 뺀다).
-  function texOutDeductOf(contract, rates) {
-    var c = Math.round(Number(contract) || 0);
+  function texOutDeductOf(texBase, rates) {
+    var c = Math.round(Number(texBase) || 0);
     var r = normalizeRates(rates);
     return Math.round(c * (r.tex / 100));
   }
 
   // 공정별 배분:
-  //   텍스 = 원 총공사비 × 텍스 % (직접 작업·외주 공통 금액)
-  //   벽정배(방정배 + 거실정배) = 벽 몫 − 텍스,  벽 몫 = 원 총공사비 − 천장
+  //   텍스 = 전체 원 총공사비(평 × 평단가 × 세대수, 작업 범위 % 적용 전) × 텍스 % (직접 작업·외주 공통 금액)
+  //   전체: 벽정배(방정배 + 거실정배) = 벽 몫(원 총공사비 − 천장) − 텍스
+  //   벽만: 계약 금액 c = 벽 공사비(평 × 평단가 × 세대수 × 벽 %), 벽정배 = 벽 공사비 − 텍스
   //   → 천장 + 방정배 + 거실정배 + 텍스 = 원 총공사비 (천장% + 벽% = 100%면 '기존 벽 금액 − 텍스'와 같다)
   //   텍스 0%면 기존 계산 그대로. 반환값 tex는 항상 '텍스 금액'이고, 외주(제외)일 때 호출부가 이 금액을 내 작업에서 뺀다.
-  function alloc(contract, scope, rates) {
+  //   texBase는 텍스 기준 금액(전체 원 총공사비). 넘기지 않으면 계약 금액 c를 기준으로 한다.
+  function alloc(contract, scope, rates, texBase) {
     var c = Math.round(Number(contract) || 0);
     var r = normalizeRates(rates);
     var sc = normalizeScope(scope);
@@ -2569,9 +2590,13 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         livingJb: 0
       };
     }
-    var texPart = r.tex > 0 ? Math.round(c * (r.tex / 100)) : 0;
+    var tb = (texBase === undefined || texBase === null) ? c : Math.round(Number(texBase) || 0);
+    if (!isFinite(tb) || tb < 0) tb = 0;
+    var texPart = r.tex > 0 ? Math.round(tb * (r.tex / 100)) : 0;
     if (sc === 'wall') {
-      // 벽만: 총공사비 전액이 벽 공사비. 텍스 = 총공사비 × 텍스 %, 나머지가 벽정배.
+      // 벽만: c는 벽 공사비(평×평단가×세대수×벽%). 텍스는 전체 원 총공사비(tb) × 텍스 %, 남은 금액이 벽정배.
+      // 텍스가 벽 공사비보다 큰 비정상 입력(벽% < 텍스%)이어도 벽 공사비를 넘지 않게 막는다.
+      if (texPart > c) texPart = Math.max(0, c);
       var wallBaseOnly = Math.max(0, c - texPart);
       var roomJbOnly = Math.round(wallBaseOnly * roomShare);
       return { ceiling: 0, room: 0, living: 0, wall: wallBaseOnly, tex: texPart, roomJb: roomJbOnly, livingJb: wallBaseOnly - roomJbOnly };
@@ -2819,7 +2844,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   }
 
   // share of the contract attributed to each process, by scope & rates
-  function rateWeights(t) {
+  // site는 벽만 평형의 텍스 기준(전체 원 총공사비 vs 수기 금액)을 가리는 데 쓴다.
+  function rateWeights(t, site) {
     var r = normalizeRates(t && t.rates);
     var sc = normalizeScope(t && t.scope);
     var texShare = r.tex / 100;
@@ -2832,13 +2858,19 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       return { ceiling: 1, roomCeil: r.roomCeil / 100, livingCeil: r.livingCeil / 100, wall: 0, tex: 0, roomJb: 0 };
     }
     if (sc === 'wall') {
-      // 벽만: 총공사비 전액이 벽 공사비. 텍스는 총공사비의 텍스 %(외주면 0), 나머지가 벽정배.
-      var wallOnlyBase = r.tex > 0 ? Math.max(0, 1 - texShare) : 1;
+      // 벽만: 계약 금액(벽 공사비)에 대한 가중치. 텍스는 전체 원 총공사비 × 텍스 % 금액을 벽 공사비로 나눈 비율(외주면 0),
+      // 나머지가 벽정배. 예: 벽 공사비 630만 · 전체 원 총공사비 1,000만 · 텍스 10% → 텍스 100만, 벽정배 530만.
+      var wallC = site ? Math.round(typeValueOf(site, t)) : typeContract(t);
+      var texBaseW = site ? typeTexBaseOf(site, t) : typeFullTotal(t);
+      var texAmtW = (r.tex > 0 && wallC > 0) ? Math.round(texBaseW * (r.tex / 100)) : 0;
+      if (texAmtW > wallC) texAmtW = wallC;
+      var texWeightW = wallC > 0 ? texAmtW / wallC : 0;
+      var wallOnlyBase = wallC > 0 ? Math.max(0, 1 - texWeightW) : 1;
       return {
         ceiling: 0, roomCeil: 0, livingCeil: 0,
         wall: splitJb ? wallOnlyBase * livingShare : wallOnlyBase,
         roomJb: splitJb ? wallOnlyBase * roomShare : 0,
-        tex: (r.tex > 0 && !texOut) ? texShare : 0
+        tex: (r.tex > 0 && !texOut && wallC > 0) ? texWeightW : 0
       };
     }
     var c = r.ceiling / 100;
@@ -2904,12 +2936,33 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     return typeContract(t);
   }
 
-  // 텍스 외주(제외) 차감액 = 텍스 금액 = 원 평형 공사비 × 텍스 % (수기 총공사비 모드에서는 평형 배분 원 공사비 기준).
+  // 텍스 계산 기준 = 전체 원 총공사비(평 × 평단가 × 세대수, 작업 범위 %를 적용하기 전 금액).
+  // 벽만 범위에서도 텍스는 벽 공사비(평×평단가×세대수×벽%)가 아니라 이 전체 원 총공사비의 %로 계산한다.
+  function typeFullTotal(t) {
+    if (!t) return 0;
+    if (t.pyeongs === null || t.pyeongs === undefined || t.unitPrice === null || t.unitPrice === undefined) return 0;
+    var p = Number(t.pyeongs), u = Number(t.unitPrice);
+    if (!isFinite(p) || !isFinite(u) || p <= 0 || u <= 0) return 0;
+    return Math.round(p * u * unitsOfType(t));
+  }
+
+  // 그 평형의 텍스 기준 금액: 자동 계산이면 전체 원 총공사비, 수기(직접 입력) 총공사비면 평형에 배분된 수기 공사비.
+  function typeTexBaseOf(site, t) {
+    if (site && site.contractManual) return Math.round(typeValueOf(site, t));
+    return typeFullTotal(t);
+  }
+
+  // 텍스 외주(제외) 차감액 = 텍스 금액 = 전체 원 총공사비(벽만이어도 벽% 적용 전) × 텍스 %. 수기면 평형 배분 원 공사비 기준.
   function typeTexOutsourceAmount(site, t) {
     if (!texOutsourcedActive(t)) return 0;
-    var value = Math.round(typeValueOf(site, t));
-    if (!(value > 0)) return 0;
-    return texOutDeductOf(value, t.rates);
+    var base = Math.round(typeTexBaseOf(site, t));
+    if (!(base > 0)) return 0;
+    var amt = texOutDeductOf(base, t.rates);
+    if (normalizeScope(t.scope) === 'wall') {
+      var c = Math.round(typeValueOf(site, t));
+      if (amt > c) amt = Math.max(0, c);
+    }
+    return amt;
   }
 
   // 내 작업 공사비 = 원 평형 공사비(텍스 포함) − 텍스 외주 차감액
@@ -2932,7 +2985,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   function typeWorkRates(site, t) {
     var c = typeValueOf(site, t);
     var n = unitsOfType(t);
-    var w = rateWeights(t);
+    var w = rateWeights(t, site);
     return {
       ceiling: (c * w.ceiling) / n,
       roomCeil: (c * w.roomCeil) / n,
@@ -3020,7 +3073,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 
   function typeProgressPct(site, t, work) {
     var n = unitsOfType(t);
-    var w = rateWeights(t);
+    var w = rateWeights(t, site);
     var total = w.roomCeil + w.livingCeil + w.roomJb + w.wall + w.tex;
     if (!(total > 0)) return 0;
     var v = ((Number(work && work.roomCeil) || 0) * w.roomCeil + (Number(work && work.livingCeil) || 0) * w.livingCeil + (Number(work && work.roomJb) || 0) * w.roomJb + (Number(work && work.wall) || 0) * w.wall + (Number(work && work.tex) || 0) * w.tex) / total / n * 100;
@@ -4421,16 +4474,18 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   // ---- panel: detail renders ----
   function updateCalc(site) {
     var t = siteTotals(site);
-    // 텍스 외주(제외)가 있으면 원 총공사비 → − 텍스 외주 → = 내 작업 공사비를 함께 보여 준다.
+    // 텍스 외주(제외)가 있으면 총공사비 → − 텍스 외주 → = 내 작업 공사비를 함께 보여 준다.
     var hasTexOut = t.texOutsource > 0;
+    var wallSite = siteWallScopeOnly(site);
     $('calcContract').textContent = fmtWon(t.contract);
-    if ($('calcContractLabel')) $('calcContractLabel').textContent = hasTexOut ? '= 내 작업 공사비' : '총공사비';
+    if ($('calcContractLabel')) $('calcContractLabel').textContent = hasTexOut ? '= 내 작업 공사비' : (wallSite ? siteGrossTitle(site) : '총공사비');
     if ($('calcContractRow')) $('calcContractRow').className = 'calc-row' + (hasTexOut ? ' calc-my-contract' : '');
     if ($('calcGrossRow')) $('calcGrossRow').hidden = !hasTexOut;
     if ($('calcTexOutRow')) $('calcTexOutRow').hidden = !hasTexOut;
+    if ($('calcGrossLabel')) $('calcGrossLabel').textContent = wallSite ? siteGrossTitle(site) : '원 총공사비';
     if ($('calcContractGross')) $('calcContractGross').textContent = fmtWon(t.contractGross);
     if ($('calcTexOutsource')) $('calcTexOutsource').textContent = fmtWon(t.texOutsource);
-    if ($('calcTexOutOpt')) $('calcTexOutOpt').textContent = hasTexOut ? ('총공사비의 ' + texOutRateText(site) + ' 제외') : '제외';
+    if ($('calcTexOutOpt')) $('calcTexOutOpt').textContent = hasTexOut ? ((wallSite ? '전체 원 총공사비의 ' : '총공사비의 ') + texOutRateText(site) + ' 제외') : '제외';
     $('calcPaidAmount').textContent = fmtWon(t.paidAmount);
     $('calcRemaining').textContent = fmtWon(t.remaining);
     $('calcLabor').textContent = fmtWon(t.labor);
@@ -4476,11 +4531,22 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       if (sc === 'ceiling') expr += ' × 천장 ' + fmtRate(r.ceiling) + '%';
       else if (sc === 'wall') expr += ' × 벽 ' + fmtRate(r.wall) + '%';
       var singleOut = texOutsourcedActive(t);
-      if (sc !== 'ceiling' && r.tex > 0) expr += ' (텍스 총공사비의 ' + fmtRate(r.tex) + '%)';
+      var singleFull = typeFullTotal(t);
+      var singleTexAmt = texOutDeductOf(singleFull, r);
+      if (sc === 'wall' && singleTexAmt > autoSum) singleTexAmt = Math.max(0, autoSum);
+      var texBasisTxt = '총공사비의 ';
+      if (sc !== 'ceiling' && r.tex > 0) {
+        if (sc === 'wall') {
+          texBasisTxt = '전체 원 총공사비 ' + fmtWon(singleFull) + '의 ';
+          expr += ' (텍스 = 전체 원 총공사비 ' + fmtWon(singleFull) + '의 ' + fmtRate(r.tex) + '% = ' + fmtWon(singleTexAmt) + ')';
+        } else {
+          expr += ' (텍스 총공사비의 ' + fmtRate(r.tex) + '%)';
+        }
+      }
       if (sc !== 'ceiling' && r.roomJeongbae > 0) expr += ' (벽정배 중 방정배 ' + fmtRate(r.roomJeongbae) + '%, 거실정배 ' + fmtRate(r.livingJeongbae) + '%)';
       if (singleOut) {
-        var texD = texOutDeductOf(autoSum, r);
-        return expr + ' = ' + fmtWon(autoSum) + ' − 텍스 외주(총공사비의 ' + fmtRate(r.tex) + '%) ' + fmtWon(texD) + ' = 내 작업 공사비 ' + fmtWon(Math.max(0, autoSum - texD));
+        var texD = (sc === 'wall') ? singleTexAmt : texOutDeductOf(autoSum, r);
+        return expr + ' = ' + fmtWon(autoSum) + ' − 텍스 외주(' + texBasisTxt + fmtRate(r.tex) + '%) ' + fmtWon(texD) + ' = 내 작업 공사비 ' + fmtWon(Math.max(0, autoSum - texD));
       }
       return expr + ' = ' + fmtWon(autoSum);
     }
@@ -4497,17 +4563,23 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       var rj = normalizeRates(tj.rates);
       var note = '';
       if (scj === 'ceiling') note = '천장만 ' + fmtRate(rj.ceiling) + '%';
-      else if (scj === 'wall') note = '벽만 ' + fmtRate(rj.wall) + '%' + (rj.tex > 0 ? ' (텍스 총공사비의 ' + fmtRate(rj.tex) + '%)' : '') + (rj.roomJeongbae > 0 ? ' · 방정배 ' + fmtRate(rj.roomJeongbae) + '%, 거실정배 ' + fmtRate(rj.livingJeongbae) + '%' : '');
+      else if (scj === 'wall') note = '벽만 ' + fmtRate(rj.wall) + '%' + (rj.tex > 0 ? ' (텍스 전체 원 총공사비의 ' + fmtRate(rj.tex) + '%)' : '') + (rj.roomJeongbae > 0 ? ' · 방정배 ' + fmtRate(rj.roomJeongbae) + '%, 거실정배 ' + fmtRate(rj.livingJeongbae) + '%' : '');
       else if (rj.tex > 0) note = '텍스 총공사비의 ' + fmtRate(rj.tex) + '%';
       if (note && !seenNote[note]) { seenNote[note] = true; scopeNotes.push(note); }
     }
     var line = parts.join(' + ') + ' = 총 ' + totalUnits + '세대 · 합계 ' + fmtWon(autoSum);
     if (scopeNotes.length) line += ' (' + scopeNotes.join(' · ') + ' 적용)';
     var outSum = 0;
+    var outWall = false;
     for (var oi = 0; oi < list.length; oi++) {
-      if (texOutsourcedActive(list[oi])) outSum += texOutDeductOf(typeContract(list[oi]), list[oi].rates);
+      if (!texOutsourcedActive(list[oi])) continue;
+      var wallOi = normalizeScope(list[oi].scope) === 'wall';
+      if (wallOi && !manual) outWall = true;
+      var outAmtOi = (wallOi && !manual) ? texOutDeductOf(typeFullTotal(list[oi]), list[oi].rates) : texOutDeductOf(typeContract(list[oi]), list[oi].rates);
+      if (wallOi && outAmtOi > typeContract(list[oi])) outAmtOi = Math.max(0, typeContract(list[oi]));
+      outSum += outAmtOi;
     }
-    if (outSum > 0) line += ' · 텍스 외주(제외, 총공사비 기준) −' + fmtWon(outSum) + ' 후 내 작업 공사비 ' + fmtWon(Math.max(0, autoSum - outSum));
+    if (outSum > 0) line += ' · 텍스 외주(제외, ' + (outWall ? '전체 원 총공사비 기준' : '총공사비 기준') + ') −' + fmtWon(outSum) + ' 후 내 작업 공사비 ' + fmtWon(Math.max(0, autoSum - outSum));
     return line;
   }
 
@@ -4530,15 +4602,26 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     if (sc === 'ceiling') expr += ' × 천장 ' + fmtRate(r.ceiling) + '%';
     else if (sc === 'wall') expr += ' × 벽 ' + fmtRate(r.wall) + '%';
     var subOut = texOutsourcedActive(t);
-    if (sc !== 'ceiling' && r.tex > 0) expr += ' · 텍스 총공사비의 ' + fmtRate(r.tex) + '%';
+    var fullBase = typeFullTotal(t);
+    var manualSite = !!(site && site.contractManual);
+    var subGrossVal = site ? Math.round(typeValueOf(site, t)) : typeContract(t);
+    var subTexAmt = texOutDeductOf((sc === 'wall' && !manualSite) ? fullBase : subGrossVal, r);
+    if (sc === 'wall' && subTexAmt > subGrossVal) subTexAmt = Math.max(0, subGrossVal);
+    if (sc !== 'ceiling' && r.tex > 0) {
+      if (sc === 'wall' && !manualSite) expr += ' · 텍스 전체 원 총공사비 ' + fmtWon(fullBase) + '의 ' + fmtRate(r.tex) + '% = ' + fmtWon(subTexAmt);
+      else expr += ' · 텍스 총공사비의 ' + fmtRate(r.tex) + '%';
+    }
     if (sc !== 'ceiling' && r.roomJeongbae > 0) expr += ' · 벽정배 중 방정배 ' + fmtRate(r.roomJeongbae) + '%, 거실정배 ' + fmtRate(r.livingJeongbae) + '%';
     if (subOut) {
       var outSite = site || null;
       var grossVal = outSite ? Math.round(typeValueOf(outSite, t)) : typeContract(t);
-      var texDeduct = outSite ? typeTexOutsourceAmount(outSite, t) : texOutDeductOf(grossVal, r);
+      var texDeduct = outSite ? typeTexOutsourceAmount(outSite, t) : subTexAmt;
+      if (sc === 'wall' && !manualSite) {
+        return '벽 공사비 ' + fmtWon(grossVal) + ' − 텍스 외주(전체 원 총공사비 ' + fmtWon(fullBase) + '의 ' + fmtRate(r.tex) + '%) ' + fmtWon(texDeduct) + ' = 내 작업 공사비 ' + fmtWon(Math.max(0, grossVal - texDeduct)) + ' (' + expr + ')';
+      }
       return '원 공사비 ' + fmtWon(grossVal) + ' − 텍스 외주(총공사비의 ' + fmtRate(r.tex) + '%) ' + fmtWon(texDeduct) + ' = 내 작업 공사비 ' + fmtWon(Math.max(0, grossVal - texDeduct)) + ' (' + expr + ')';
     }
-    return '이 평형 공사비 ' + fmtWon(typeContract(t)) + ' (' + expr + ')';
+    return (sc === 'wall' ? '벽 공사비 ' : '이 평형 공사비 ') + fmtWon(typeContract(t)) + ' (' + expr + ')';
   }
 
   function allocLine(container, opts) {
@@ -4582,8 +4665,10 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       var rt = normalizeRates(t.rates);
       var value = Math.round(typeValueOf(site, t));
       var texOut = texOutsourcedActive(t);
-      // 텍스 금액 = 원 총공사비 × 텍스 % (직접 작업·외주 공통). 외주(제외)면 이 금액을 내 작업에서 뺀다.
-      var a = alloc(value, sc, rt);
+      // 텍스 금액 = 전체 원 총공사비(평×평단가×세대수, 벽% 적용 전; 수기면 평형 배분 원 공사비) × 텍스 %.
+      // 직접 작업·외주(제외) 공통이고, 외주(제외)면 이 금액을 내 작업에서 뺀다.
+      var texBase = typeTexBaseOf(site, t);
+      var a = alloc(value, sc, rt, texBase);
       var rates = typeWorkRates(site, t);
       var texDeduct = texOut ? a.tex : 0;
       var netValue = Math.max(0, value - texDeduct);
@@ -4612,7 +4697,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       title.textContent = typeDisplayName(t) + ' · ' + unitsOfType(t) + '세대';
       var total = document.createElement('span');
       total.className = 'alloc-type-total';
-      total.textContent = (texOut ? '내 작업 공사비 ' : '공사비 ') + fmtWon(texOut ? netValue : value);
+      total.textContent = (texOut ? '내 작업 공사비 ' : (sc === 'wall' ? '벽 공사비 ' : '공사비 ')) + fmtWon(texOut ? netValue : value);
       head.appendChild(title);
       head.appendChild(total);
       block.appendChild(head);
@@ -4620,8 +4705,13 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       // 텍스 외주(제외): 원 총공사비(텍스 포함) → − 텍스 외주(총공사비의 X%) → = 내 작업 공사비(정산·진행도 기준)를 먼저 보여 준다.
       if (texOut) {
         var texUnits = unitsOfType(t);
-        allocLine(block, { name: '원 총공사비 (텍스 포함)', amount: value });
-        allocLine(block, { name: '− 텍스 외주 (총공사비의 ' + fmtRate(rt.tex) + '% · 외주 제외)', per: '1세대당 ' + fmtWon(Math.round(texDeduct / texUnits)), amount: texDeduct, cls: 'alloc-deduct' });
+        if (sc === 'wall') {
+          allocLine(block, { name: '벽 공사비 (벽 ' + fmtRate(rt.wall) + '% · 텍스 포함)', amount: value });
+          allocLine(block, { name: '− 텍스 외주 (전체 원 총공사비 ' + fmtWon(texBase) + '의 ' + fmtRate(rt.tex) + '% · 외주 제외)', per: '1세대당 ' + fmtWon(Math.round(texDeduct / texUnits)), amount: texDeduct, cls: 'alloc-deduct' });
+        } else {
+          allocLine(block, { name: '원 총공사비 (텍스 포함)', amount: value });
+          allocLine(block, { name: '− 텍스 외주 (총공사비의 ' + fmtRate(rt.tex) + '% · 외주 제외)', per: '1세대당 ' + fmtWon(Math.round(texDeduct / texUnits)), amount: texDeduct, cls: 'alloc-deduct' });
+        }
         allocLine(block, { name: '= 내 작업 공사비', per: '실제 정산·진행도 기준', amount: netValue, cls: 'alloc-net' });
       }
 
@@ -4635,17 +4725,18 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         allocLine(block, { name: '방천장 (천장의 ' + fmtRate(rt.roomCeil) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.roomCeil)), amount: a.room, sub: true });
         allocLine(block, { name: '거실천장 (천장의 ' + fmtRate(rt.livingCeil) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.livingCeil)), amount: a.living, sub: true });
       } else if (sc === 'wall') {
-        allocLine(block, { name: '벽 (100%)', per: '1세대당 ' + fmtWon(wallPerTotal), amount: a.wall + a.tex });
+        // 벽만: 계약 금액은 벽 공사비(평×평단가×세대수×벽%). 텍스는 벽 공사비가 아니라 전체 원 총공사비 × 텍스 %다.
+        allocLine(block, { name: '벽 공사비 (벽 ' + fmtRate(rt.wall) + '%)', per: '1세대당 ' + fmtWon(wallPerTotal), amount: a.wall + a.tex });
         if (rt.tex > 0 || jbOn) {
-          var wallScopeBasePct = rt.tex > 0 ? Math.max(0, round2(100 - rt.tex)) : 100;
-          var roomJbPctW = wallScopeBasePct * rt.roomJeongbae / 100;
-          var livingJbPctW = wallScopeBasePct * rt.livingJeongbae / 100;
-          allocLine(block, { name: '벽정배 (총공사비의 ' + fmtRate(wallScopeBasePct) + '%)', per: '1세대당 ' + fmtWon(wallBasePer), amount: a.wall, sub: true });
+          var wallBasePctW = value > 0 ? round2(a.wall / value * 100) : 0;
+          var roomJbPctW = value > 0 ? round2(a.roomJb / value * 100) : 0;
+          var livingJbPctW = value > 0 ? round2(a.livingJb / value * 100) : 0;
+          allocLine(block, { name: '벽정배 (벽 공사비의 ' + fmtRate(wallBasePctW) + '%)', per: '1세대당 ' + fmtWon(wallBasePer), amount: a.wall, sub: true });
           if (jbOn) {
-            allocLine(block, { name: '방정배 (벽정배의 ' + fmtRate(rt.roomJeongbae) + '%, 총공사비의 ' + fmtRate(roomJbPctW) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.roomJb)), amount: a.roomJb, sub: true });
-            allocLine(block, { name: '거실정배 (벽정배의 ' + fmtRate(rt.livingJeongbae) + '%, 총공사비의 ' + fmtRate(livingJbPctW) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall)), amount: a.livingJb, sub: true });
+            allocLine(block, { name: '방정배 (벽정배의 ' + fmtRate(rt.roomJeongbae) + '%, 벽 공사비의 ' + fmtRate(roomJbPctW) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.roomJb)), amount: a.roomJb, sub: true });
+            allocLine(block, { name: '거실정배 (벽정배의 ' + fmtRate(rt.livingJeongbae) + '%, 벽 공사비의 ' + fmtRate(livingJbPctW) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.wall)), amount: a.livingJb, sub: true });
           }
-          if (rt.tex > 0) allocLine(block, { name: (texOut ? '텍스 외주 (총공사비의 ' + fmtRate(rt.tex) + '%) — 내 작업 제외' : '텍스 (총공사비의 ' + fmtRate(rt.tex) + '%)'), per: '1세대당 ' + fmtWon(texPerUnit), amount: a.tex, sub: true, cls: texCls });
+          if (rt.tex > 0) allocLine(block, { name: (texOut ? '텍스 외주 (전체 원 총공사비의 ' + fmtRate(rt.tex) + '%) — 내 작업 제외' : '텍스 (전체 원 총공사비의 ' + fmtRate(rt.tex) + '%)'), per: '1세대당 ' + fmtWon(texPerUnit) + ' · 기준 전체 원 총공사비 ' + fmtWon(texBase), amount: a.tex, sub: true, cls: texCls });
         }
       } else {
         allocLine(block, { name: '천장 (' + fmtRate(rt.ceiling) + '%)', per: '1세대당 ' + fmtWon(Math.round(rates.ceiling)), amount: a.ceiling });
@@ -4684,7 +4775,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       tt.textContent = '전체 합계 배분 (' + types.length + '개 평형)';
       tb.appendChild(tt);
       if (anyTexOut) {
-        allocLine(tb, { name: '원 총공사비 (텍스 포함)', amount: totals.gross });
+        allocLine(tb, { name: siteWallScopeOnly(site) ? '벽 공사비 합계 (텍스 포함)' : '원 총공사비 (텍스 포함)', amount: totals.gross });
         allocLine(tb, { name: '− 텍스 외주 차감', amount: totals.texOutsource, cls: 'alloc-deduct' });
         allocLine(tb, { name: '= 내 작업 공사비', amount: totals.gross - totals.texOutsource, cls: 'alloc-net' });
       }
@@ -4710,11 +4801,15 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       var r00 = normalizeRates(types[0].rates);
       if (sc0 === 'ceiling') $('allocHint').textContent = '천장만 작업이라 총공사비를 방천장·거실천장 비율로 나눠요.';
       else if (sc0 === 'wall') {
+        var wallFull0 = typeTexBaseOf(site, types[0]);
+        var wallC0 = Math.round(typeValueOf(site, types[0]));
+        var wallTex0 = texOutDeductOf(wallFull0, r00);
+        if (wallTex0 > wallC0) wallTex0 = Math.max(0, wallC0);
         var base0;
-        if (r00.tex > 0) base0 = '벽만 작업이라 총공사비 전액이 벽 몫이고, 텍스는 원 총공사비의 ' + fmtRate(r00.tex) + '%를 빼고 나머지를 벽정배' + (r00.roomJeongbae > 0 ? '→방정배·거실정배' : '') + '로 나눠요.';
-        else if (r00.roomJeongbae > 0) base0 = '벽만 작업이라 총공사비 전액이 벽 몫이고, 벽정배를 방정배·거실정배 비율로 나눠요.';
-        else base0 = '벽만 작업이라 총공사비 전액이 벽 몫이에요.';
-        $('allocHint').textContent = out0 ? base0 + ' 텍스는 외주(제외)라 원 총공사비의 ' + fmtRate(r00.tex) + '%를 뺀 내 작업 공사비로 정산·진행률을 계산해요.' : base0;
+        if (r00.tex > 0) base0 = '벽만 작업이라 벽 공사비(평수×평단가×세대수×벽 ' + fmtRate(r00.wall) + '%)가 벽 몫이에요. 텍스는 벽 공사비가 아니라 전체 원 총공사비 ' + fmtWon(wallFull0) + '의 ' + fmtRate(r00.tex) + '%=' + fmtWon(wallTex0) + '을 빼고 나머지를 벽정배' + (r00.roomJeongbae > 0 ? '→방정배·거실정배' : '') + '로 나눠요.';
+        else if (r00.roomJeongbae > 0) base0 = '벽만 작업이라 벽 공사비(평수×평단가×세대수×벽 ' + fmtRate(r00.wall) + '%) 전액이 벽 몫이고, 벽정배를 방정배·거실정배 비율로 나눠요.';
+        else base0 = '벽만 작업이라 벽 공사비(평수×평단가×세대수×벽 ' + fmtRate(r00.wall) + '%) 전액이 벽 몫이에요.';
+        $('allocHint').textContent = out0 ? base0 + ' 텍스는 외주(제외)라 전체 원 총공사비의 ' + fmtRate(r00.tex) + '%를 뺀 내 작업 공사비로 정산·진행률을 계산해요.' : base0;
       }
       else {
         if (out0) $('allocHint').textContent = '총공사비 기준으로 비율대로 자동 배분돼요. 텍스는 외주(제외)라 원 총공사비의 ' + fmtRate(r00.tex) + '%를 뺀 내 작업 공사비로 정산·진행률을 계산해요.';
@@ -4722,7 +4817,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         else $('allocHint').textContent = '총공사비 기준으로 비율대로 자동 배분돼요.';
       }
     } else {
-      $('allocHint').textContent = '평형별 1세대 단가와 전체 합계 배분이에요. 비율·범위가 다른 평형은 각자 기준으로 계산돼요.' + (anyTexOut ? ' 텍스 외주(제외) 평형은 원 총공사비의 텍스 %를 뺀 내 작업 공사비로 계산해요.' : '');
+      $('allocHint').textContent = '평형별 1세대 단가와 전체 합계 배분이에요. 비율·범위가 다른 평형은 각자 기준으로 계산돼요.' + (anyTexOut ? (siteWallScopeOnly(site) ? ' 텍스 외주(제외) 평형은 전체 원 총공사비의 텍스 %를 뺀 내 작업 공사비로 계산해요.' : ' 텍스 외주(제외) 평형은 원 총공사비의 텍스 %를 뺀 내 작업 공사비로 계산해요.') : '');
     }
   }
 
@@ -4739,7 +4834,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     var exEl = $('progExpectNet');
     exEl.textContent = fmtWon(t.net);
     exEl.className = 'prog-net-v' + (t.net > 0 ? ' pos' : (t.net < 0 ? ' neg' : ''));
-    if ($('progExpectOpt')) $('progExpectOpt').textContent = t.texOutsource > 0 ? '내 작업 공사비 기준' : '총공사비 기준';
+    if ($('progExpectOpt')) $('progExpectOpt').textContent = t.texOutsource > 0 ? '내 작업 공사비 기준' : (siteWallScopeOnly(site) ? '벽 공사비 기준' : '총공사비 기준');
   }
 
   function updateToday(site) {
@@ -5356,7 +5451,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     note.className = 'work-outsourced-note';
     note.setAttribute('data-proc', 'tex');
     note.setAttribute('data-type', t.id);
-    note.textContent = '텍스 외주 제외 · 텍스(총공사비의 ' + fmtRate(texRateOf(t)) + '%)는 다른 사람이 시공해 내 작업량·금액에서 빠져요';
+    note.textContent = '텍스 외주 제외 · 텍스(' + (normalizeScope(t.scope) === 'wall' ? '전체 원 총공사비의 ' : '총공사비의 ') + fmtRate(texRateOf(t)) + '%)는 다른 사람이 시공해 내 작업량·금액에서 빠져요';
     return note;
   }
 
@@ -5435,7 +5530,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     var w = dayTypeWork(site, state.day, typeId);
     var rec = ensureDay(site, state.day);
     var procs = visibleWorkProcs(t);
-    var procWeights = rateWeights(t);
+    var procWeights = rateWeights(t, site);
     if (!rec.workByType[typeId]) rec.workByType[typeId] = emptyWork();
     for (var i = 0; i < procs.length; i++) {
       var k = procs[i].key;
@@ -5908,10 +6003,13 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       var amtVal = opts.site ? Math.round(typeNetValueOf(opts.site, t)) : typeContract(t);
       if (!opts.site && texOut) {
         var grossVal = typeContract(t);
-        amtVal = Math.max(0, grossVal - texOutDeductOf(grossVal, t.rates));
+        var amtBase = normalizeScope(t.scope) === 'wall' ? typeFullTotal(t) : grossVal;
+        var amtTex = texOutDeductOf(amtBase, t.rates);
+        if (normalizeScope(t.scope) === 'wall' && amtTex > grossVal) amtTex = Math.max(0, grossVal);
+        amtVal = Math.max(0, grossVal - amtTex);
       }
       if (!isFinite(amtVal)) amtVal = 0;
-      amtEl.textContent = (texOut ? '내 작업 공사비 ' : '공사비 ') + fmtWon(amtVal);
+      amtEl.textContent = (texOut ? '내 작업 공사비 ' : (normalizeScope(t.scope) === 'wall' ? '벽 공사비 ' : '공사비 ')) + fmtWon(amtVal);
       amtEl.className = 'type-card-amt' + (amtVal > 0 ? '' : ' is-zero');
     }
 
@@ -6131,8 +6229,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     // 천장 ↔ 벽, 방천장 ↔ 거실천장은 합 100% 쌍이라 한쪽을 입력하면 다른 쪽이 100 − 값으로 자동 변경된다.
     addRateGrid([['ceiling', '천장 %'], ['wall', '벽 %']], ['ceiling', 'wall']);
     addRateGrid([['roomCeil', '방천장 %'], ['livingCeil', '거실천장 %']], ['roomCeil', 'livingCeil']);
-    // 텍스는 벽정배와 합 100% 연동하지 않는 '평단가·총공사비 기준 %'다(linkPair 없음).
-    addRateGrid([['wallBase', '벽정배 %'], ['tex', '텍스 % (총공사비 기준)']]);
+    // 텍스는 벽정배와 합 100% 연동하지 않는 '전체 원 총공사비(평×평단가×세대수) 기준 %'다(linkPair 없음).
+    addRateGrid([['wallBase', '벽정배 %'], ['tex', '텍스 % (전체 원 총공사비)']]);
     // 텍스 외주(제외) 토글: 직접 작업(기본) / 외주 (제외). 텍스 > 0% && 천장만이 아닐 때만 활성, 아니면 흐리게.
     var texOutWrap = document.createElement('div');
     texOutWrap.className = 'field texout-field';
@@ -6158,12 +6256,13 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         if (avail) tbBtn.removeAttribute('disabled'); else tbBtn.setAttribute('disabled', '');
       }
       texOutWrap.className = 'field texout-field' + (avail ? '' : ' is-dim');
+      var basisHint = normalizeScope(t.scope) === 'wall' ? '전체 원 총공사비' : '원 총공사비';
       if (!avail) {
-        texOutHint.textContent = normalizeScope(t.scope) === 'ceiling' ? '천장만 작업에는 텍스가 없어요.' : '텍스 (총공사비의 %)를 0보다 크게 입력하면 외주 (제외)를 고를 수 있어요.';
+        texOutHint.textContent = normalizeScope(t.scope) === 'ceiling' ? '천장만 작업에는 텍스가 없어요.' : '텍스 %를 0보다 크게 입력하면 외주 (제외)를 고를 수 있어요.';
       } else if (isTexOutsourced(t)) {
-        texOutHint.textContent = '텍스 외주(제외): 원 총공사비의 ' + fmtRate(texRateOf(t)) + '%를 뺀 내 작업 공사비로 수익·진행률을 계산해요.';
+        texOutHint.textContent = '텍스 외주(제외): ' + basisHint + '의 ' + fmtRate(texRateOf(t)) + '%를 뺀 내 작업 공사비로 수익·진행률을 계산해요.';
       } else {
-        texOutHint.textContent = '외주로 체크하면 원 총공사비의 ' + fmtRate(texRateOf(t)) + '%가 자동으로 빠집니다.';
+        texOutHint.textContent = '외주로 체크하면 ' + basisHint + '의 ' + fmtRate(texRateOf(t)) + '%가 자동으로 빠집니다.';
       }
     }
     for (var td = 0; td < texOutDefs.length; td++) {
@@ -6672,19 +6771,21 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   function updateSettleSummary(site) {
     var t = siteTotals(site);
     var hasTexOut = t.texOutsource > 0;
+    var wallSite = siteWallScopeOnly(site);
     if ($('settleGrossRow')) $('settleGrossRow').hidden = !hasTexOut;
     if ($('settleTexRow')) $('settleTexRow').hidden = !hasTexOut;
+    if ($('settleGrossLabel')) $('settleGrossLabel').textContent = wallSite ? siteGrossTitle(site) : '원 총공사비';
     if ($('settleGross')) $('settleGross').textContent = fmtWon(t.contractGross);
     if ($('settleTexOut')) $('settleTexOut').textContent = fmtWon(t.texOutsource);
-    if ($('settleTexOutLabel')) $('settleTexOutLabel').textContent = hasTexOut ? ('− 텍스 외주 차감 (총공사비의 ' + texOutRateText(site) + ')') : '− 텍스 외주 차감';
-    if ($('settleContractLabel')) $('settleContractLabel').textContent = hasTexOut ? '= 내 작업 공사비' : '총공사비';
+    if ($('settleTexOutLabel')) $('settleTexOutLabel').textContent = hasTexOut ? ('− 텍스 외주 차감 (' + (wallSite ? '전체 원 총공사비의 ' : '총공사비의 ') + texOutRateText(site) + ')') : '− 텍스 외주 차감';
+    if ($('settleContractLabel')) $('settleContractLabel').textContent = hasTexOut ? '= 내 작업 공사비' : (wallSite ? siteGrossTitle(site) : '총공사비');
     $('settleContract').textContent = fmtWon(t.contract);
     $('settleSum').textContent = fmtWon(t.received);
     $('settleLabor').textContent = fmtWon(t.labor);
     $('settleMealEtc').textContent = fmtWon(t.mealEtc);
     $('settleRemaining').textContent = fmtWon(t.remaining);
     $('settleExpect').textContent = fmtWon(t.net);
-    if ($('settleSumSub')) $('settleSumSub').textContent = site.paid ? '입금완료 (총공사비 전액)' : '중간정산 입금 합계';
+    if ($('settleSumSub')) $('settleSumSub').textContent = site.paid ? (wallSite ? '입금완료 (벽 공사비 전액)' : '입금완료 (총공사비 전액)') : '중간정산 입금 합계';
     var takeEl = $('settleTake');
     takeEl.textContent = fmtWon(t.takeNet);
     takeEl.className = 'settle-take-v' + (t.takeNet > 0 ? ' pos' : (t.takeNet < 0 ? ' neg' : ''));
