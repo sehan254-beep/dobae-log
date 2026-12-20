@@ -639,12 +639,12 @@
       suMsg.id = 'gateMsg';
       suMsg.setAttribute('role', 'status');
       gateBody.appendChild(suMsg);
-      var suBtn = mkBtn('가입 신청하기', 'btn-primary', doSignup, { 'data-action': 'signup' });
+      var suBtn = mkBtn('30일 무료 체험 시작하기', 'btn-primary', doSignup, { 'data-action': 'signup' });
       suBtn.id = 'gateSubmit';
       var suActions = mk('div', 'gate-actions');
       suActions.appendChild(suBtn);
       gateBody.appendChild(suActions);
-      gateBody.appendChild(mk('p', 'hint', '가입 후 관리자가 승인하면 바로 사용할 수 있어요.'));
+      gateBody.appendChild(mk('p', 'hint', '가입 즉시 30일 무료 체험이 시작됩니다. 30일 뒤 자동으로 종료되며, 자동 결제는 없습니다.'));
       var pv2 = gatePreviewBox();
       if (pv2) gateBody.appendChild(pv2);
       return;
@@ -653,7 +653,7 @@
     if (v === 'confirm') {
       gateBody.appendChild(gateBrand());
       gateBody.appendChild(mk('h1', 'gate-title', '가입 확인 이메일을 보냈어요'));
-      gateBody.appendChild(mk('p', 'gate-desc', (app.pendingConfirmEmail || '') + ' 로 확인 링크를 보냈어요. 메일함에서 이메일 인증을 마친 뒤 로그인해 주세요. 관리자가 승인하면 사용할 수 있어요.'));
+      gateBody.appendChild(mk('p', 'gate-desc', (app.pendingConfirmEmail || '') + ' 로 확인 링크를 보냈어요. 메일함에서 이메일 인증을 마친 뒤 로그인해 주세요. 가입 즉시 30일 무료 체험이 시작되며, 30일 뒤 자동으로 종료됩니다.'));
       var cActions = mk('div', 'gate-actions');
       cActions.appendChild(mkBtn('로그인 화면으로', 'btn-primary', function () { app.gateNotice = ''; showGate('login'); }, { 'data-action': 'to-login' }));
       gateBody.appendChild(cActions);
@@ -921,7 +921,7 @@
     if (!name) { setGateMsg('이름(또는 현장 닉네임)을 입력해 주세요.', 'err'); return; }
     app.busy = true;
     var btn = $('gateSubmit');
-    setBusy(btn, true, '가입 신청 중...');
+    setBusy(btn, true, '무료 체험 시작 중...');
     setGateMsg('');
     Promise.resolve().then(function () {
       return app.client.auth.signUp({

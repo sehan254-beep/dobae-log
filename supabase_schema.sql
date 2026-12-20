@@ -1,5 +1,5 @@
 -- ============================================================================
--- 도배 현장 정산장 — 2단계(로그인·클라우드·승인제 이용권·관리자) Supabase 스키마
+-- 도배 현장 정산장 — 2단계(로그인·클라우드·자동 30일 무료 체험 이용권·관리자) Supabase 스키마
 --
 -- 사용 방법
 --   1) Supabase 프로젝트 → SQL Editor → New query
@@ -7,10 +7,10 @@
 --   3) 여러 번 실행해도 안전하도록 만들었습니다(idempotent).
 --
 -- 구성
---   - public.profiles         : 회원 정보·역할·승인 상태·이용 만료일·관리자 메모
+--   - public.profiles         : 회원 정보·역할·이용 상태·이용 만료일·관리자 메모
 --   - public.user_app_state   : 회원 1인당 앱 데이터(현장·직원·정산) JSON 한 덩어리
 --   - 헬퍼 함수               : is_admin(), is_active_user()  (SECURITY DEFINER)
---   - 트리거                  : 가입 시 프로필 자동 생성, 보호 필드 변경 차단, updated_at 갱신
+--   - 트리거                  : 가입 시 프로필 자동 생성(30일 무료 체험 즉시 시작), 보호 필드 변경 차단, updated_at 갱신
 --   - RLS 정책                : 본인/관리자 접근 제어
 -- ============================================================================
 
@@ -27,14 +27,14 @@ create table if not exists public.profiles (
   phone         text not null default '',
   role          text not null default 'user'    check (role in ('user', 'admin')),
   status        text not null default 'pending' check (status in ('pending', 'active', 'suspended')),
-  expires_at    timestamptz,                    -- null 이면 무기한(평생)
+  expires_at    timestamptz,                    -- null 이면 무기한(평생). 신규 가입은 가입 시각 + 30일
   admin_note    text not null default '',
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now()
 );
 
-comment on table  public.profiles is '도배 현장 정산장 회원 프로필. 가입 시 status=pending, 관리자가 승인(active)해야 사용 가능.';
-comment on column public.profiles.expires_at is '이용권 만료 시각. null 이면 평생 이용. status=active 여도 이 시각이 지나면 만료로 취급한다.';
+comment on table  public.profiles is '도배 현장 정산장 회원 프로필. 가입 즉시 자동 30일 무료 체험(role=user, status=active, expires_at=가입 시각+30일)이 시작되고, 만료 뒤에는 관리자가 연장한다. status 컬럼 default pending 은 관리자 수동 생성·백필용 안전값이다.';
+comment on column public.profiles.expires_at is '이용권 만료 시각. 신규 가입은 now()+interval 30 days 로 설정된다. null 이면 평생 이용. status=active 여도 이 시각이 지나면 만료로 취급한다.';
 
 create index if not exists profiles_role_idx       on public.profiles (role);
 create index if not exists profiles_status_idx     on public.profiles (status);
@@ -98,7 +98,10 @@ grant execute on function public.is_active_user() to authenticated, service_role
 
 -- 3-1) auth.users 에 새 행이 생기면 profiles 행을 자동 생성한다.
 --      - 표시 이름·휴대폰은 회원가입 시 넘긴 raw_user_meta_data 에서 가져온다.
---      - 권한은 항상 role='user', status='pending' 으로 시작한다(자가 승인 불가).
+--      - 신규 가입자는 자동 30일 무료 체험으로 즉시 시작한다:
+--        role='user', status='active', expires_at = now() + interval '30 days'.
+--        30일이 지나면 is_active_user() 가 false 가 되어 자동으로 잠긴다(자동 결제 없음).
+--      - 권한은 항상 role='user' 이며, 관리자 지정은 SQL Editor 에서만 한다(자가 승인 불가).
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -106,14 +109,16 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, email, display_name, phone, role, status)
+  insert into public.profiles (id, email, display_name, phone, role, status, expires_at, admin_note)
   values (
     new.id,
     coalesce(new.email, ''),
     coalesce(left(btrim(coalesce(new.raw_user_meta_data ->> 'display_name', '')), 60), ''),
     coalesce(left(btrim(coalesce(new.raw_user_meta_data ->> 'phone', '')), 30), ''),
     'user',
-    'pending'
+    'active',
+    now() + interval '30 days',
+    '자동 30일 무료 체험'
   )
   on conflict (id) do nothing;
   return new;
@@ -230,7 +235,7 @@ create policy profiles_update_admin
 --    (status='active' 이고 만료되지 않음)일 때만 허용한다.
 --  · 사용자 현장 데이터(직원 일당·정산·매출)는 프라이버시상 "본인만" 접근하도록 설계했다.
 --    관리자(role='admin')도 남의 현장 데이터는 조회할 수 없다(관리자는 profiles 만 본다).
---  · 승인 대기(pending)·중지(suspended)·만료(expired) 계정은 데이터를 읽지도 쓰지도 못한다.
+--  · 승인 대기(pending)·중지(suspended)·만료(expired, expires_at 경과 포함) 계정은 데이터를 읽지도 쓰지도 못한다.
 
 drop policy if exists user_app_state_select_own on public.user_app_state;
 create policy user_app_state_select_own
@@ -266,6 +271,7 @@ grant all on public.profiles, public.user_app_state to service_role;
 -- 6) 기존 auth.users 백필
 --    스키마를 나중에 실행했거나 SQL Editor 에서 회원을 먼저 만든 경우를 위해
 --    프로필이 없는 auth.users 에는 pending 프로필을 만들어 준다(이미 있으면 건드리지 않음).
+--    (신규 가입은 위 handle_new_user() 트리거가 active·30일 무료 체험으로 만든다.)
 -- ----------------------------------------------------------------------------
 
 insert into public.profiles (id, email, display_name, phone)
