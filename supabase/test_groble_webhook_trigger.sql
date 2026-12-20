@@ -1,9 +1,9 @@
 -- ============================================================================
--- handle_new_user() 트리거 테스트 — 트랜잭션 끝에 ROLLBACK 하므로 실제 데이터는 남지 않는다.
+-- handle_new_user() 트리거 테스트 (실서버 1회성 검증)
+--   실행 후 반드시 supabase/cleanup_groble_test_events.sql 로 테스트 행을 지운다.
 --   1) 그로블 사전 결제(pending_license_grants)가 있는 이메일로 가입 → 30일 체험 대신 365일 + applied_at 설정
 --   2) 예약이 없는 일반 이메일로 가입 → 기존대로 자동 30일 무료 체험
 -- ============================================================================
-begin;
 
 -- 1) 사전 결제 예약(이메일 대소문자 섞어 저장) + 가입
 insert into public.pending_license_grants (merchant_uid, email, days, note)
@@ -45,10 +45,3 @@ select 'trigger_test_normal_profile',
          ' | expires_in_days=' || round(extract(epoch from (expires_at - now())) / 86400)::text ||
          ' | admin_note=' || admin_note, ' ;; '), '(없음)')
   from public.profiles where email = 'normaltest@example.com';
-
-rollback;
-
--- 롤백 확인: 테스트 행이 남아 있지 않아야 한다 (각각 0)
-select 'after_rollback_profiles' as item, count(*)::text as value from public.profiles where email in ('triggertest@example.com', 'normaltest@example.com')
-union all
-select 'after_rollback_pending', count(*)::text from public.pending_license_grants where merchant_uid = 'TEST-WEBHOOK-TRIGGER-1';
