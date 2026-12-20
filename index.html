@@ -1725,6 +1725,37 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 @media (min-width: 880px) {
   .install-backdrop { align-items: center; }
 }
+/* 약관·개인정보·환불 안내 푸터 */
+.legal-footer {
+  margin: 22px 4px 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--quiet);
+}
+.legal-footer p { margin: 0; }
+.legal-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 6px;
+  font-weight: 600;
+}
+.legal-footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 3px;
+  color: var(--quiet);
+  text-decoration: none;
+}
+.legal-footer-links a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.legal-sep { color: var(--faint); }
+.legal-footer-op { margin-top: 2px; font-size: 11.5px; color: var(--faint); }
+.legal-footer-op a { color: var(--faint); text-decoration: none; }
 </style>
 </head>
 <body>
@@ -2275,6 +2306,16 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       </section>
     </div>
   </div>
+  <footer class="legal-footer" aria-label="이용약관 및 안내">
+    <p class="legal-footer-links">
+      <a href="./legal.html#terms">이용약관</a>
+      <span class="legal-sep" aria-hidden="true">·</span>
+      <a href="./legal.html#privacy">개인정보처리방침</a>
+      <span class="legal-sep" aria-hidden="true">·</span>
+      <a href="./legal.html#refund">환불 안내</a>
+    </p>
+    <p class="legal-footer-op">도배 현장 정산장 운영자 · 문의 <a href="mailto:sehan254@naver.com">sehan254@naver.com</a></p>
+  </footer>
 </div>
 <div class="scrim" id="scrim"></div>
 <div class="install-backdrop" id="installGuide" hidden role="dialog" aria-modal="true" aria-labelledby="installGuideTitle">

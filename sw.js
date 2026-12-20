@@ -7,7 +7,7 @@
  */
 'use strict';
 
-var VERSION = '2.1.2-draft';
+var VERSION = '2.1.3-draft';
 var CACHE_PREFIX = 'dobae-pwa-';
 var STATIC_CACHE = CACHE_PREFIX + 'static-' + VERSION;
 var RUNTIME_CACHE = CACHE_PREFIX + 'runtime-' + VERSION;
@@ -15,6 +15,7 @@ var RUNTIME_CACHE = CACHE_PREFIX + 'runtime-' + VERSION;
 var PRECACHE_FILES = [
   './',
   './index.html',
+  './legal.html',
   './manifest.json',
   './config.js',
   './auth-cloud.js',
@@ -69,15 +70,30 @@ function cacheFirst(req) {
   });
 }
 
+function isAppShellRequest(req) {
+  try {
+    var u = new URL(req.url);
+    var scope = new URL('./', self.registration.scope);
+    var base = scope.pathname;
+    return u.origin === scope.origin && (u.pathname === base || u.pathname === base.replace(/\/$/, '') || u.pathname === base + 'index.html');
+  } catch (e) {
+    return false;
+  }
+}
+
 function networkFirstPage(req) {
-  var cachePromise = caches.match('./index.html').then(function (hit) {
-    return hit || caches.match('./');
+  // 앱 껍데기(index.html) 요청만 './index.html' 캐시 칸을 갱신한다.
+  // legal.html 처럼 다른 페이지 이동이 index.html 캐시를 덮어쓰지 않도록 요청 주소별로 보관한다.
+  var shell = isAppShellRequest(req);
+  var cacheKey = shell ? './index.html' : req;
+  var cachePromise = caches.match(cacheKey).then(function (hit) {
+    return hit || (shell ? caches.match('./') : null);
   });
   var netPromise = fetch(req).then(function (res) {
     if (res && res.ok) {
       var copy = res.clone();
       caches.open(STATIC_CACHE).then(function (cache) {
-        cache.put('./index.html', copy).catch(function () {});
+        cache.put(cacheKey, copy).catch(function () {});
       });
     }
     return res;

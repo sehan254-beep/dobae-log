@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#14181F">
+<meta name="description" content="도배 현장 정산장 이용약관 · 개인정보처리방침 · 환불·청약철회 안내">
+<title>이용약관 · 개인정보처리방침 · 환불 안내 — 도배 현장 정산장</title>
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root {
+  --ground: #F1F4F9;
+  --card: #FFFFFF;
+  --fill: #F1F4F9;
+  --fill-2: #E7ECF4;
+  --line: rgb(15 23 42 / .08);
+  --text: #0F172A;
+  --quiet: #64748B;
+  --faint: #94A3B8;
+  --key: #3182F6;
+  --key-strong: #1B64DA;
+  --on-key: #FFFFFF;
+  --amber: #B45309;
+  --shadow-card: 0 1px 2px rgb(16 24 40 / .04), 0 10px 28px rgb(16 24 40 / .05);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #090B10;
+    --card: #141821;
+    --fill: #1C2230;
+    --fill-2: #273043;
+    --line: rgb(255 255 255 / .08);
+    --text: #F3F5F9;
+    --quiet: #A2ACBC;
+    --faint: #6C7789;
+    --key: #3182F6;
+    --key-strong: #1B64DA;
+    --on-key: #FFFFFF;
+    --amber: #FBBF24;
+    --shadow-card: 0 1px 0 rgb(255 255 255 / .03) inset, 0 10px 28px rgb(0 0 0 / .28);
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+html, body { margin: 0; }
+body {
+  background: var(--ground);
+  color: var(--text);
+  font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.66;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--key-strong); text-decoration: underline; text-underline-offset: 3px; }
+a:hover { color: var(--key); }
+.page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 42px;
+  padding: 0 14px 0 10px;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line), var(--shadow-card);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.back-btn svg { width: 18px; height: 18px; flex: none; }
+.back-btn:hover { color: var(--text); }
+.app-name { font-size: 13px; font-weight: 700; color: var(--quiet); white-space: nowrap; }
+
+.hero-title { margin: 2px 0 6px; font-size: 24px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.3; }
+.hero-sub { margin: 0; font-size: 13px; color: var(--quiet); }
+.hero-sub strong { color: var(--text); font-weight: 700; }
+
+.jump {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 16px 0 18px;
+  padding: 5px;
+  border-radius: 14px;
+  background: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.jump a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.25;
+  text-decoration: none;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .08);
+}
+.jump a:hover { color: var(--key-strong); }
+
+.card {
+  margin: 0 0 16px;
+  padding: 20px 18px 18px;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--shadow-card), inset 0 0 0 1px var(--line);
+  scroll-margin-top: 12px;
+}
+.card h2 {
+  margin: 0 0 4px;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+.card .meta { margin: 0 0 14px; font-size: 12px; color: var(--faint); }
+.card h3 {
+  margin: 20px 0 6px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.45;
+}
+.card h3:first-of-type { margin-top: 8px; }
+.card p { margin: 0 0 8px; }
+.card p:last-child { margin-bottom: 0; }
+.card ol, .card ul { margin: 0 0 8px; padding-left: 19px; }
+.card li { margin: 3px 0; padding-left: 1px; }
+.card li::marker { color: var(--quiet); font-weight: 700; }
+.card .note {
+  margin: 12px 0 0;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: var(--fill);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--quiet);
+}
+.card .note strong { color: var(--text); }
+.k-tag {
+  display: inline-block;
+  margin: 0 0 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--quiet);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.table-wrap { overflow-x: auto; margin: 4px 0 10px; -webkit-overflow-scrolling: touch; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.55; }
+th, td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { width: 34%; color: var(--quiet); font-weight: 700; white-space: nowrap; }
+tr:last-child th, tr:last-child td { border-bottom: 0; }
+.foot {
+  margin-top: 22px;
+  padding: 0 4px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--quiet);
+  text-align: center;
+}
+.foot p { margin: 0 0 4px; }
+.foot .legal-links { margin-top: 8px; word-break: keep-all; }
+.foot .legal-links a { color: var(--quiet); }
+.foot .legal-links a:hover { color: var(--text); }
+@media (max-width: 359px) {
+  .jump { grid-template-columns: 1fr; }
+}
+@media (min-width: 560px) {
+  .card { padding: 24px 24px 22px; }
+  .hero-title { font-size: 26px; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="topbar">
+    <a class="back-btn" href="./index.html" aria-label="도배 현장 정산장으로 돌아가기">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      <span>돌아가기</span>
+    </a>
+    <span class="app-name">도배 현장 정산장</span>
+  </div>
+
+  <h1 class="hero-title">이용약관 · 개인정보처리방침 · 환불 안내</h1>
+  <p class="hero-sub"><strong>도배 현장 정산장</strong> · 시행일 2026년 12월 20일</p>
+
+  <nav class="jump" aria-label="문서 바로가기">
+    <a href="#terms">이용약관</a>
+    <a href="#privacy">개인정보처리방침</a>
+    <a href="#refund">환불·청약철회</a>
+  </nav>
+
+  <!-- ===================================================== 이용약관 -->
+  <section class="card" id="terms" aria-labelledby="termsTitle">
+    <h2 id="termsTitle">도배 현장 정산장 이용약관</h2>
+    <p class="meta">시행일: 2026년 12월 20일</p>
+
+    <h3>제1조 (목적)</h3>
+    <p>이 약관은 도배 현장 정산장(이하 "서비스")의 운영자와 이용자 사이에 서비스 이용 조건 및 절차, 권리·의무와 책임 사항을 정하는 것을 목적으로 합니다.</p>
+
+    <h3>제2조 (서비스의 성격)</h3>
+    <ul>
+      <li>서비스는 신축 현장 도배 공사의 정산을 돕는 <strong>보조 도구(웹앱)</strong>입니다. 현장별 총공사비, 평형·평단가·세대수, 직원 일당과 출근(공수), 식대·기타 경비, 중간정산, 순수익 등을 이용자가 입력한 값을 바탕으로 계산·기록하고 JSON 백업·CSV 내보내기를 제공합니다.</li>
+      <li>서비스는 세무·노무·회계 자문이나 법적 효력이 있는 정산서 발급을 제공하지 않습니다. 계산 결과는 참고 자료입니다.</li>
+    </ul>
+
+    <h3>제3조 (이용 계약과 계정)</h3>
+    <ul>
+      <li>이용자는 이메일과 비밀번호로 회원가입을 신청하고, 운영자가 승인하면 서비스를 이용할 수 있습니다.</li>
+      <li>계정 정보를 안전하게 관리할 책임은 이용자에게 있으며, 계정을 타인에게 양도·대여하거나 타인의 정보를 사용할 수 없습니다.</li>
+      <li>비밀번호는 암호화(해시)하여 저장되며 운영자도 원래 비밀번호를 알 수 없습니다.</li>
+    </ul>
+
+    <h3>제4조 (이용 요금과 기간)</h3>
+    <ul>
+      <li>서비스는 <strong>1개월 무료 체험</strong> 기간을 제공하며, 무료 체험 이후에는 <strong>연 20,000원</strong>(월 약 1,660원)의 유료 이용권으로 계속 이용할 수 있습니다.</li>
+      <li>무료 체험 기간, 이용권 기간, 결제·갱신 절차는 서비스 화면 또는 운영자 안내에 따릅니다. 현재 유료 이용권은 운영자 확인 후 안내되는 방법으로 결제하며, 무료 체험이 끝나도 이용자가 결제하지 않으면 자동으로 결제되지 않습니다.</li>
+      <li>요금이나 이용 기간이 변경되는 경우에는 시행 전에 서비스 화면 또는 이 페이지에 안내합니다.</li>
+    </ul>
+
+    <h3>제5조 (이용자의 의무와 비정상 이용 제한)</h3>
+    <p>이용자는 다음 행위를 하여서는 안 됩니다.</p>
+    <ol>
+      <li>타인의 개인정보를 도용하거나 허위 정보를 등록하는 행위</li>
+      <li>자동화된 대량 요청, 취약점 악용, 비정상적인 접근 등 서비스의 정상적인 운영을 방해하는 행위</li>
+      <li>서비스 또는 다른 이용자의 데이터를 권한 없이 수집·열람·변경·유출하는 행위</li>
+      <li>관계 법령 또는 공공질서에 위반되는 행위</li>
+    </ol>
+    <p>운영자는 이용자가 위 의무를 위반하거나 서비스 운영에 중대한 지장을 주는 경우, 사전에 알린 뒤(긴급한 경우에는 즉시) 해당 계정의 이용을 제한·중지하거나 계정을 해지할 수 있습니다. 이 경우 운영자는 제한 사유를 안내하고, 이용자는 문의 이메일로 이의를 제기할 수 있습니다.</p>
+
+    <h3>제6조 (데이터의 저장과 책임)</h3>
+    <ul>
+      <li>이용자가 입력한 현장·정산 데이터의 정확성과 적법성에 대한 책임은 이용자에게 있습니다.</li>
+      <li>서비스는 JSON 백업·복원과 CSV 내보내기 기능을 제공합니다. 기기 변경, 브라우저 데이터 삭제 등에 대비해 중요한 데이터는 이용자가 직접 백업할 것을 권장합니다.</li>
+      <li>인터넷 연결이 없는 동안 입력한 내용은 기기에 저장되고, 연결되면 계정으로 동기화됩니다.</li>
+    </ul>
+
+    <h3>제7조 (서비스의 변경·중단)</h3>
+    <p>운영자는 서비스 내용을 개선·변경할 수 있으며, 시스템 점검, 장애, 통신 두절, 천재지변 등으로 서비스가 일시 중단될 수 있습니다. 중요한 변경이나 중단은 서비스 화면 또는 이 페이지에 안내합니다.</p>
+
+    <h3>제8조 (면책 조항)</h3>
+    <ul>
+      <li>서비스의 계산·정산 결과는 이용자가 입력한 값을 바탕으로 한 <strong>참고 자료</strong>입니다. <strong>최종 세무·노무·계약 금액(공사비, 급여, 세금, 보험료 등)은 이용자 본인이 관계 법령과 계약 내용에 따라 확인하고 책임집니다.</strong></li>
+      <li>운영자는 이용자의 입력 오류, 백업하지 않은 데이터의 손실, 서비스 이용으로 기대한 수익이 나지 않은 것, 이용자와 제3자(발주처·직원 등) 사이의 분쟁에 대해 책임을 지지 않습니다. 다만 운영자의 고의 또는 중대한 과실이 있는 경우에는 그러하지 않습니다.</li>
+    </ul>
+
+    <h3>제9조 (약관의 변경)</h3>
+    <p>운영자는 약관을 변경할 때 시행일과 변경 내용을 이 페이지에 미리 안내합니다. 변경된 약관의 시행일 이후에도 서비스를 계속 이용하면 변경된 약관에 동의한 것으로 봅니다.</p>
+
+    <h3>제10조 (문의)</h3>
+    <p>서비스 및 약관에 관한 문의는 <strong>도배 현장 정산장 운영자</strong> (문의: <a href="mailto:sehan254@naver.com">sehan254@naver.com</a>)로 연락해 주세요.</p>
+
+    <p class="note">부칙 — 이 약관은 2026년 12월 20일부터 시행합니다.</p>
+  </section>
+
+  <!-- ===================================================== 개인정보처리방침 -->
+  <section class="card" id="privacy" aria-labelledby="privacyTitle">
+    <h2 id="privacyTitle">개인정보처리방침</h2>
+    <p class="meta">시행일: 2026년 12월 20일</p>
+    <p>도배 현장 정산장(이하 "서비스")은 개인정보 보호법 등 관계 법령에 따라 이용자의 개인정보를 소중히 다루며, 아래와 같이 수집·이용·보관합니다.</p>
+
+    <h3>1. 수집하는 개인정보 항목</h3>
+    <div class="table-wrap">
+      <table>
+        <tbody>
+          <tr>
+            <th>필수 항목</th>
+            <td>이메일 주소, 비밀번호(암호화(해시)하여 저장하며 원래 비밀번호는 저장하지 않음), 이름 또는 현장 닉네임</td>
+          </tr>
+          <tr>
+            <th>선택 항목</th>
+            <td>휴대폰 번호 (입력한 경우에만 수집)</td>
+          </tr>
+          <tr>
+            <th>이용자가 입력한<br>현장·정산 데이터</th>
+            <td>현장 이름, 평형·평단가·세대수, 작업 범위·비율, 텍스 설정, 직원 이름·일당, 출근(공수), 식대·기타 경비, 중간정산·입금 기록, 작업 진행도 등</td>
+          </tr>
+          <tr>
+            <th>이용 과정에서<br>생성되는 정보</th>
+            <td>이용권 승인 상태·이용 기간(만료일), 역할·계정 상태, 동기화·가입 시각 등 서비스 운영 기록</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>2. 개인정보의 수집·이용 목적</h3>
+    <ul>
+      <li>회원 가입, 본인 확인 및 가입 승인</li>
+      <li>1개월 무료 체험과 연 20,000원 유료 이용권의 승인·기간 관리</li>
+      <li>기기 간 클라우드 저장 및 동기화</li>
+      <li>문의·요청 응대와 공지 안내</li>
+      <li>비정상 이용 확인 및 계정 보호</li>
+    </ul>
+
+    <h3>3. 개인정보의 보관 및 처리 위탁</h3>
+    <ul>
+      <li>서비스의 회원 인증과 클라우드 데이터 저장은 <strong>Supabase Inc.</strong>의 서비스(Supabase)를 이용합니다. 데이터는 <strong>서울 리전(ap-northeast-2)</strong>에 저장됩니다.</li>
+      <li>위탁 업무의 내용: 회원 인증(이메일·비밀번호) 및 데이터베이스의 저장·전송·백업. Supabase Inc.는 위탁 목적의 범위에서만 데이터를 처리합니다.</li>
+      <li>현재 별도의 결제 대행사(PG)를 이용하지 않으며, 유료 이용권의 결제·환불은 운영자 문의(이메일)를 통해 처리합니다. 결제 대행사를 도입하는 경우에는 그 사실과 위탁 내용을 이 방침에 반영합니다.</li>
+    </ul>
+
+    <h3>4. 개인정보의 보유 기간 및 파기</h3>
+    <ul>
+      <li>개인정보는 <strong>회원 탈퇴 또는 삭제 요청이 있으면 지체 없이 파기</strong>합니다.</li>
+      <li>다만 관계 법령에서 일정 기간의 보존을 요구하는 경우(예: 결제·거래 기록)에는 해당 기간 동안 분리하여 보관한 뒤 파기합니다.</li>
+      <li>파기 방법: 전자적 파일 형태의 정보는 복구할 수 없는 방법으로 삭제하며, 종이 형태는 분쇄합니다.</li>
+    </ul>
+
+    <h3>5. 이용자의 권리와 행사 방법</h3>
+    <ul>
+      <li><strong>열람·수정</strong>: 언제든지 본인 정보의 열람이나 수정을 요청할 수 있으며, 이름(닉네임)·휴대폰 번호는 앱의 <strong>[내 계정]</strong>에서 직접 수정할 수 있습니다.</li>
+      <li><strong>백업(내보내기)</strong>: 앱 상단의 <strong>[백업]</strong>(JSON)과 <strong>[정산서 CSV]</strong>로 본인이 입력한 현장·정산 데이터를 언제든지 파일로 내려받을 수 있습니다.</li>
+      <li><strong>삭제·탈퇴</strong>: 계정 삭제(탈퇴)나 개인정보 삭제를 원하는 경우 <a href="mailto:sehan254@naver.com">sehan254@naver.com</a>으로 가입 이메일을 적어 요청해 주세요. 본인 확인 후 지체 없이 처리합니다.</li>
+      <li>권리 행사는 대리인을 통해서도 할 수 있으며, 이 경우 위임 사실을 확인할 수 있는 서류를 요청할 수 있습니다.</li>
+    </ul>
+
+    <h3>6. 안전성 확보를 위한 조치</h3>
+    <ul>
+      <li>비밀번호는 단방향 암호화(해시)하여 저장하고, 통신 구간은 HTTPS로 암호화합니다.</li>
+      <li>데이터베이스에는 행 수준 보안 정책을 적용하여 이용자 본인과 운영자만 본인 데이터에 접근할 수 있도록 제한합니다.</li>
+      <li>관리자 기능은 지정된 운영자 계정으로만 접근할 수 있습니다.</li>
+    </ul>
+
+    <h3>7. 개인정보 처리방침의 변경</h3>
+    <p>이 방침이 변경되는 경우 시행일과 변경 내용을 이 페이지에 안내합니다.</p>
+
+    <h3>8. 문의처</h3>
+    <p><strong>도배 현장 정산장 운영자</strong> (문의: <a href="mailto:sehan254@naver.com">sehan254@naver.com</a>)</p>
+
+    <p class="note">시행일 — 이 개인정보처리방침은 2026년 12월 20일부터 적용합니다.</p>
+  </section>
+
+  <!-- ===================================================== 환불·청약철회 -->
+  <section class="card" id="refund" aria-labelledby="refundTitle">
+    <h2 id="refundTitle">환불 · 청약철회 안내</h2>
+    <p class="meta">시행일: 2026년 12월 20일</p>
+
+    <h3>1. 1개월 무료 체험</h3>
+    <ul>
+      <li>무료 체험 기간에는 <strong>비용이 없습니다.</strong></li>
+      <li>무료 체험 중에는 <strong>언제든지 해지(이용 중단)할 수 있고 해지 비용이 없습니다.</strong> 해지 의사는 문의 이메일로 알리거나 <strong>[내 계정] → [로그아웃]</strong>으로 이용을 멈추면 됩니다.</li>
+      <li>무료 체험이 끝나도 이용자가 결제하지 않으면 <strong>자동으로 결제되지 않습니다.</strong></li>
+    </ul>
+
+    <h3>2. 연 이용권 결제 후 환불</h3>
+    <ul>
+      <li><strong>결제일로부터 7일 이내</strong>: 서비스를 사용하지 않았거나 단순 변심인 경우 <strong>전액 환불</strong>합니다. (전자상거래 등에서의 소비자보호에 관한 법률에 따른 청약철회)</li>
+      <li><strong>결제일로부터 7일이 지난 경우</strong>: 사용하지 않은 <strong>잔여 기간을 일할 계산</strong>하여 환불하는 것을 원칙으로 합니다. (예: 연 20,000원 ÷ 12개월 × 남은 개월 수)</li>
+      <li><strong>운영자 귀책 사유</strong>(서비스의 장기 중단 등)로 이용하지 못한 경우: 남은 기간에 해당하는 금액을 환불하거나 이용 기간을 연장해 드립니다.</li>
+      <li>약관 위반으로 이용이 제한·중지된 경우에는 환불이 제한될 수 있습니다.</li>
+    </ul>
+
+    <h3>3. 환불 신청 방법</h3>
+    <ol>
+      <li><a href="mailto:sehan254@naver.com">sehan254@naver.com</a>으로 가입 이메일, 결제일, 환불 사유(간단히)를 적어 보내 주세요.</li>
+      <li>운영자가 본인 확인 후 환불 금액을 안내드리고, 영업일 기준으로 원래 결제 수단 또는 안내드린 계좌로 처리합니다.</li>
+    </ol>
+
+    <h3>4. 결제 방식 변경 시 안내</h3>
+    <p>현재 유료 이용권 결제는 운영자 확인(승인) 후 안내되는 방식으로 진행됩니다. 추후 카드·간편결제 등 최종 결제 수단을 도입하면 결제 대행사, 취소·환불 절차를 포함해 이 안내를 갱신합니다.</p>
+
+    <p class="note"><strong>문의</strong> — 도배 현장 정산장 운영자 · <a href="mailto:sehan254@naver.com">sehan254@naver.com</a></p>
+  </section>
+
+  <footer class="foot">
+    <p>도배 현장 정산장 운영자 (문의: <a href="mailto:sehan254@naver.com">sehan254@naver.com</a>)</p>
+    <p class="legal-links"><a href="#terms">이용약관</a> · <a href="#privacy">개인정보처리방침</a> · <a href="#refund">환불 안내</a></p>
+  </footer>
+</div>
+</body>
+</html>

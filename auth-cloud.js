@@ -28,6 +28,7 @@
   var APP_NAME = String(CFG.appName || '도배 현장 정산장');
   var CONTACT_TEXT = String(CFG.contactText || '가입 승인·이용권 문의는 관리자에게 연락해 주세요.');
   var PRICE_GUIDE = String(CFG.priceGuide || '이용권 승인 후 모든 기기에서 자동 저장·동기화됩니다.');
+  var CONTACT_EMAIL = String(CFG.contactEmail || 'sehan254@naver.com');
 
   var CLIENT_MISSING = CONFIG_PRESENT && !(win.supabase && typeof win.supabase.createClient === 'function');
 
@@ -399,6 +400,13 @@
       '.gate-preview-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }',
       '.gate-preview-chips .chip { min-height: 36px; padding: 0 11px; font-size: 12.5px; }',
       '.gate-center { text-align: center; padding: 14px 0 4px; }',
+      /* 로그인·회원가입 카드 하단 약관 링크 */
+      '.gate-legal { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); text-align: center; }',
+      '.gate-legal-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px; margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.5; }',
+      '.gate-legal-links a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 3px; color: var(--quiet); text-decoration: none; }',
+      '.gate-legal-links a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }',
+      '.gate-legal-sep { color: var(--faint); }',
+      '.gate-legal-op { margin: 2px 0 0; font-size: 11.5px; color: var(--faint); line-height: 1.5; }',
 
       /* 동기화 배지 */
       '.sync-badge { min-height: 28px; display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }',
@@ -473,6 +481,7 @@
     var card = mk('div', 'auth-card');
     gateBody = mk('div', 'auth-body');
     card.appendChild(gateBody);
+    card.appendChild(gateLegal());
     inner.appendChild(card);
     gateEl.appendChild(inner);
     doc.body.appendChild(gateEl);
@@ -502,6 +511,26 @@
     t.appendChild(mk('div', 'gate-sub', '현장 정산을 한눈에'));
     brand.appendChild(t);
     return brand;
+  }
+
+  function gateLegalLink(label, href) {
+    var a = mk('a', null, label);
+    a.href = href;
+    a.setAttribute('data-action', 'legal-link');
+    return a;
+  }
+
+  function gateLegal() {
+    var box = mk('div', 'gate-legal');
+    var line = mk('p', 'gate-legal-links');
+    line.appendChild(gateLegalLink('이용약관', './legal.html#terms'));
+    line.appendChild(mk('span', 'gate-legal-sep', '·'));
+    line.appendChild(gateLegalLink('개인정보처리방침', './legal.html#privacy'));
+    line.appendChild(mk('span', 'gate-legal-sep', '·'));
+    line.appendChild(gateLegalLink('환불 안내', './legal.html#refund'));
+    box.appendChild(line);
+    box.appendChild(mk('p', 'gate-legal-op', '도배 현장 정산장 운영자 · 문의 ' + CONTACT_EMAIL));
+    return box;
   }
 
   function gateTabs(activeView) {
