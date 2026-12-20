@@ -12,6 +12,8 @@ window.DOBAE_CONFIG = {
   supabaseUrl: "https://nvuebnabckukxrjgkyrl.supabase.co",
   supabaseAnonKey: "sb_publishable_gw3p5zCIM00v8VKpCewhtw_jYDl0IYh",
   appName: "도배 현장 정산장",
-  contactText: "1개월 무료 체험 후 연 20,000원으로 계속 이용하실 수 있습니다. 결제·승인 안내는 운영자에게 문의해 주세요.",
-  priceGuide: "1개월 무료 체험 · 연 20,000원 (월 약 1,660원)"
+  contactText: "결제하시면 입력하신 이메일 계정으로 자동으로 1년(365일) 연장됩니다. 앱 가입 이메일과 똑같은 이메일을 입력해 주세요.",
+  priceGuide: "1개월 무료 체험 · 연 20,000원 (월 약 1,660원 · 자동결제 없음)",
+  // 그로블(groble.im) 공개 판매 페이지 — 카드·카카오·네이버페이 결제 후 이메일로 자동 365일 연장(웹훅)
+  paymentUrl: "https://www.groble.im/products/qgJuSP"
 };

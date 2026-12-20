@@ -29,6 +29,10 @@
   var CONTACT_TEXT = String(CFG.contactText || '가입 승인·이용권 문의는 관리자에게 연락해 주세요.');
   var PRICE_GUIDE = String(CFG.priceGuide || '이용권 승인 후 모든 기기에서 자동 저장·동기화됩니다.');
   var CONTACT_EMAIL = String(CFG.contactEmail || 'sehan254@naver.com');
+  // 그로블 결제 페이지(config.paymentUrl)가 있을 때만 연장 버튼을 보여 준다.
+  var PAYMENT_URL = String(CFG.paymentUrl || '').trim();
+  var PAY_BUTTON_TEXT = '💳 카드·카카오·네이버페이로 1년 연장하기 (연 20,000원)';
+  var PAY_HINT_TEXT = '앱 가입 이메일과 결제 이메일이 같아야 자동 연장돼요!';
 
   var CLIENT_MISSING = CONFIG_PRESENT && !(win.supabase && typeof win.supabase.createClient === 'function');
 
@@ -397,6 +401,13 @@
       '.gate-info-p { margin: 0; color: var(--quiet); }',
       '.gate-actions { display: grid; gap: 8px; margin-top: 16px; }',
       '.gate-actions .btn-sub { box-shadow: inset 0 0 0 1px rgb(127 127 127 / .18); }',
+      /* 만료·잠금 화면 고대비 연장(결제) 버튼 */
+      '.gate-pay-box { margin-top: 16px; }',
+      '.gate-pay { display: flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; min-height: 58px; padding: 12px 14px; border-radius: 14px; background: #1B64DA; color: #FFFFFF; font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.35; text-align: center; text-decoration: none; box-shadow: 0 4px 14px rgb(27 100 218 / .35); }',
+      '.gate-pay:hover { background: #1552B8; }',
+      '.gate-pay:active { transform: scale(.98); }',
+      '.gate-pay:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
+      '.gate-pay-hint { margin: 8px 2px 0; font-size: 13px; font-weight: 700; line-height: 1.45; text-align: center; color: var(--amber); }',
       '.gate-msg { margin-top: 12px; }',
       '.gate-preview { margin-top: 16px; padding: 12px 13px; border-radius: 14px; background: var(--fill); }',
       '.gate-preview-title { font-size: 12px; font-weight: 700; color: var(--amber); }',
@@ -430,6 +441,11 @@
       '.acc-email { color: var(--text); font-weight: 600; word-break: break-all; }',
       '.acc-actions { display: grid; gap: 8px; margin-top: 14px; }',
       '.acc-actions .btn-sub { box-shadow: inset 0 0 0 1px rgb(127 127 127 / .18); }',
+      '.acc-renew-box { margin: 4px 0 6px; }',
+      '.acc-renew { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border-radius: 12px; background: #1B64DA; color: #FFFFFF; font-size: 13.5px; font-weight: 700; text-decoration: none; }',
+      '.acc-renew:hover { background: #1552B8; }',
+      '.acc-renew:active { transform: scale(.98); }',
+      '.acc-renew-hint { margin: 6px 0 0; font-size: 12px; color: var(--quiet); line-height: 1.45; }',
 
       /* 관리자 화면 */
       '.admin-screen { position: fixed; inset: 0; z-index: 115; overflow-y: auto; background: var(--ground); padding: calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(30px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }',
@@ -702,7 +718,9 @@
     if (v === 'expired') {
       gateBody.appendChild(gateBrand());
       gateBody.appendChild(mk('h1', 'gate-title', '이용 기간이 만료됐어요'));
-      gateBody.appendChild(mk('p', 'gate-desc', '이용권 기간이 끝나 계정이 잠겼어요. 갱신은 관리자에게 문의해 주세요.'));
+      gateBody.appendChild(mk('p', 'gate-desc', PAYMENT_URL
+        ? '이용권 기간이 끝나 계정이 잠겼어요. 아래 버튼으로 결제하시면 가입 이메일로 자동으로 1년(365일) 연장돼요.'
+        : '이용권 기간이 끝나 계정이 잠겼어요. 갱신은 관리자에게 문의해 주세요.'));
       var ei1 = mk('div', 'gate-info');
       ei1.appendChild(mk('span', 'gate-info-k', '내 이메일'));
       ei1.appendChild(mk('span', 'gate-info-v gate-email', (app.profile && app.profile.email) || (app.user && app.user.email) || ''));
@@ -711,6 +729,8 @@
       ei2.appendChild(mk('span', 'gate-info-k', '만료일'));
       ei2.appendChild(mk('span', 'gate-info-v', fmtDateKo(app.profile && app.profile.expires_at)));
       gateBody.appendChild(ei2);
+      var payBox = paymentBlock();
+      if (payBox) gateBody.appendChild(payBox);
       var ei3 = mk('div', 'gate-info');
       ei3.appendChild(mk('p', 'gate-info-p', CONTACT_TEXT));
       ei3.appendChild(mk('p', 'gate-info-p', PRICE_GUIDE));
@@ -791,6 +811,34 @@
     var b = mkBtn('로그아웃', 'btn-sub', function () { doLogout('로그아웃됐어요.'); }, { 'data-action': 'logout' });
     b.id = 'gateLogout';
     return b;
+  }
+
+  // 그로블 결제 페이지로 보내는 연장 버튼 (config.paymentUrl 이 있을 때만)
+  function payLinkEl(className, text, action) {
+    var a = mk('a', className, text);
+    a.href = PAYMENT_URL;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.setAttribute('data-action', action);
+    return a;
+  }
+
+  function paymentBlock() {
+    if (!PAYMENT_URL) return null;
+    var box = mk('div', 'gate-pay-box');
+    var a = payLinkEl('gate-pay', PAY_BUTTON_TEXT, 'pay');
+    a.setAttribute('aria-label', PAY_BUTTON_TEXT + ' — 새 창에서 그로블 결제 페이지 열기');
+    box.appendChild(a);
+    box.appendChild(mk('p', 'gate-pay-hint', PAY_HINT_TEXT));
+    return box;
+  }
+
+  function accountRenewBlock(p) {
+    if (!PAYMENT_URL || !p || p.role === 'admin' || !p.expires_at) return null;
+    var box = mk('div', 'acc-renew-box');
+    box.appendChild(payLinkEl('acc-renew', '💳 1년 연장하기 (연 20,000원)', 'renew'));
+    box.appendChild(mk('p', 'acc-renew-hint', PAY_HINT_TEXT));
+    return box;
   }
 
   function setGateMsg(text, kind) {
@@ -1486,6 +1534,8 @@
     info.appendChild(mk('span', 'acc-email', p.email || (app.user && app.user.email) || ''));
     card.appendChild(info);
     card.appendChild(mk('p', 'hint', '이용 만료일: ' + exp));
+    var renewBox = accountRenewBlock(p);
+    if (renewBox) card.appendChild(renewBox);
 
     var nameInp = mkInput('accName', 'text', '이름', { maxlength: '30', autocomplete: 'name' });
     nameInp.value = p.display_name || '';
