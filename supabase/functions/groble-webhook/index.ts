@@ -44,7 +44,30 @@ function env(name: string): string {
 }
 
 const SUPABASE_URL = env("SUPABASE_URL").replace(/\/+$/, "");
-const SERVICE_ROLE_KEY = env("SUPABASE_SERVICE_ROLE_KEY");
+
+// Supabase 는 프로젝트당 기본으로 SUPABASE_SERVICE_ROLE_KEY(기존)와 SUPABASE_SECRET_KEYS(새 secret key JSON)를
+// 제공한다. 기존 키가 비어 있는 새 프로젝트를 위해 SUPABASE_SECRET_KEYS 에서 첫 키를 꺼내는 폴백을 둔다.
+function resolveServiceKey(): string {
+  const legacy = env("SUPABASE_SERVICE_ROLE_KEY");
+  if (legacy !== "") return legacy;
+  const secretKeysJson = env("SUPABASE_SECRET_KEYS");
+  if (secretKeysJson !== "") {
+    try {
+      const parsed = JSON.parse(secretKeysJson);
+      if (typeof parsed === "string" && parsed.trim() !== "") return parsed.trim();
+      if (parsed && typeof parsed === "object") {
+        for (const value of Object.values(parsed as Record<string, unknown>)) {
+          if (typeof value === "string" && value.trim() !== "") return value.trim();
+        }
+      }
+    } catch {
+      // JSON 이 아니면 무시하고 아래에서 미설정으로 처리한다.
+    }
+  }
+  return "";
+}
+
+const SERVICE_ROLE_KEY = resolveServiceKey();
 
 // ---------------------------------------------------------------------------
 // 응답·유틸
