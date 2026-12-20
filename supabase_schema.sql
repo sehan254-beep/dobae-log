@@ -12,6 +12,8 @@
 --   - 헬퍼 함수               : is_admin(), is_active_user()  (SECURITY DEFINER)
 --   - 트리거                  : 가입 시 프로필 자동 생성(30일 무료 체험 즉시 시작), 보호 필드 변경 차단, updated_at 갱신
 --   - RLS 정책                : 본인/관리자 접근 제어
+--   - public.payment_events   : 그로블(groble.im) 웹훅 결제 이벤트 기록(멱등·감사 로그, service_role·관리자 SELECT 전용)
+--   - public.pending_license_grants : 가입 전 결제한 이메일의 사전 지급 예약(가입 시 365일 자동 지급, service_role 전용)
 -- ============================================================================
 
 create extension if not exists pgcrypto;
@@ -48,6 +50,65 @@ create table if not exists public.user_app_state (
 
 comment on table  public.user_app_state is '회원별 앱 데이터(현장·직원·일당·중간정산·설정) 스냅샷 JSON. 사용자 현장 데이터 프라이버시를 위해 본인만 읽고 쓴다(관리자도 열람 불가).';
 comment on column public.user_app_state.data is '{"schema":1,"app":"dobae-log","savedAt":"...","keys":{"dobae:site:<id>":"{...}", ...}} 형태의 localStorage 스냅샷.';
+
+-- ----------------------------------------------------------------------------
+-- 1-3) 그로블 웹훅 결제 이벤트 (payment_events)
+--   · Edge Function groble-webhook 이 기록한다.
+--   · X-Groble-Idempotency-Key 를 idempotency_key unique 로 저장해 중복 배달을 차단한다.
+--   · status: processing(처리 중) | applied(기존 회원 +365일) | queued_signup(가입 전 결제 예약)
+--             | refunded(환불 차감/예약 취소) | ignored(대상 아님·관리자/평생무료 건너뜀) | error | test
+-- ----------------------------------------------------------------------------
+
+create table if not exists public.payment_events (
+  id               uuid primary key default gen_random_uuid(),
+  idempotency_key  text unique not null,
+  event_id         text,
+  event_type       text not null,
+  merchant_uid     text,
+  target_email     text,
+  amount           integer,
+  status           text not null default 'processing'
+                     check (status in ('processing', 'applied', 'queued_signup', 'refunded', 'ignored', 'error', 'test')),
+  note             text,
+  payload          jsonb,
+  occurred_at      timestamptz,
+  created_at       timestamptz not null default now()
+);
+
+comment on table  public.payment_events is '그로블(groble.im) Pro 기본형 웹훅 결제 이벤트 기록. idempotency_key(X-Groble-Idempotency-Key)로 멱등 처리하며, service_role(Edge Function)만 쓰고 관리자는 SELECT 만 할 수 있다.';
+comment on column public.payment_events.target_email is '결제자가 입력한 앱 가입 이메일(소문자·trim 정규화). questionAnswers 의 이메일 질문 답 → buyer.email 순으로 채택.';
+comment on column public.payment_events.merchant_uid is '그로블 결제 주문 식별자(merchantUid). payment.refunded 와의 매칭 키.';
+comment on column public.payment_events.payload is '웹훅 원문에서 전화번호·카드번호 등 민감정보를 마스킹/제외한 감사용 스냅샷.';
+
+create index if not exists payment_events_merchant_uid_idx  on public.payment_events (merchant_uid);
+create index if not exists payment_events_target_email_idx  on public.payment_events (target_email);
+create index if not exists payment_events_event_type_idx    on public.payment_events (event_type);
+create index if not exists payment_events_created_at_idx    on public.payment_events (created_at desc);
+
+-- ----------------------------------------------------------------------------
+-- 1-4) 가입 전 결제 사전 지급 예약 (pending_license_grants)
+--   · 결제 시점에 아직 앱 회원이 아닌 이메일도 결제 내역을 잃지 않도록 저장한다.
+--   · 회원가입(handle_new_user) 시 이메일이 일치하는 미적용 예약이 있으면
+--     30일 무료 체험 대신 예약 일수(기본 365일)를 즉시 지급하고 applied_at = now() 로 표시한다.
+--   · 환불로 예약이 취소되면 revoked_at = now() 로 표시해 가입 시 지급하지 않는다.
+-- ----------------------------------------------------------------------------
+
+create table if not exists public.pending_license_grants (
+  id           uuid primary key default gen_random_uuid(),
+  merchant_uid text unique not null,
+  email        text not null,
+  days         integer not null default 365,
+  applied_at   timestamptz,
+  revoked_at   timestamptz,
+  note         text,
+  created_at   timestamptz not null default now()
+);
+
+comment on table  public.pending_license_grants is '그로블 사전 결제 예약. 결제 후 아직 가입하지 않은 이메일도 가입 시 365일 이용권을 자동 지급받는다(service_role 전용).';
+comment on column public.pending_license_grants.applied_at is '회원가입 트리거(handle_new_user)가 지급을 완료한 시각. null 이면 미지급.';
+comment on column public.pending_license_grants.revoked_at is '환불(payment.refunded)로 예약이 취소된 시각.';
+
+create index if not exists pending_license_grants_email_idx on public.pending_license_grants (lower(btrim(email)));
 
 -- ----------------------------------------------------------------------------
 -- 2) 헬퍼 함수 (SECURITY DEFINER + 고정 search_path)
@@ -98,7 +159,9 @@ grant execute on function public.is_active_user() to authenticated, service_role
 
 -- 3-1) auth.users 에 새 행이 생기면 profiles 행을 자동 생성한다.
 --      - 표시 이름·휴대폰은 회원가입 시 넘긴 raw_user_meta_data 에서 가져온다.
---      - 신규 가입자는 자동 30일 무료 체험으로 즉시 시작한다:
+--      - 그로블 사전 결제(pending_license_grants) 예약이 이 이메일에 있으면
+--        30일 무료 체험 대신 예약 일수(기본 365일)를 즉시 지급하고 applied_at = now() 로 표시한다.
+--      - 그 외 신규 가입자는 자동 30일 무료 체험으로 즉시 시작한다:
 --        role='user', status='active', expires_at = now() + interval '30 days'.
 --        30일이 지나면 is_active_user() 가 false 가 되어 자동으로 잠긴다(자동 결제 없음).
 --      - 권한은 항상 role='user' 이며, 관리자 지정은 SQL Editor 에서만 한다(자가 승인 불가).
@@ -108,7 +171,31 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_email     text := lower(btrim(coalesce(new.email, '')));
+  v_days      integer := 0;
+  v_merchants text := '';
+  v_expires   timestamptz;
+  v_note      text;
 begin
+  -- 그로블 사전 결제(가입 전 결제) 예약이 있으면 합산 일수를 즉시 지급한다.
+  if v_email <> '' then
+    select coalesce(sum(g.days), 0), coalesce(string_agg(g.merchant_uid, ', ' order by g.created_at), '')
+      into v_days, v_merchants
+      from public.pending_license_grants g
+     where lower(btrim(g.email)) = v_email
+       and g.applied_at is null
+       and g.revoked_at is null;
+  end if;
+
+  if v_days > 0 then
+    v_expires := now() + make_interval(days => v_days);
+    v_note    := '그로블 자동 연장 (' || v_merchants || ')';
+  else
+    v_expires := now() + interval '30 days';
+    v_note    := '자동 30일 무료 체험';
+  end if;
+
   insert into public.profiles (id, email, display_name, phone, role, status, expires_at, admin_note)
   values (
     new.id,
@@ -117,10 +204,21 @@ begin
     coalesce(left(btrim(coalesce(new.raw_user_meta_data ->> 'phone', '')), 30), ''),
     'user',
     'active',
-    now() + interval '30 days',
-    '자동 30일 무료 체험'
+    v_expires,
+    v_note
   )
   on conflict (id) do nothing;
+
+  -- 이메일이 일치하는 미적용 예약을 지급 완료로 표시한다.
+  if v_days > 0 then
+    update public.pending_license_grants g
+       set applied_at = now(),
+           note = case when coalesce(g.note, '') = '' then '가입 시 자동 지급' else g.note || ' / 가입 시 자동 지급' end
+     where lower(btrim(g.email)) = v_email
+       and g.applied_at is null
+       and g.revoked_at is null;
+  end if;
+
   return new;
 end;
 $$;
@@ -195,8 +293,10 @@ create trigger user_app_state_touch_updated_at
 -- 4) RLS (Row Level Security)
 -- ----------------------------------------------------------------------------
 
-alter table public.profiles       enable row level security;
-alter table public.user_app_state enable row level security;
+alter table public.profiles              enable row level security;
+alter table public.user_app_state        enable row level security;
+alter table public.payment_events        enable row level security;
+alter table public.pending_license_grants enable row level security;
 
 -- 4-1) profiles -------------------------------------------------------------
 --  · SELECT : 본인 행 / 관리자는 전체
@@ -256,16 +356,34 @@ create policy user_app_state_update_own
   using (auth.uid() = user_id and public.is_active_user())
   with check (auth.uid() = user_id and public.is_active_user());
 
+-- 4-3) payment_events ---------------------------------------------------------
+--  · SELECT : 관리자(is_admin())만. 쓰기는 service_role(Edge Function groble-webhook) 전용이다.
+--  · INSERT/UPDATE/DELETE 정책 없음 — authenticated 는 어떤 행도 쓸 수 없다.
+
+drop policy if exists payment_events_select_admin on public.payment_events;
+create policy payment_events_select_admin
+  on public.payment_events for select
+  to authenticated
+  using (public.is_admin());
+
+-- 4-4) pending_license_grants --------------------------------------------------
+--  · 정책 없음 — service_role 전용. handle_new_user()(SECURITY DEFINER)가 가입 시 조회·갱신한다.
+
 -- ----------------------------------------------------------------------------
 -- 5) 권한 정리 (anon 은 아무것도 못 하게, authenticated 는 RLS 범위 안에서만)
 -- ----------------------------------------------------------------------------
 
-revoke all on public.profiles       from anon;
-revoke all on public.user_app_state from anon;
+revoke all on public.profiles              from anon;
+revoke all on public.user_app_state        from anon;
+revoke all on public.payment_events        from anon;
+revoke all on public.pending_license_grants from anon;
+revoke all on public.payment_events        from authenticated;
+revoke all on public.pending_license_grants from authenticated;
 
 grant select, update                 on public.profiles       to authenticated;
 grant select, insert, update         on public.user_app_state to authenticated;
-grant all on public.profiles, public.user_app_state to service_role;
+grant select                         on public.payment_events to authenticated;  -- RLS 정책(is_admin)으로 관리자만 통과
+grant all on public.profiles, public.user_app_state, public.payment_events, public.pending_license_grants to service_role;
 
 -- ----------------------------------------------------------------------------
 -- 6) 기존 auth.users 백필
