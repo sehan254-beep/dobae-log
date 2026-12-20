@@ -405,6 +405,7 @@
       '.gate-legal-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px; margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.5; }',
       '.gate-legal-links a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 3px; color: var(--quiet); text-decoration: none; }',
       '.gate-legal-links a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }',
+      '.gate-legal-links a.gate-guide-link { color: var(--key); font-weight: 800; }',
       '.gate-legal-sep { color: var(--faint); }',
       '.gate-legal-op { margin: 2px 0 0; font-size: 11.5px; color: var(--faint); line-height: 1.5; }',
 
@@ -513,8 +514,8 @@
     return brand;
   }
 
-  function gateLegalLink(label, href) {
-    var a = mk('a', null, label);
+  function gateLegalLink(label, href, cls) {
+    var a = mk('a', cls || null, label);
     a.href = href;
     a.setAttribute('data-action', 'legal-link');
     return a;
@@ -523,6 +524,8 @@
   function gateLegal() {
     var box = mk('div', 'gate-legal');
     var line = mk('p', 'gate-legal-links');
+    line.appendChild(gateLegalLink('쉬운 사용법', './guide.html', 'gate-guide-link'));
+    line.appendChild(mk('span', 'gate-legal-sep', '·'));
     line.appendChild(gateLegalLink('이용약관', './legal.html#terms'));
     line.appendChild(mk('span', 'gate-legal-sep', '·'));
     line.appendChild(gateLegalLink('개인정보처리방침', './legal.html#privacy'));

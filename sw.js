@@ -7,7 +7,7 @@
  */
 'use strict';
 
-var VERSION = '2.1.4-draft';
+var VERSION = '2.1.5-draft';
 var CACHE_PREFIX = 'dobae-pwa-';
 var STATIC_CACHE = CACHE_PREFIX + 'static-' + VERSION;
 var RUNTIME_CACHE = CACHE_PREFIX + 'runtime-' + VERSION;
@@ -16,12 +16,20 @@ var PRECACHE_FILES = [
   './',
   './index.html',
   './legal.html',
+  './guide.html',
   './manifest.json',
   './config.js',
   './auth-cloud.js',
   './hero-bg.svg',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './guide/install-top.webp',
+  './guide/step-site.webp',
+  './guide/step-staff.webp',
+  './guide/step-daily-summary.webp',
+  './guide/step-daily-work.webp',
+  './guide/step-settle-summary.webp',
+  './guide/step-settle-staff.webp'
 ];
 
 self.addEventListener('install', function (event) {
