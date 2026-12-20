@@ -2370,7 +2370,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   var LAST_RATES_KEY = 'dobae:setting:lastRates';
   var MAX_PRESETS = 20;
   var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-  var DEFAULT_RATES = { ceiling: 37, roomCeil: 60, livingCeil: 40, wall: 63, wallBase: 100, tex: 0, roomJeongbae: 0, livingJeongbae: 100 };
+  var DEFAULT_RATES = { ceiling: 37, roomCeil: 60, livingCeil: 40, wall: 63, wallBase: 90, tex: 10, roomJeongbae: 0, livingJeongbae: 100 };
   var RATE_KEYS = ['ceiling', 'roomCeil', 'livingCeil', 'wall', 'wallBase', 'tex', 'roomJeongbae', 'livingJeongbae'];
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
@@ -2469,7 +2469,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 
   function normalizeRates(o) {
     var out = { ceiling: DEFAULT_RATES.ceiling, roomCeil: DEFAULT_RATES.roomCeil, livingCeil: DEFAULT_RATES.livingCeil, wall: DEFAULT_RATES.wall, wallBase: DEFAULT_RATES.wallBase, tex: DEFAULT_RATES.tex, roomJeongbae: DEFAULT_RATES.roomJeongbae, livingJeongbae: DEFAULT_RATES.livingJeongbae };
-    var hasWallBase = false, hasTex = false, hasRoomJb = false, hasLivingJb = false;
+    var hasWallBase = false, hasTex = false, hasRoomJb = false, hasLivingJb = false, hasAnyRate = false;
     if (o && typeof o === 'object') {
       for (var i = 0; i < RATE_KEYS.length; i++) {
         var k = RATE_KEYS[i];
@@ -2478,12 +2478,15 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         var v = Number(raw);
         if (!isFinite(v) || v < 0) continue;
         out[k] = round2(Math.min(100, v));
+        hasAnyRate = true;
         if (k === 'wallBase') hasWallBase = true;
         if (k === 'tex') hasTex = true;
         if (k === 'roomJeongbae') hasRoomJb = true;
         if (k === 'livingJeongbae') hasLivingJb = true;
       }
     }
+    // 텍스 기본값은 10%다. 다만 텍스 칸이 없던 예전 저장값(다른 비율은 있는데 tex만 없는 경우)은 0%로 읽어 금액·진행률이 바뀌지 않게 한다.
+    if (hasAnyRate && !hasTex) out.tex = 0;
     // 텍스는 벽정배와 별개로 '평단가·총공사비 기준 %'다. 벽정배와 합 100% 연동하지 않는다(텍스를 바꿔도 벽정배를 덮어쓰지 않음).
     // wallBase는 예전 저장값 호환용으로만 남기고, 값이 없을 때만 표시용으로 100 − 텍스로 채운다.
     if (!hasWallBase) out.wallBase = round2(Math.max(0, 100 - out.tex));
@@ -6125,8 +6128,9 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       adv.appendChild(grid);
       return inputs;
     }
-    addRateGrid([['ceiling', '천장 %'], ['wall', '벽 %']]);
-    addRateGrid([['roomCeil', '방천장 %'], ['livingCeil', '거실천장 %']]);
+    // 천장 ↔ 벽, 방천장 ↔ 거실천장은 합 100% 쌍이라 한쪽을 입력하면 다른 쪽이 100 − 값으로 자동 변경된다.
+    addRateGrid([['ceiling', '천장 %'], ['wall', '벽 %']], ['ceiling', 'wall']);
+    addRateGrid([['roomCeil', '방천장 %'], ['livingCeil', '거실천장 %']], ['roomCeil', 'livingCeil']);
     // 텍스는 벽정배와 합 100% 연동하지 않는 '평단가·총공사비 기준 %'다(linkPair 없음).
     addRateGrid([['wallBase', '벽정배 %'], ['tex', '텍스 % (총공사비 기준)']]);
     // 텍스 외주(제외) 토글: 직접 작업(기본) / 외주 (제외). 텍스 > 0% && 천장만이 아닐 때만 활성, 아니면 흐리게.
