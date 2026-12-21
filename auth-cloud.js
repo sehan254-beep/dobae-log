@@ -199,6 +199,7 @@
 
   // DOM 참조
   var gateEl = null, gateBody = null, gateBackBtn = null, bannerEl = null, accountEl = null, adminEls = {};
+  var lpCarCleanup = null;   // 랜딩 캐러셀(리사이즈 리스너·타이머) 정리 함수
   var headerEls = { syncBadge: null, adminBtn: null, accountBtn: null };
   var toastTimer = null;
 
@@ -498,61 +499,102 @@
       '.auth-gate.is-landing .auth-gate-inner { align-items: stretch; }',
       '.auth-gate.is-landing .auth-card { max-width: 560px; margin: 0 auto; background: transparent; box-shadow: none; border-radius: 0; padding: 0; }',
       '.auth-gate.is-landing .gate-topbar { display: none; }',
-      '.auth-gate.is-landing .gate-legal { margin: 14px 4px 0; padding: 14px 4px 0; }',
+      '.auth-gate.is-landing .gate-legal { margin: 12px 4px 0; padding: 12px 4px 0; }',
       '.auth-gate.is-landing .gate-legal-links { gap: 0 8px; font-size: 13px; }',
       '.auth-gate.is-landing .gate-legal-links a { min-height: 44px; padding: 0 4px; }',
       '.auth-gate.is-landing .gate-legal-op { font-size: 12px; }',
-      '.auth-gate { --lp-cta: #1B64DA; --lp-cta-hover: #1552B8; --lp-on-cta: #FFFFFF; --lp-soft: #E8F1FE; --lp-soft-ink: #174EA6; --lp-free-bg: #E3F6EC; --lp-free-ink: #0B6B47; --lp-ink-2: #3B4A5F; --lp-border: rgb(15 23 42 / .12); --lp-shadow: 0 1px 2px rgb(16 24 40 / .04), 0 10px 28px rgb(16 24 40 / .06); }',
+      '.auth-gate { --lp-cta: #1B64DA; --lp-cta-hover: #1552B8; --lp-on-cta: #FFFFFF; --lp-soft: #E8F1FE; --lp-soft-ink: #174EA6; --lp-free-bg: #E3F6EC; --lp-free-ink: #0B6B47; --lp-warm-bg: #FFF1DC; --lp-warm-ink: #9A4A0B; --lp-warm-border: rgb(240 150 60 / .30); --lp-ink-2: #3B4A5F; --lp-border: rgb(15 23 42 / .12); --lp-dot: rgb(15 23 42 / .20); --lp-hero-bg: linear-gradient(150deg, #FFF0D9 0%, #FFF8EE 40%, #EAF2FF 100%); --lp-hero-border: rgb(240 150 60 / .22); --lp-chip-bg: rgb(255 255 255 / .80); --lp-phone-a: #2A313E; --lp-phone-b: #0F131A; --lp-shadow: 0 1px 2px rgb(16 24 40 / .04), 0 10px 28px rgb(16 24 40 / .06); }',
       '@media (prefers-color-scheme: dark) {',
-      '  .auth-gate { --lp-cta: #2F7DF6; --lp-cta-hover: #4B90FF; --lp-on-cta: #FFFFFF; --lp-soft: #1E2B45; --lp-soft-ink: #A9CBFF; --lp-free-bg: #123326; --lp-free-ink: #6EE7B7; --lp-ink-2: #C3CDDC; --lp-border: rgb(255 255 255 / .14); --lp-shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 10px 28px rgb(0 0 0 / .28); }',
+      '  .auth-gate { --lp-cta: #2F7DF6; --lp-cta-hover: #4B90FF; --lp-on-cta: #FFFFFF; --lp-soft: #1E2B45; --lp-soft-ink: #A9CBFF; --lp-free-bg: #123326; --lp-free-ink: #6EE7B7; --lp-warm-bg: rgb(255 176 102 / .14); --lp-warm-ink: #FFD3A3; --lp-warm-border: rgb(255 176 102 / .28); --lp-ink-2: #C3CDDC; --lp-border: rgb(255 255 255 / .14); --lp-dot: rgb(255 255 255 / .26); --lp-hero-bg: linear-gradient(150deg, #2B2117 0%, #1C2230 55%, #16253D 100%); --lp-hero-border: rgb(255 255 255 / .10); --lp-chip-bg: rgb(255 255 255 / .08); --lp-phone-a: #323B4B; --lp-phone-b: #0B0E14; --lp-shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 10px 28px rgb(0 0 0 / .28); }',
       '}',
-      '.lp { max-width: 520px; margin: 0 auto; padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); color: var(--text); font-size: 16px; line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }',
-      '.lp-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 10px; }',
-      '.lp-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }',
-      '.lp-logo { width: 44px; height: 44px; flex: none; border-radius: 12px; display: block; box-shadow: 0 2px 8px rgb(0 0 0 / .18); }',
+      '.lp { max-width: 520px; margin: 0 auto; padding: calc(8px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); color: var(--text); font-size: 16px; line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }',
+      '.lp-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 8px; }',
+      '.lp-brand { display: flex; align-items: center; gap: 9px; min-width: 0; }',
+      '.lp-logo { width: 40px; height: 40px; flex: none; border-radius: 12px; display: block; box-shadow: 0 2px 8px rgb(0 0 0 / .18); }',
       '.lp-brand-text { min-width: 0; }',
-      '.lp-appname { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }',
-      '.lp-brand-sub { margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--quiet); line-height: 1.3; }',
-      '.lp-guide-top { min-height: 44px; padding: 0 14px; font-size: 13.5px; font-weight: 800; }',
-      '.lp-notice { margin: 0 0 10px; padding: 11px 13px; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--lp-border); font-size: 13.5px; font-weight: 700; line-height: 1.45; }',
+      '.lp-appname { font-size: 17.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }',
+      '.lp-brand-sub { margin-top: 1px; font-size: 11.5px; font-weight: 600; color: var(--quiet); line-height: 1.3; }',
+      '.lp-guide-top { min-height: 42px; padding: 0 13px; font-size: 13px; font-weight: 800; }',
+      '.lp-notice { margin: 0 0 8px; padding: 10px 13px; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--lp-border); font-size: 13.5px; font-weight: 700; line-height: 1.45; }',
       '.lp-notice.err { color: var(--red); }',
       '.lp-notice.ok { color: var(--green); }',
-      '.lp-hero { background: var(--card); border-radius: 24px; padding: 22px 18px 18px; box-shadow: var(--lp-shadow); }',
-      '.lp-title { margin: 0 0 8px; font-size: clamp(25px, 7.2vw, 30px); font-weight: 800; letter-spacing: -0.035em; line-height: 1.28; }',
-      '.lp-sub { margin: 0 0 14px; font-size: 15.5px; font-weight: 600; line-height: 1.55; color: var(--lp-ink-2); }',
-      '.lp-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }',
-      '.lp-badge { display: inline-flex; align-items: center; min-height: 34px; padding: 4px 12px; border-radius: 999px; font-size: 13.5px; font-weight: 800; line-height: 1.3; white-space: nowrap; }',
-      '.lp-badge-free { background: var(--lp-free-bg); color: var(--lp-free-ink); }',
-      '.lp-badge-price { background: var(--lp-soft); color: var(--lp-soft-ink); }',
-      '.lp-cta { width: 100%; min-height: 60px; padding: 12px 14px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 16px; background: var(--lp-cta); color: var(--lp-on-cta); font-size: 18.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; text-align: center; box-shadow: 0 8px 20px rgb(27 100 218 / .28); }',
+      /* 히어로 — 웜 크림·소프트 오렌지·블루 그라데이션 */
+      '.lp-hero { position: relative; overflow: hidden; background: var(--lp-hero-bg); border-radius: 24px; padding: 15px 16px 14px; box-shadow: var(--lp-shadow), inset 0 0 0 1px var(--lp-hero-border); }',
+      '.lp-hero::before { content: ""; position: absolute; right: -46px; top: -58px; width: 176px; height: 176px; border-radius: 50%; background: radial-gradient(circle, rgb(255 164 76 / .30) 0%, rgb(255 164 76 / 0) 70%); pointer-events: none; }',
+      '.lp-hero::after { content: ""; position: absolute; left: -50px; bottom: -70px; width: 190px; height: 190px; border-radius: 50%; background: radial-gradient(circle, rgb(49 130 246 / .16) 0%, rgb(49 130 246 / 0) 70%); pointer-events: none; }',
+      '.lp-hero > * { position: relative; z-index: 1; }',
+      '.lp-label { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 3px 11px 3px 8px; border-radius: 999px; background: var(--lp-warm-bg); color: var(--lp-warm-ink); box-shadow: inset 0 0 0 1px var(--lp-warm-border); font-size: 12.5px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; }',
+      '.lp-label-ic { font-size: 14px; line-height: 1; }',
+      '.lp-title { margin: 9px 0 6px; font-size: clamp(24px, 7vw, 29px); font-weight: 800; letter-spacing: -0.035em; line-height: 1.26; }',
+      '.lp-sub { margin: 0 0 11px; font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--lp-ink-2); }',
+      '.lp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }',
+      '.lp-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 3px 10px; border-radius: 999px; background: var(--lp-chip-bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--lp-border); font-size: 12.5px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.3; white-space: nowrap; }',
+      '.lp-cta { width: 100%; min-height: 56px; padding: 11px 14px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 16px; background: var(--lp-cta); color: var(--lp-on-cta); font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; text-align: center; box-shadow: 0 8px 20px rgb(27 100 218 / .28); }',
       '.lp-cta:hover { background: var(--lp-cta-hover); }',
       '.lp-cta:active { transform: scale(.98); }',
-      '.lp-secondary { width: 100%; min-height: 52px; margin-top: 8px; padding: 10px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 14px; background: var(--card); color: var(--text); font-size: 15.5px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.3; text-align: center; box-shadow: inset 0 0 0 1.5px var(--lp-border); }',
+      '.lp-secondary { width: 100%; min-height: 48px; margin-top: 8px; padding: 9px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 14px; background: var(--card); color: var(--text); font-size: 15px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.3; text-align: center; box-shadow: inset 0 0 0 1.5px var(--lp-border); }',
       '.lp-secondary:active { transform: scale(.98); }',
-      '.lp-cta:focus-visible, .lp-secondary:focus-visible, .lp-guide-top:focus-visible, .lp-guide-bottom:focus-visible, .lp-legal-link:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
-      '.lp-note { margin: 9px 0 0; text-align: center; font-size: 12.5px; font-weight: 600; color: var(--quiet); line-height: 1.4; }',
-      '.lp-features { margin-top: 18px; display: grid; gap: 14px; }',
-      '.lp-features-head { padding: 4px 4px 0; }',
-      '.lp-kicker { display: inline-block; padding: 4px 11px; border-radius: 999px; background: var(--lp-soft); color: var(--lp-soft-ink); font-size: 12.5px; font-weight: 800; line-height: 1.3; }',
-      '.lp-h2 { margin: 8px 0 0; font-size: 22px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.3; }',
-      '.lp-feature { background: var(--card); border-radius: 22px; padding: 18px 16px 14px; box-shadow: var(--lp-shadow); }',
-      '.lp-f-head { display: flex; align-items: center; gap: 10px; }',
-      '.lp-num { flex: none; width: 34px; height: 34px; border-radius: 12px; background: var(--lp-cta); color: var(--lp-on-cta); display: flex; align-items: center; justify-content: center; font-size: 16.5px; font-weight: 800; line-height: 1; }',
-      '.lp-f-title { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.3; }',
-      '.lp-desc { margin: 10px 0 0; font-size: 15.5px; font-weight: 600; line-height: 1.55; color: var(--lp-ink-2); }',
+      '.lp-cta:focus-visible, .lp-secondary:focus-visible, .lp-guide-top:focus-visible, .lp-guide-bottom:focus-visible, .lp-legal-link:focus-visible, .lp-car-btn:focus-visible, .lp-dot:focus-visible, .lp-carousel:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
+      '.lp-note { margin: 8px 0 0; text-align: center; font-size: 12px; font-weight: 600; color: var(--quiet); line-height: 1.4; text-wrap: balance; }',
+      /* 한눈에 공감되는 비교 포인트 3줄 */
+      '.lp-compare { margin-top: 10px; padding: 12px 14px 11px; border-radius: 20px; background: var(--card); box-shadow: var(--lp-shadow), inset 0 0 0 1px var(--lp-border); }',
+      '.lp-compare-title { margin: 0 0 7px; font-size: 14.5px; font-weight: 800; letter-spacing: -0.02em; color: var(--lp-ink-2); }',
+      '.lp-compare-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }',
+      '.lp-compare-list li { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; font-weight: 600; line-height: 1.42; }',
+      '.lp-cmp-ic { flex: none; width: 26px; height: 26px; margin-top: -1px; border-radius: 9px; background: var(--fill); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; }',
+      '.lp-cmp-txt { min-width: 0; }',
+      '.lp-cmp-old { color: var(--quiet); }',
+      '.lp-cmp-arrow { color: var(--faint); font-weight: 800; padding: 0 2px; }',
+      '.lp-cmp-new { color: var(--lp-soft-ink); font-weight: 800; }',
+      /* 기능 소개 — 가로 스와이프 캐러셀 */
+      '.lp-features { margin-top: 14px; }',
+      '.lp-features-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; flex-wrap: wrap; padding: 0 3px; margin-bottom: 8px; }',
+      '.lp-h2 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.3; }',
+      '.lp-swipe-hint { font-size: 12px; font-weight: 700; color: var(--lp-soft-ink); white-space: nowrap; }',
+      '.lp-carousel { --lp-vw: min(100vw, 520px); --lp-slide-w: calc(var(--lp-vw) * .88); display: flex; align-items: stretch; gap: 8px; margin-left: calc(-14px - env(safe-area-inset-left)); margin-right: calc(-14px - env(safe-area-inset-right)); padding: 4px calc(var(--lp-vw) * .06) 16px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; -ms-overflow-style: none; }',
+      '.lp-carousel::-webkit-scrollbar { display: none; }',
+      '.lp-slide { flex: 0 0 var(--lp-slide-w); min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; display: flex; flex-direction: column; }',
+      '.lp-feature { background: var(--card); border-radius: 22px; padding: 15px 15px 14px; box-shadow: var(--lp-shadow), inset 0 0 0 1px var(--lp-border); }',
+      '.lp-slide[data-i="0"] { --lp-acc: #EE7B1A; }',
+      '.lp-slide[data-i="1"] { --lp-acc: #2E7CF0; }',
+      '.lp-slide[data-i="2"] { --lp-acc: #0E9F6E; }',
+      '.lp-slide[data-i="3"] { --lp-acc: #C2468E; }',
+      '.lp-f-head { display: flex; align-items: center; gap: 9px; }',
+      '.lp-num { flex: none; min-width: 42px; height: 34px; padding: 0 7px; border-radius: 12px; background: var(--lp-acc, var(--lp-cta)); color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 14.5px; font-weight: 800; letter-spacing: .02em; line-height: 1; box-shadow: 0 4px 10px rgb(15 23 42 / .14); }',
+      '.lp-f-title { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.28; }',
+      '.lp-desc { margin: 9px 0 0; font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--lp-ink-2); }',
       '.lp-desc b { color: var(--text); font-weight: 800; }',
-      '.lp-points { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }',
-      '.lp-points li { position: relative; padding-left: 20px; font-size: 14.5px; font-weight: 600; line-height: 1.5; color: var(--text); }',
-      '.lp-points li::before { content: ""; position: absolute; left: 4px; top: .52em; width: 7px; height: 7px; border-radius: 50%; background: var(--lp-cta); }',
+      '.lp-points { list-style: none; margin: 9px 0 12px; padding: 0; display: grid; gap: 4px; }',
+      '.lp-points li { position: relative; padding-left: 17px; font-size: 13.5px; font-weight: 600; line-height: 1.45; color: var(--text); }',
+      '.lp-points li::before { content: ""; position: absolute; left: 3px; top: .55em; width: 6px; height: 6px; border-radius: 50%; background: var(--lp-acc, var(--lp-cta)); }',
       '.lp-points b { font-weight: 800; }',
-      '.lp-shot { margin: 14px 0 0; padding: 0; }',
-      '.lp-shot img { display: block; width: 100%; max-width: 318px; height: auto; margin: 0 auto; border-radius: 16px; box-shadow: 0 2px 10px rgb(15 23 42 / .10), 0 0 0 1px var(--lp-border); background: var(--fill); }',
-      '.lp-shot figcaption { margin-top: 7px; text-align: center; font-size: 12px; font-weight: 600; color: var(--quiet); line-height: 1.4; }',
+      '.lp-shot { margin: auto 0 0; padding: 0; height: 268px; display: flex; align-items: flex-end; justify-content: center; }',
+      '.lp-phone { padding: 6px; border-radius: 24px; background: linear-gradient(180deg, var(--lp-phone-a), var(--lp-phone-b)); box-shadow: 0 10px 22px rgb(15 23 42 / .18), inset 0 0 0 1px rgb(255 255 255 / .07); }',
+      '.lp-phone img { display: block; height: 256px; width: auto; max-width: 100%; border-radius: 18px; background: var(--fill); }',
+      '.lp-car-nav { display: flex; align-items: center; justify-content: center; gap: 4px; }',
+      '.lp-car-btn { width: 44px; height: 44px; padding: 0 0 3px; border: 0; border-radius: 50%; background: var(--card); color: var(--text); font-size: 26px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1.5px var(--lp-border), 0 2px 8px rgb(16 24 40 / .07); }',
+      '.lp-car-btn:active { transform: scale(.94); }',
+      '.lp-car-btn:disabled { opacity: .32; box-shadow: inset 0 0 0 1.5px var(--lp-border); }',
+      '.lp-dots { display: flex; align-items: center; justify-content: center; }',
+      '.lp-dot { width: 26px; height: 44px; padding: 0; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; }',
+      '.lp-dot span { display: block; width: 8px; height: 8px; border-radius: 999px; background: var(--lp-dot); transition: width .18s ease, background .18s ease; }',
+      '.lp-dot[aria-current="true"] span { width: 22px; background: var(--lp-cta); }',
+      '.lp-car-count { min-width: 42px; text-align: center; font-size: 13.5px; font-weight: 800; color: var(--lp-ink-2); font-variant-numeric: tabular-nums; }',
       '.lp-disclaimer { margin: 2px 6px 0; text-align: center; font-size: 12px; font-weight: 600; color: var(--quiet); line-height: 1.5; }',
-      '.lp-final { margin-top: 14px; padding: 22px 18px 18px; border-radius: 24px; background: var(--card); box-shadow: var(--lp-shadow); text-align: center; }',
-      '.lp-final-title { margin: 0 0 6px; font-size: 22px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.3; }',
-      '.lp-final-desc { margin: 0 0 14px; font-size: 14.5px; font-weight: 600; line-height: 1.55; color: var(--lp-ink-2); }',
-      '.lp-guide-bottom { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; margin-top: 4px; padding: 0 12px; color: var(--lp-soft-ink); font-size: 14.5px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }',
+      /* 하단 요금·신뢰 요약 카드 + 마무리 CTA */
+      '.lp-final { margin-top: 12px; padding: 16px 16px 12px; border-radius: 24px; background: var(--card); box-shadow: var(--lp-shadow), inset 0 0 0 1px var(--lp-border); text-align: center; }',
+      '.lp-final-title { margin: 0 0 10px; font-size: 19px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.3; }',
+      '.lp-plan { display: grid; gap: 6px; margin: 0 0 10px; text-align: left; }',
+      '.lp-plan-row { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 14px; background: var(--fill); }',
+      '.lp-plan-row.free { background: var(--lp-free-bg); }',
+      '.lp-plan-row.paid { background: var(--lp-soft); }',
+      '.lp-plan-tag { flex: none; min-width: 42px; min-height: 26px; padding: 2px 9px; border-radius: 999px; background: #0E8A5F; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; }',
+      '.lp-plan-row.paid .lp-plan-tag { background: #1B64DA; }',
+      '.lp-plan-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 7px; min-width: 0; }',
+      '.lp-plan-main b { font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.35; }',
+      '.lp-plan-main span { font-size: 12.5px; font-weight: 700; color: var(--lp-ink-2); }',
+      '.lp-assure { margin: 0 0 11px; padding: 8px 10px; border-radius: 12px; background: var(--fill); font-size: 12.5px; font-weight: 600; color: var(--lp-ink-2); line-height: 1.45; }',
+      '.lp-guide-bottom { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; margin-top: 2px; padding: 0 10px; color: var(--lp-soft-ink); font-size: 14px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }',
 
       '@media (min-width: 560px) {',
       '  .auth-card { padding: 28px 24px 24px; }',
@@ -719,34 +761,96 @@
     showGate(nextView);
   }
 
-  function lpAuthBtn(primary, action) {
+  function lpAuthBtn(primary, action, text) {
     return mkBtn(
-      primary ? '30일 무료 체험 시작하기' : '이미 계정이 있어요 (로그인)',
+      text || (primary ? '30일 무료 체험 시작하기' : '이미 계정이 있어요 (로그인)'),
       primary ? 'lp-cta' : 'lp-secondary',
       function () { lpOpenAuth(primary ? 'signup' : 'login'); },
       { 'data-action': action }
     );
   }
 
-  function lpFeature(num, title, descParts, points, shot) {
-    var art = mk('article', 'lp-feature');
+  // 기능 소개 카드 4장 — 가로 스와이프 캐러셀 (100% 가상 샘플 '한빛 아파트')
+  var LP_FEATURES = [
+    {
+      title: '퍼센테이지(%) 현장별 조절',
+      desc: ['현장마다 다른 천장·벽 비율을 숫자만 바꾸면 돼요. 한쪽을 고치면 다른 쪽이 ', { t: '100%에 맞춰 저절로', b: true }, ' 바뀝니다.'],
+      points: [
+        ['천장 ', { t: '37%', b: true }, ' / 벽 ', { t: '63%', b: true }],
+        ['방천장 ', { t: '60%', b: true }, ' / 거실천장 ', { t: '40%', b: true }],
+        ['방정배 ', { t: '0%', b: true }, ' / 거실정배 ', { t: '100%', b: true }],
+        ['텍스 기본 ', { t: '10%', b: true }, ' — 전체 원 총공사비 기준, 직접 작업·외주(제외) 자유 조절']
+      ],
+      shot: {
+        src: './landing/feature-rates.webp', w: 708, h: 1136,
+        alt: '현장 탭의 비율·텍스 상세 설정 화면: 천장 37%, 벽 63%, 방천장 60%, 거실천장 40%, 텍스 10%(전체 원 총공사비), 방정배 0%, 거실정배 100%'
+      }
+    },
+    {
+      title: '매일 작업진행도',
+      desc: ['오늘 몇 세대 했는지 ', { t: '세대 수만 누르면', b: true }, ' 진행률(%)과 오늘 순수익이 바로 나와요.'],
+      points: [
+        ['오늘 작업 세대 · 진행률(%) · 오늘 순수익'],
+        ['방천장 · 거실천장 · 정배 · 텍스 공정별로 체크'],
+        ['오늘 순수익 = 오늘 작업금액 − 오늘 지출']
+      ],
+      shot: {
+        src: './landing/feature-daily.webp', w: 756, h: 1052,
+        alt: '매일 탭 화면: 오늘 기성 1,469,600원, 오늘 지출 642,000원, 오늘 순수익 827,600원과 현장 누적 진행도 62.4%'
+      }
+    },
+    {
+      title: '직원공수',
+      desc: ['기사님마다 출근 공수만 누르면 ', { t: '일당·지급액·중간정산', b: true }, '까지 저절로 정리돼요.'],
+      points: [
+        ['1공 · 반공(0.5공) · 미출근 선택, 공수 직접 입력'],
+        ['기사별 공수 · 일당 · 지급액 자동 계산'],
+        ['중간정산 입금 내역과 남은 잔금까지 한눈에']
+      ],
+      shot: {
+        src: './landing/feature-staff.webp', w: 756, h: 944,
+        alt: '정산 탭 화면: 김기사 14공 3,920,000원, 박기사 13.5공 3,375,000원, 이기사 11.5공 1,725,000원, 전체 인건비 9,020,000원, 중간정산 내역'
+      }
+    },
+    {
+      title: '밥값(식대)·경비',
+      desc: ['그날 쓴 밥값과 기타 경비를 적으면 ', { t: '내 순수익에서 저절로 빠져요.', b: true }],
+      points: [
+        ['날짜별 식대 · 기타경비 기록'],
+        ['오늘 지출과 정산서에 자동 반영'],
+        ['순수익 자동 차감 — 남는 돈이 바로 보여요']
+      ],
+      shot: {
+        src: './landing/feature-expense.webp', w: 756, h: 824,
+        alt: '매일 탭 식대·기타 지출 화면: 식대 25,000원 입력, 기타경비 커피·음료 12,000원 목록과 추가 입력 칸'
+      }
+    }
+  ];
+
+  function lpFeature(idx, f, total) {
+    var art = mk('article', 'lp-slide lp-feature');
+    art.setAttribute('data-i', String(idx));
+    art.setAttribute('role', 'group');
+    art.setAttribute('aria-roledescription', 'slide');
+    art.setAttribute('aria-label', (idx + 1) + ' / ' + total);
     var head = mk('div', 'lp-f-head');
-    head.appendChild(mk('span', 'lp-num', String(num)));
-    head.appendChild(mk('h3', 'lp-f-title', title));
+    head.appendChild(mk('span', 'lp-num', '0' + (idx + 1)));
+    head.appendChild(mk('h3', 'lp-f-title', f.title));
     art.appendChild(head);
-    art.appendChild(lpRichLine('p', 'lp-desc', descParts));
+    art.appendChild(lpRichLine('p', 'lp-desc', f.desc));
     var ul = mk('ul', 'lp-points');
-    for (var i = 0; i < points.length; i++) ul.appendChild(lpRichLine('li', null, points[i]));
+    for (var i = 0; i < f.points.length; i++) ul.appendChild(lpRichLine('li', null, f.points[i]));
     art.appendChild(ul);
     var fig = mk('figure', 'lp-shot');
+    var phone = mk('div', 'lp-phone');
     var img = doc.createElement('img');
-    img.src = shot.src;
-    img.alt = shot.alt;
-    img.width = shot.w;
-    img.height = shot.h;
+    img.src = f.shot.src;
+    img.alt = f.shot.alt;
+    img.width = f.shot.w;
+    img.height = f.shot.h;
     img.decoding = 'async';
-    fig.appendChild(img);
-    fig.appendChild(mk('figcaption', null, shot.caption));
+    phone.appendChild(img);
+    fig.appendChild(phone);
     art.appendChild(fig);
     return art;
   }
@@ -759,8 +863,8 @@
     var logo = doc.createElement('img');
     logo.className = 'lp-logo';
     logo.src = './icon-192.png';
-    logo.width = 44;
-    logo.height = 44;
+    logo.width = 40;
+    logo.height = 40;
     logo.alt = '정배솔 로고';
     brand.appendChild(logo);
     var bt = mk('div', 'lp-brand-text');
@@ -779,109 +883,257 @@
       lp.appendChild(mk('p', 'lp-notice' + (app.gateNoticeKind ? ' ' + app.gateNoticeKind : ''), app.gateNotice));
     }
 
+    // 1) 히어로 — 웜 그라데이션 카드
     var hero = mk('section', 'lp-hero');
     hero.setAttribute('aria-label', '도배 현장 정산장 소개');
+    var label = mk('span', 'lp-label');
+    label.appendChild(mk('span', 'lp-label-ic', '🧱'));
+    label.appendChild(mk('span', null, '신축현장 도배 반장님 전용'));
+    hero.appendChild(label);
     hero.appendChild(mk('h1', 'lp-title', '신축현장 도배 정산, 하루 10초면 끝!'));
     hero.appendChild(mk('p', 'lp-sub', '평형별 퍼센트, 직원 공수, 밥값·경비까지 넣으면 오늘 순수익이 저절로 계산돼요.'));
-    var badges = mk('div', 'lp-badges');
-    badges.appendChild(mk('span', 'lp-badge lp-badge-free', '1개월 무료 체험'));
-    badges.appendChild(mk('span', 'lp-badge lp-badge-price', '연 20,000원 · 월 약 1,660원'));
-    hero.appendChild(badges);
+    var chips = mk('div', 'lp-chips');
+    chips.appendChild(mk('span', 'lp-chip', '📱 폰으로 바로'));
+    chips.appendChild(mk('span', 'lp-chip', '☁️ 클라우드 자동저장'));
+    chips.appendChild(mk('span', 'lp-chip', '🆓 30일 무료'));
+    hero.appendChild(chips);
     hero.appendChild(lpAuthBtn(true, 'start-signup'));
     hero.appendChild(lpAuthBtn(false, 'start-login'));
-    hero.appendChild(mk('p', 'lp-note', '가입 즉시 30일 무료 · 30일 뒤 자동 결제 없음'));
+    hero.appendChild(mk('p', 'lp-note', '가입 즉시 30일 무료 · 이후 연 20,000원(월 약 1,667원) · 자동 결제 없음'));
     lp.appendChild(hero);
 
+    // 2) 한눈에 공감되는 비교 포인트 3줄
+    var cmp = mk('section', 'lp-compare');
+    cmp.setAttribute('aria-labelledby', 'lpCompareTitle');
+    var cmpTitle = mk('h2', 'lp-compare-title', '이런 게 편해져요');
+    cmpTitle.id = 'lpCompareTitle';
+    cmp.appendChild(cmpTitle);
+    var cmpList = mk('ul', 'lp-compare-list');
+    var CMP = [
+      ['📒', '수첩·카톡 흩어진 공수·밥값', '현장별 자동 합산'],
+      ['🧮', '천장·벽·텍스 % 계산기', '비율 한 번 설정 끝'],
+      ['💰', '헷갈리는 중간정산·잔금', '남은 잔금·순수익 즉시 표시']
+    ];
+    for (var c = 0; c < CMP.length; c++) {
+      var li = mk('li');
+      var ic = mk('span', 'lp-cmp-ic', CMP[c][0]);
+      ic.setAttribute('aria-hidden', 'true');
+      li.appendChild(ic);
+      var tx = mk('span', 'lp-cmp-txt');
+      tx.appendChild(mk('span', 'lp-cmp-old', CMP[c][1]));
+      tx.appendChild(mk('span', 'lp-cmp-arrow', ' → '));
+      tx.appendChild(mk('b', 'lp-cmp-new', CMP[c][2]));
+      li.appendChild(tx);
+      cmpList.appendChild(li);
+    }
+    cmp.appendChild(cmpList);
+    lp.appendChild(cmp);
+
+    // 3) 기능 소개 — 가로 스와이프 캐러셀
     var features = mk('section', 'lp-features');
     features.setAttribute('aria-labelledby', 'lpFeaturesTitle');
     var fhead = mk('div', 'lp-features-head');
-    fhead.appendChild(mk('span', 'lp-kicker', '한눈에 미리보기'));
     var fh2 = mk('h2', 'lp-h2', '현장 정산에 꼭 필요한 4가지');
     fh2.id = 'lpFeaturesTitle';
     fhead.appendChild(fh2);
+    var hint = mk('span', 'lp-swipe-hint', '옆으로 넘겨 보세요 ›');
+    hint.setAttribute('aria-hidden', 'true');
+    fhead.appendChild(hint);
     features.appendChild(fhead);
 
-    features.appendChild(lpFeature(
-      1,
-      '퍼센테이지(%) 현장별 조절',
-      ['현장마다 다른 천장·벽 비율을 숫자만 바꾸면 돼요. 한쪽을 고치면 다른 쪽이 ', { t: '100%에 맞춰 저절로', b: true }, ' 바뀝니다.'],
-      [
-        ['천장 ', { t: '37%', b: true }, ' / 벽 ', { t: '63%', b: true }],
-        ['방천장 ', { t: '60%', b: true }, ' / 거실천장 ', { t: '40%', b: true }],
-        ['방정배 ', { t: '0%', b: true }, ' / 거실정배 ', { t: '100%', b: true }],
-        ['텍스 기본 ', { t: '10%', b: true }, ' — 전체 원 총공사비 기준, 직접 작업·외주(제외) 자유 조절']
-      ],
-      {
-        src: './landing/feature-rates.webp', w: 708, h: 1136,
-        alt: '현장 탭의 비율·텍스 상세 설정 화면: 천장 37%, 벽 63%, 방천장 60%, 거실천장 40%, 텍스 10%(전체 원 총공사비), 방정배 0%, 거실정배 100%',
-        caption: '실제 화면 예시 · 가상의 한빛 아파트'
-      }
-    ));
-    features.appendChild(lpFeature(
-      2,
-      '매일 작업진행도',
-      ['오늘 몇 세대 했는지 ', { t: '세대 수만 누르면', b: true }, ' 진행률(%)과 오늘 순수익이 바로 나와요.'],
-      [
-        ['오늘 작업 세대 · 진행률(%) · 오늘 순수익'],
-        ['방천장 · 거실천장 · 정배 · 텍스 공정별로 체크'],
-        ['오늘 순수익 = 오늘 작업금액 − 오늘 지출']
-      ],
-      {
-        src: './landing/feature-daily.webp', w: 756, h: 1052,
-        alt: '매일 탭 화면: 오늘 기성 1,469,600원, 오늘 지출 642,000원, 오늘 순수익 827,600원과 현장 누적 진행도 62.4%',
-        caption: '실제 화면 예시 · 가상의 한빛 아파트'
-      }
-    ));
-    features.appendChild(lpFeature(
-      3,
-      '직원공수',
-      ['기사님마다 출근 공수만 누르면 ', { t: '일당·지급액·중간정산', b: true }, '까지 저절로 정리돼요.'],
-      [
-        ['1공 · 반공(0.5공) · 미출근 선택, 공수 직접 입력'],
-        ['기사별 공수 · 일당 · 지급액 자동 계산'],
-        ['중간정산 입금 내역과 남은 잔금까지 한눈에']
-      ],
-      {
-        src: './landing/feature-staff.webp', w: 756, h: 944,
-        alt: '정산 탭 화면: 김기사 14공 3,920,000원, 박기사 13.5공 3,375,000원, 이기사 11.5공 1,725,000원, 전체 인건비 9,020,000원, 중간정산 내역',
-        caption: '실제 화면 예시 · 가상의 한빛 아파트'
-      }
-    ));
-    features.appendChild(lpFeature(
-      4,
-      '밥값(식대)·경비',
-      ['그날 쓴 밥값과 기타 경비를 적으면 ', { t: '내 순수익에서 저절로 빠져요.', b: true }],
-      [
-        ['날짜별 식대 · 기타경비 기록'],
-        ['오늘 지출과 정산서에 자동 반영'],
-        ['순수익 자동 차감 — 남는 돈이 바로 보여요']
-      ],
-      {
-        src: './landing/feature-expense.webp', w: 756, h: 824,
-        alt: '매일 탭 식대·기타 지출 화면: 식대 25,000원 입력, 기타경비 커피·음료 12,000원 목록과 추가 입력 칸',
-        caption: '실제 화면 예시 · 가상의 한빛 아파트'
-      }
-    ));
+    var N = LP_FEATURES.length;
+    var scroller = mk('div', 'lp-carousel');
+    scroller.id = 'lpCarousel';
+    scroller.setAttribute('role', 'group');
+    scroller.setAttribute('aria-roledescription', 'carousel');
+    scroller.setAttribute('aria-label', '기능 소개 카드 ' + N + '장. 좌우로 넘겨서 볼 수 있어요.');
+    scroller.setAttribute('tabindex', '0');
+    var slides = [];
+    for (var i = 0; i < N; i++) {
+      var sl = lpFeature(i, LP_FEATURES[i], N);
+      slides.push(sl);
+      scroller.appendChild(sl);
+    }
+    features.appendChild(scroller);
+
+    var active = 0;
+    var lockUntil = 0;
+    var rafTimer = null;
+    var settleTimer = null;
+    var dots = [];
+
+    var nav = mk('div', 'lp-car-nav');
+    var prevBtn = mkBtn('‹', 'lp-car-btn lp-car-prev', function () { goTo(active - 1); }, { 'data-action': 'carousel-prev', 'aria-label': '이전 기능 카드' });
+    prevBtn.id = 'lpCarPrev';
+    var dotsWrap = mk('div', 'lp-dots');
+    dotsWrap.setAttribute('role', 'group');
+    dotsWrap.setAttribute('aria-label', '카드 번호 선택');
+    for (var d = 0; d < N; d++) {
+      (function (di) {
+        var b = mkBtn('', 'lp-dot', function () { goTo(di); }, { 'data-action': 'carousel-dot', 'data-index': String(di), 'aria-label': (di + 1) + '번 카드 보기' });
+        b.appendChild(mk('span', null, ''));
+        dots.push(b);
+        dotsWrap.appendChild(b);
+      })(d);
+    }
+    var count = mk('span', 'lp-car-count', '1 / ' + N);
+    count.id = 'lpCarCount';
+    count.setAttribute('aria-live', 'polite');
+    var nextBtn = mkBtn('›', 'lp-car-btn lp-car-next', function () { goTo(active + 1); }, { 'data-action': 'carousel-next', 'aria-label': '다음 기능 카드' });
+    nextBtn.id = 'lpCarNext';
+    nav.appendChild(prevBtn);
+    nav.appendChild(dotsWrap);
+    nav.appendChild(count);
+    nav.appendChild(nextBtn);
+    features.appendChild(nav);
+    features.appendChild(mk('p', 'lp-disclaimer', "※ 화면은 가상 현장 '한빛 아파트' 예시예요"));
     lp.appendChild(features);
 
-    lp.appendChild(mk('p', 'lp-disclaimer', '화면 예시는 모두 가상의 샘플(한빛 아파트 · 김기사·박기사·이기사)이며 실제 현장 정보와 관계없어요.'));
-
+    // 4) 하단 요금·신뢰 요약 카드 + 마무리 CTA
     var fin = mk('section', 'lp-final');
-    fin.appendChild(mk('h2', 'lp-final-title', '지금 무료로 시작해 보세요'));
-    fin.appendChild(mk('p', 'lp-final-desc', '1개월 무료 체험 · 연 20,000원 (월 약 1,660원) · 30일 뒤 자동 결제 없음'));
+    fin.setAttribute('aria-labelledby', 'lpFinalTitle');
+    var finTitle = mk('h2', 'lp-final-title', '부담 없이 시작해 보세요');
+    finTitle.id = 'lpFinalTitle';
+    fin.appendChild(finTitle);
+    var plan = mk('div', 'lp-plan');
+    var row1 = mk('div', 'lp-plan-row free');
+    row1.appendChild(mk('span', 'lp-plan-tag', '✓'));
+    var row1Main = mk('span', 'lp-plan-main');
+    row1Main.appendChild(mk('b', null, '30일 무료 체험'));
+    row1Main.appendChild(mk('span', null, '(카드 등록 없음)'));
+    row1.appendChild(row1Main);
+    plan.appendChild(row1);
+    var row2 = mk('div', 'lp-plan-row paid');
+    row2.appendChild(mk('span', 'lp-plan-tag', '이후'));
+    var row2Main = mk('span', 'lp-plan-main');
+    row2Main.appendChild(mk('b', null, '연 20,000원'));
+    row2Main.appendChild(mk('span', null, '(월 약 1,667원)'));
+    row2.appendChild(row2Main);
+    plan.appendChild(row2);
+    fin.appendChild(plan);
+    fin.appendChild(mk('p', 'lp-assure', '가입 이메일로 언제든 기기 바꿔 이어 쓰기 · 어려운 건 큰 글씨 사용법 참고'));
     fin.appendChild(lpAuthBtn(true, 'start-signup-bottom'));
     fin.appendChild(lpAuthBtn(false, 'start-login-bottom'));
-    var guideBottom = mk('a', 'lp-guide-bottom', '? 사용법 보기 (큰 글씨 쉬운 사용법)');
+    var guideBottom = mk('a', 'lp-guide-bottom', '? 큰 글씨 쉬운 사용법 보기');
     guideBottom.href = './guide.html';
     guideBottom.setAttribute('data-action', 'guide-top');
     fin.appendChild(guideBottom);
     lp.appendChild(fin);
 
     gateBody.appendChild(lp);
+
+    // ---- 캐러셀 동작: 손가락 스와이프(네이티브 스크롤+스냅) · 점 · 화살표 · 스크롤 실시간 동기화 ----
+    function centerOf(i) {
+      var sr = scroller.getBoundingClientRect();
+      var r = slides[i].getBoundingClientRect();
+      return scroller.scrollLeft + (r.left - sr.left) + r.width / 2;
+    }
+    function targetFor(i) {
+      var sr = scroller.getBoundingClientRect();
+      var r = slides[i].getBoundingClientRect();
+      var left = scroller.scrollLeft + (r.left - sr.left);
+      var max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+      var t = left - (scroller.clientWidth - r.width) / 2;
+      return Math.max(0, Math.min(max, Math.round(t)));
+    }
+    function prefersReduced() {
+      try { return !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
+    }
+    function setActive(i) {
+      active = Math.max(0, Math.min(N - 1, i));
+      for (var k = 0; k < N; k++) {
+        if (dots[k]) {
+          if (k === active) dots[k].setAttribute('aria-current', 'true');
+          else dots[k].removeAttribute('aria-current');
+        }
+      }
+      count.textContent = (active + 1) + ' / ' + N;
+      prevBtn.disabled = active <= 0;
+      nextBtn.disabled = active >= N - 1;
+    }
+    function syncFromScroll() {
+      if (!scroller.isConnected) return;
+      var mid = scroller.scrollLeft + scroller.clientWidth / 2;
+      var best = 0;
+      var bestD = Infinity;
+      for (var k = 0; k < N; k++) {
+        var dd = Math.abs(centerOf(k) - mid);
+        if (dd < bestD) { bestD = dd; best = k; }
+      }
+      if (best !== active) setActive(best);
+      else if (prevBtn.disabled !== (active <= 0) || nextBtn.disabled !== (active >= N - 1)) setActive(active);
+    }
+    function goTo(i, instant) {
+      if (!scroller.isConnected) return;
+      var idx = Math.max(0, Math.min(N - 1, i));
+      setActive(idx);
+      var t = targetFor(idx);
+      var smooth = !instant && !prefersReduced();
+      lockUntil = Date.now() + 600;
+      try {
+        if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ left: t, top: 0, behavior: smooth ? 'smooth' : 'auto' });
+        else scroller.scrollLeft = t;
+      } catch (e) {
+        scroller.scrollLeft = t;
+      }
+      if (settleTimer) clearTimeout(settleTimer);
+      settleTimer = setTimeout(function () {
+        settleTimer = null;
+        if (!scroller.isConnected) return;
+        lockUntil = 0;
+        syncFromScroll();
+      }, smooth ? 620 : 40);
+    }
+    function onScroll() {
+      if (Date.now() < lockUntil) return;
+      if (rafTimer) return;
+      rafTimer = setTimeout(function () {
+        rafTimer = null;
+        syncFromScroll();
+      }, 50);
+    }
+    function unlock() { lockUntil = 0; }
+
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    scroller.addEventListener('touchstart', unlock, { passive: true });
+    scroller.addEventListener('wheel', unlock, { passive: true });
+    scroller.addEventListener('scrollend', function () {
+      if (!scroller.isConnected) return;
+      lockUntil = 0;
+      syncFromScroll();
+    });
+    scroller.addEventListener('keydown', function (ev) {
+      if (!ev) return;
+      if (ev.key === 'ArrowRight') { ev.preventDefault(); goTo(active + 1); }
+      else if (ev.key === 'ArrowLeft') { ev.preventDefault(); goTo(active - 1); }
+    });
+    var resizeHandler = function () {
+      if (!scroller.isConnected) return;
+      scroller.scrollLeft = targetFor(active);
+    };
+    if (win.addEventListener) win.addEventListener('resize', resizeHandler);
+
+    if (lpCarCleanup) { try { lpCarCleanup(); } catch (e) {} lpCarCleanup = null; }
+    lpCarCleanup = function () {
+      try { if (win.removeEventListener) win.removeEventListener('resize', resizeHandler); } catch (e) {}
+      if (settleTimer) { clearTimeout(settleTimer); settleTimer = null; }
+      if (rafTimer) { clearTimeout(rafTimer); rafTimer = null; }
+      try {
+        if (scroller.removeEventListener) {
+          scroller.removeEventListener('scroll', onScroll);
+          scroller.removeEventListener('touchstart', unlock);
+          scroller.removeEventListener('wheel', unlock);
+        }
+      } catch (e) {}
+    };
+
+    setActive(0);
+    scroller.scrollLeft = targetFor(0);
   }
 
   function renderGate() {
     if (!gateBody) return;
+    if (lpCarCleanup) { try { lpCarCleanup(); } catch (e) {} lpCarCleanup = null; }
     clearNode(gateBody);
     var v = app.view;
     if (gateBackBtn) gateBackBtn.hidden = !(v === 'login' || v === 'signup');
