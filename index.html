@@ -263,6 +263,20 @@ input { font: inherit; }
   color: rgb(255 255 255 / .65);
 }
 .hero-break-v { color: #FFFFFF; font-weight: 700; }
+.hero-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgb(255 255 255 / .62);
+}
+.hero-expect {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgb(255 255 255 / .10);
+  font-size: 12px;
+  color: rgb(255 255 255 / .68);
+}
+.hero-expect-v { color: #FFFFFF; font-weight: 700; }
 
 /* dots */
 .dot {
@@ -2100,6 +2114,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       <section class="hero" aria-label="정산 요약">
         <div class="hero-label" id="heroLabel">이번 달 내 순수익</div>
         <div class="hero-total"><span id="sumNet">0</span><span class="hero-unit">원</span></div>
+        <div class="hero-sub" id="sumNetSub">이 달 작업금액 − 이 달 지출</div>
         <div class="hero-grid">
           <div class="hero-stat">
             <div class="hero-k">총공사비</div>
@@ -2123,6 +2138,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
           <span>식대 <span class="hero-break-v" id="sumMeal">0</span>원</span>
           <span>기타 <span class="hero-break-v" id="sumEtc">0</span>원</span>
         </div>
+        <div class="hero-expect" id="sumExpect">예상 순수익 (총공사비 − 총지출) <span class="hero-expect-v" id="sumExpectV">0원</span></div>
       </section>
 
       <section class="card month-card" aria-label="기간 선택">
@@ -4616,6 +4632,31 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     return n;
   }
 
+  // 메인 종합 카드 큰 '내 순수익'용 기간별 작업금액·지출 합계.
+  //  · prefix = 'YYYY-MM'이면 그 달에 기록된 일일 작업금액(기성) − 그 달 지출(인건비 + 식대 + 기타)
+  //  · prefix = null이면 모든 현장의 누적 작업금액 − 총지출 (매일 탭 '현재 순수익' = siteTotals().nowNet과 같은 기준)
+  function periodDailyTotals(prefix) {
+    var work = 0, labor = 0, meal = 0, etc = 0;
+    for (var id in state.sites) {
+      if (!Object.prototype.hasOwnProperty.call(state.sites, id)) continue;
+      var site = state.sites[id];
+      if (!site || !site.daily) continue;
+      for (var d in site.daily) {
+        if (!Object.prototype.hasOwnProperty.call(site.daily, d)) continue;
+        if (!isValidDate(d)) continue;
+        if (prefix && d.slice(0, 7) !== prefix) continue;
+        if (!site.daily[d]) continue;
+        work += dayWorkAmount(site, d);
+        var ds = dayStats(site, d);
+        labor += ds.labor;
+        meal += ds.meal;
+        etc += ds.etc;
+      }
+    }
+    var expense = labor + meal + etc;
+    return { work: work, labor: labor, meal: meal, etc: etc, expense: expense, net: work - expense };
+  }
+
   // ---- renders: main ----
   function renderSummary() {
     var list = scopedSites();
@@ -4630,10 +4671,16 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       unpaid += t.remaining;
     }
     var expense = labor + meal + etc;
-    var net = contract - expense;
+    // 큰 '내 순수익'은 매일 탭 '현재 순수익'(누적 작업금액 − 지출)과 같은 기준으로 집계한다.
+    var period = periodDailyTotals(state.scope === 'all' ? null : monthPrefix());
+    var net = period.net;
+    // 기존 총공사비 기준 예상 순수익은 정보 손실이 없도록 작은 한 줄로 함께 남긴다.
+    var expectNet = contract - expense;
     var scopeText = state.scope === 'all' ? '전체 기간' : state.viewYear + '년 ' + (state.viewMonth + 1) + '월';
     $('heroLabel').textContent = scopeText + ' 내 순수익';
     $('sumNet').textContent = fmtNum(net);
+    if ($('sumNetSub')) $('sumNetSub').textContent = state.scope === 'all' ? '누적 작업금액 − 총지출' : '이 달 작업금액 − 이 달 지출';
+    if ($('sumExpectV')) $('sumExpectV').textContent = fmtWon(expectNet);
     $('sumContract').textContent = fmtNum(contract);
     $('sumExpense').textContent = fmtNum(expense);
     $('sumUnpaid').textContent = fmtNum(unpaid);
