@@ -157,7 +157,7 @@
     session: null,
     user: null,
     profile: null,
-    view: 'loading',          // loading | login | signup | confirm | pending | expired | suspended | app | noprofile | error | loaderror
+    view: 'loading',          // loading | landing | login | signup | confirm | pending | expired | suspended | app | noprofile | error | loaderror
     busy: false,
     refreshBusy: false,
     gateNotice: '',
@@ -198,7 +198,7 @@
   var activity = { lastSentAt: 0 };
 
   // DOM 참조
-  var gateEl = null, gateBody = null, bannerEl = null, accountEl = null, adminEls = {};
+  var gateEl = null, gateBody = null, gateBackBtn = null, bannerEl = null, accountEl = null, adminEls = {};
   var headerEls = { syncBadge: null, adminBtn: null, accountBtn: null };
   var toastTimer = null;
 
@@ -386,8 +386,10 @@
       '.auth-gate { position: fixed; inset: 0; z-index: 120; overflow-y: auto; background: var(--ground); padding: calc(28px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }',
       '.auth-gate-inner { min-height: 100%; display: flex; align-items: flex-start; justify-content: center; }',
       '.auth-card { width: 100%; max-width: 420px; margin: auto 0; background: var(--card); border-radius: 24px; padding: 22px 18px 20px; box-shadow: 0 12px 40px rgb(0 0 0 / .08); }',
-      '.gate-topbar { display: flex; justify-content: flex-end; margin: -4px 0 6px; }',
-      '.gate-guide-top { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; background: var(--key); color: var(--on-key); font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; box-shadow: 0 2px 8px rgb(49 130 246 / .25); }',
+      '.gate-topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0 6px; }',
+      '.gate-back-top { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px 0 8px; border: 0; border-radius: 999px; background: var(--fill); color: var(--text); font-size: 13.5px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }',
+      '.gate-back-top:active { transform: scale(.97); }',
+      '.gate-guide-top { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; background: var(--key); color: var(--on-key); font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; box-shadow: 0 2px 8px rgb(49 130 246 / .25); }',
       '.gate-guide-top::before { content: "?"; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: rgb(255 255 255 / .24); font-size: 12px; font-weight: 800; line-height: 1; }',
       '.gate-guide-top:active { transform: scale(.97); }',
       '.gate-brand { display: flex; align-items: center; gap: 11px; margin-bottom: 14px; }',
@@ -491,6 +493,67 @@
       '.adm-card-msg { margin-top: 8px; }',
       '.adm-empty { margin: 18px 0 0; padding: 26px 8px; text-align: center; font-size: 14px; color: var(--quiet); }',
 
+      /* 비로그인 첫 화면 — 소개·가상 샘플 랜딩 */
+      '.auth-gate.is-landing { padding: 0; }',
+      '.auth-gate.is-landing .auth-gate-inner { align-items: stretch; }',
+      '.auth-gate.is-landing .auth-card { max-width: 560px; margin: 0 auto; background: transparent; box-shadow: none; border-radius: 0; padding: 0; }',
+      '.auth-gate.is-landing .gate-topbar { display: none; }',
+      '.auth-gate.is-landing .gate-legal { margin: 14px 4px 0; padding: 14px 4px 0; }',
+      '.auth-gate.is-landing .gate-legal-links { gap: 0 8px; font-size: 13px; }',
+      '.auth-gate.is-landing .gate-legal-links a { min-height: 44px; padding: 0 4px; }',
+      '.auth-gate.is-landing .gate-legal-op { font-size: 12px; }',
+      '.auth-gate { --lp-cta: #1B64DA; --lp-cta-hover: #1552B8; --lp-on-cta: #FFFFFF; --lp-soft: #E8F1FE; --lp-soft-ink: #174EA6; --lp-free-bg: #E3F6EC; --lp-free-ink: #0B6B47; --lp-ink-2: #3B4A5F; --lp-border: rgb(15 23 42 / .12); --lp-shadow: 0 1px 2px rgb(16 24 40 / .04), 0 10px 28px rgb(16 24 40 / .06); }',
+      '@media (prefers-color-scheme: dark) {',
+      '  .auth-gate { --lp-cta: #2F7DF6; --lp-cta-hover: #4B90FF; --lp-on-cta: #FFFFFF; --lp-soft: #1E2B45; --lp-soft-ink: #A9CBFF; --lp-free-bg: #123326; --lp-free-ink: #6EE7B7; --lp-ink-2: #C3CDDC; --lp-border: rgb(255 255 255 / .14); --lp-shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 10px 28px rgb(0 0 0 / .28); }',
+      '}',
+      '.lp { max-width: 520px; margin: 0 auto; padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); color: var(--text); font-size: 16px; line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }',
+      '.lp-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 10px; }',
+      '.lp-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }',
+      '.lp-logo { width: 44px; height: 44px; flex: none; border-radius: 12px; display: block; box-shadow: 0 2px 8px rgb(0 0 0 / .18); }',
+      '.lp-brand-text { min-width: 0; }',
+      '.lp-appname { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }',
+      '.lp-brand-sub { margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--quiet); line-height: 1.3; }',
+      '.lp-guide-top { min-height: 44px; padding: 0 14px; font-size: 13.5px; font-weight: 800; }',
+      '.lp-notice { margin: 0 0 10px; padding: 11px 13px; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--lp-border); font-size: 13.5px; font-weight: 700; line-height: 1.45; }',
+      '.lp-notice.err { color: var(--red); }',
+      '.lp-notice.ok { color: var(--green); }',
+      '.lp-hero { background: var(--card); border-radius: 24px; padding: 22px 18px 18px; box-shadow: var(--lp-shadow); }',
+      '.lp-title { margin: 0 0 8px; font-size: clamp(25px, 7.2vw, 30px); font-weight: 800; letter-spacing: -0.035em; line-height: 1.28; }',
+      '.lp-sub { margin: 0 0 14px; font-size: 15.5px; font-weight: 600; line-height: 1.55; color: var(--lp-ink-2); }',
+      '.lp-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }',
+      '.lp-badge { display: inline-flex; align-items: center; min-height: 34px; padding: 4px 12px; border-radius: 999px; font-size: 13.5px; font-weight: 800; line-height: 1.3; white-space: nowrap; }',
+      '.lp-badge-free { background: var(--lp-free-bg); color: var(--lp-free-ink); }',
+      '.lp-badge-price { background: var(--lp-soft); color: var(--lp-soft-ink); }',
+      '.lp-cta { width: 100%; min-height: 60px; padding: 12px 14px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 16px; background: var(--lp-cta); color: var(--lp-on-cta); font-size: 18.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; text-align: center; box-shadow: 0 8px 20px rgb(27 100 218 / .28); }',
+      '.lp-cta:hover { background: var(--lp-cta-hover); }',
+      '.lp-cta:active { transform: scale(.98); }',
+      '.lp-secondary { width: 100%; min-height: 52px; margin-top: 8px; padding: 10px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 14px; background: var(--card); color: var(--text); font-size: 15.5px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.3; text-align: center; box-shadow: inset 0 0 0 1.5px var(--lp-border); }',
+      '.lp-secondary:active { transform: scale(.98); }',
+      '.lp-cta:focus-visible, .lp-secondary:focus-visible, .lp-guide-top:focus-visible, .lp-guide-bottom:focus-visible, .lp-legal-link:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
+      '.lp-note { margin: 9px 0 0; text-align: center; font-size: 12.5px; font-weight: 600; color: var(--quiet); line-height: 1.4; }',
+      '.lp-features { margin-top: 18px; display: grid; gap: 14px; }',
+      '.lp-features-head { padding: 4px 4px 0; }',
+      '.lp-kicker { display: inline-block; padding: 4px 11px; border-radius: 999px; background: var(--lp-soft); color: var(--lp-soft-ink); font-size: 12.5px; font-weight: 800; line-height: 1.3; }',
+      '.lp-h2 { margin: 8px 0 0; font-size: 22px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.3; }',
+      '.lp-feature { background: var(--card); border-radius: 22px; padding: 18px 16px 14px; box-shadow: var(--lp-shadow); }',
+      '.lp-f-head { display: flex; align-items: center; gap: 10px; }',
+      '.lp-num { flex: none; width: 34px; height: 34px; border-radius: 12px; background: var(--lp-cta); color: var(--lp-on-cta); display: flex; align-items: center; justify-content: center; font-size: 16.5px; font-weight: 800; line-height: 1; }',
+      '.lp-f-title { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.3; }',
+      '.lp-desc { margin: 10px 0 0; font-size: 15.5px; font-weight: 600; line-height: 1.55; color: var(--lp-ink-2); }',
+      '.lp-desc b { color: var(--text); font-weight: 800; }',
+      '.lp-points { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }',
+      '.lp-points li { position: relative; padding-left: 20px; font-size: 14.5px; font-weight: 600; line-height: 1.5; color: var(--text); }',
+      '.lp-points li::before { content: ""; position: absolute; left: 4px; top: .52em; width: 7px; height: 7px; border-radius: 50%; background: var(--lp-cta); }',
+      '.lp-points b { font-weight: 800; }',
+      '.lp-shot { margin: 14px 0 0; padding: 0; }',
+      '.lp-shot img { display: block; width: 100%; max-width: 318px; height: auto; margin: 0 auto; border-radius: 16px; box-shadow: 0 2px 10px rgb(15 23 42 / .10), 0 0 0 1px var(--lp-border); background: var(--fill); }',
+      '.lp-shot figcaption { margin-top: 7px; text-align: center; font-size: 12px; font-weight: 600; color: var(--quiet); line-height: 1.4; }',
+      '.lp-disclaimer { margin: 2px 6px 0; text-align: center; font-size: 12px; font-weight: 600; color: var(--quiet); line-height: 1.5; }',
+      '.lp-final { margin-top: 14px; padding: 22px 18px 18px; border-radius: 24px; background: var(--card); box-shadow: var(--lp-shadow); text-align: center; }',
+      '.lp-final-title { margin: 0 0 6px; font-size: 22px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.3; }',
+      '.lp-final-desc { margin: 0 0 14px; font-size: 14.5px; font-weight: 600; line-height: 1.55; color: var(--lp-ink-2); }',
+      '.lp-guide-bottom { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; margin-top: 4px; padding: 0 12px; color: var(--lp-soft-ink); font-size: 14.5px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }',
+
       '@media (min-width: 560px) {',
       '  .auth-card { padding: 28px 24px 24px; }',
       '  .dobae-modal { align-items: center; padding: 16px; }',
@@ -512,6 +575,14 @@
     var inner = mk('div', 'auth-gate-inner');
     var card = mk('div', 'auth-card');
     var guideBar = mk('div', 'gate-topbar');
+    gateBackBtn = mkBtn('← 소개 화면으로', 'gate-back-top', function () {
+      if (app.busy) return;
+      app.gateNotice = '';
+      showGate('landing');
+    }, { 'data-action': 'back-landing' });
+    gateBackBtn.id = 'gateBackLanding';
+    gateBackBtn.hidden = true;
+    guideBar.appendChild(gateBackBtn);
     var guideLink = mk('a', 'gate-guide-top', '사용법 보기');
     guideLink.id = 'gateGuideTop';
     guideLink.href = './guide.html';
@@ -629,10 +700,196 @@
     return inp;
   }
 
+  // ---- 비로그인 첫 화면(소개·가상 샘플 랜딩) ----
+  // 문자열은 단순 텍스트, {t:'...', b:true} 는 굵은 글씨로 그린다.
+  function lpRichLine(tag, cls, parts) {
+    var n = mk(tag, cls);
+    if (typeof parts === 'string') { n.textContent = parts; return n; }
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      if (typeof p === 'string') n.appendChild(doc.createTextNode(p));
+      else if (p && p.t !== undefined) n.appendChild(mk(p.b ? 'b' : 'span', p.cls || null, p.t));
+    }
+    return n;
+  }
+
+  function lpOpenAuth(nextView) {
+    if (app.busy) return;
+    app.gateNotice = '';
+    showGate(nextView);
+  }
+
+  function lpAuthBtn(primary, action) {
+    return mkBtn(
+      primary ? '30일 무료 체험 시작하기' : '이미 계정이 있어요 (로그인)',
+      primary ? 'lp-cta' : 'lp-secondary',
+      function () { lpOpenAuth(primary ? 'signup' : 'login'); },
+      { 'data-action': action }
+    );
+  }
+
+  function lpFeature(num, title, descParts, points, shot) {
+    var art = mk('article', 'lp-feature');
+    var head = mk('div', 'lp-f-head');
+    head.appendChild(mk('span', 'lp-num', String(num)));
+    head.appendChild(mk('h3', 'lp-f-title', title));
+    art.appendChild(head);
+    art.appendChild(lpRichLine('p', 'lp-desc', descParts));
+    var ul = mk('ul', 'lp-points');
+    for (var i = 0; i < points.length; i++) ul.appendChild(lpRichLine('li', null, points[i]));
+    art.appendChild(ul);
+    var fig = mk('figure', 'lp-shot');
+    var img = doc.createElement('img');
+    img.src = shot.src;
+    img.alt = shot.alt;
+    img.width = shot.w;
+    img.height = shot.h;
+    img.decoding = 'async';
+    fig.appendChild(img);
+    fig.appendChild(mk('figcaption', null, shot.caption));
+    art.appendChild(fig);
+    return art;
+  }
+
+  function renderLanding() {
+    var lp = mk('div', 'lp');
+
+    var top = mk('header', 'lp-top');
+    var brand = mk('div', 'lp-brand');
+    var logo = doc.createElement('img');
+    logo.className = 'lp-logo';
+    logo.src = './icon-192.png';
+    logo.width = 44;
+    logo.height = 44;
+    logo.alt = '정배솔 로고';
+    brand.appendChild(logo);
+    var bt = mk('div', 'lp-brand-text');
+    bt.appendChild(mk('div', 'lp-appname', APP_NAME));
+    bt.appendChild(mk('div', 'lp-brand-sub', '신축현장 도배 전용 정산장'));
+    brand.appendChild(bt);
+    top.appendChild(brand);
+    var guideTop = mk('a', 'gate-guide-top lp-guide-top', '사용법 보기');
+    guideTop.href = './guide.html';
+    guideTop.setAttribute('data-action', 'guide-top');
+    guideTop.setAttribute('aria-label', '큰 글씨 쉬운 사용법 보기');
+    top.appendChild(guideTop);
+    lp.appendChild(top);
+
+    if (app.gateNotice) {
+      lp.appendChild(mk('p', 'lp-notice' + (app.gateNoticeKind ? ' ' + app.gateNoticeKind : ''), app.gateNotice));
+    }
+
+    var hero = mk('section', 'lp-hero');
+    hero.setAttribute('aria-label', '도배 현장 정산장 소개');
+    hero.appendChild(mk('h1', 'lp-title', '신축현장 도배 정산, 하루 10초면 끝!'));
+    hero.appendChild(mk('p', 'lp-sub', '평형별 퍼센트, 직원 공수, 밥값·경비까지 넣으면 오늘 순수익이 저절로 계산돼요.'));
+    var badges = mk('div', 'lp-badges');
+    badges.appendChild(mk('span', 'lp-badge lp-badge-free', '1개월 무료 체험'));
+    badges.appendChild(mk('span', 'lp-badge lp-badge-price', '연 20,000원 · 월 약 1,660원'));
+    hero.appendChild(badges);
+    hero.appendChild(lpAuthBtn(true, 'start-signup'));
+    hero.appendChild(lpAuthBtn(false, 'start-login'));
+    hero.appendChild(mk('p', 'lp-note', '가입 즉시 30일 무료 · 30일 뒤 자동 결제 없음'));
+    lp.appendChild(hero);
+
+    var features = mk('section', 'lp-features');
+    features.setAttribute('aria-labelledby', 'lpFeaturesTitle');
+    var fhead = mk('div', 'lp-features-head');
+    fhead.appendChild(mk('span', 'lp-kicker', '한눈에 미리보기'));
+    var fh2 = mk('h2', 'lp-h2', '현장 정산에 꼭 필요한 4가지');
+    fh2.id = 'lpFeaturesTitle';
+    fhead.appendChild(fh2);
+    features.appendChild(fhead);
+
+    features.appendChild(lpFeature(
+      1,
+      '퍼센테이지(%) 현장별 조절',
+      ['현장마다 다른 천장·벽 비율을 숫자만 바꾸면 돼요. 한쪽을 고치면 다른 쪽이 ', { t: '100%에 맞춰 저절로', b: true }, ' 바뀝니다.'],
+      [
+        ['천장 ', { t: '37%', b: true }, ' / 벽 ', { t: '63%', b: true }],
+        ['방천장 ', { t: '60%', b: true }, ' / 거실천장 ', { t: '40%', b: true }],
+        ['방정배 ', { t: '0%', b: true }, ' / 거실정배 ', { t: '100%', b: true }],
+        ['텍스 기본 ', { t: '10%', b: true }, ' — 전체 원 총공사비 기준, 직접 작업·외주(제외) 자유 조절']
+      ],
+      {
+        src: './landing/feature-rates.webp', w: 708, h: 1136,
+        alt: '현장 탭의 비율·텍스 상세 설정 화면: 천장 37%, 벽 63%, 방천장 60%, 거실천장 40%, 텍스 10%(전체 원 총공사비), 방정배 0%, 거실정배 100%',
+        caption: '실제 화면 예시 · 가상의 한빛 아파트'
+      }
+    ));
+    features.appendChild(lpFeature(
+      2,
+      '매일 작업진행도',
+      ['오늘 몇 세대 했는지 ', { t: '세대 수만 누르면', b: true }, ' 진행률(%)과 오늘 순수익이 바로 나와요.'],
+      [
+        ['오늘 작업 세대 · 진행률(%) · 오늘 순수익'],
+        ['방천장 · 거실천장 · 정배 · 텍스 공정별로 체크'],
+        ['오늘 순수익 = 오늘 작업금액 − 오늘 지출']
+      ],
+      {
+        src: './landing/feature-daily.webp', w: 756, h: 1052,
+        alt: '매일 탭 화면: 오늘 기성 1,469,600원, 오늘 지출 642,000원, 오늘 순수익 827,600원과 현장 누적 진행도 62.4%',
+        caption: '실제 화면 예시 · 가상의 한빛 아파트'
+      }
+    ));
+    features.appendChild(lpFeature(
+      3,
+      '직원공수',
+      ['기사님마다 출근 공수만 누르면 ', { t: '일당·지급액·중간정산', b: true }, '까지 저절로 정리돼요.'],
+      [
+        ['1공 · 반공(0.5공) · 미출근 선택, 공수 직접 입력'],
+        ['기사별 공수 · 일당 · 지급액 자동 계산'],
+        ['중간정산 입금 내역과 남은 잔금까지 한눈에']
+      ],
+      {
+        src: './landing/feature-staff.webp', w: 756, h: 944,
+        alt: '정산 탭 화면: 김기사 14공 3,920,000원, 박기사 13.5공 3,375,000원, 이기사 11.5공 1,725,000원, 전체 인건비 9,020,000원, 중간정산 내역',
+        caption: '실제 화면 예시 · 가상의 한빛 아파트'
+      }
+    ));
+    features.appendChild(lpFeature(
+      4,
+      '밥값(식대)·경비',
+      ['그날 쓴 밥값과 기타 경비를 적으면 ', { t: '내 순수익에서 저절로 빠져요.', b: true }],
+      [
+        ['날짜별 식대 · 기타경비 기록'],
+        ['오늘 지출과 정산서에 자동 반영'],
+        ['순수익 자동 차감 — 남는 돈이 바로 보여요']
+      ],
+      {
+        src: './landing/feature-expense.webp', w: 756, h: 824,
+        alt: '매일 탭 식대·기타 지출 화면: 식대 25,000원 입력, 기타경비 커피·음료 12,000원 목록과 추가 입력 칸',
+        caption: '실제 화면 예시 · 가상의 한빛 아파트'
+      }
+    ));
+    lp.appendChild(features);
+
+    lp.appendChild(mk('p', 'lp-disclaimer', '화면 예시는 모두 가상의 샘플(한빛 아파트 · 김기사·박기사·이기사)이며 실제 현장 정보와 관계없어요.'));
+
+    var fin = mk('section', 'lp-final');
+    fin.appendChild(mk('h2', 'lp-final-title', '지금 무료로 시작해 보세요'));
+    fin.appendChild(mk('p', 'lp-final-desc', '1개월 무료 체험 · 연 20,000원 (월 약 1,660원) · 30일 뒤 자동 결제 없음'));
+    fin.appendChild(lpAuthBtn(true, 'start-signup-bottom'));
+    fin.appendChild(lpAuthBtn(false, 'start-login-bottom'));
+    var guideBottom = mk('a', 'lp-guide-bottom', '? 사용법 보기 (큰 글씨 쉬운 사용법)');
+    guideBottom.href = './guide.html';
+    guideBottom.setAttribute('data-action', 'guide-top');
+    fin.appendChild(guideBottom);
+    lp.appendChild(fin);
+
+    gateBody.appendChild(lp);
+  }
+
   function renderGate() {
     if (!gateBody) return;
     clearNode(gateBody);
     var v = app.view;
+    if (gateBackBtn) gateBackBtn.hidden = !(v === 'login' || v === 'signup');
+
+    if (v === 'landing') {
+      renderLanding();
+      return;
+    }
 
     if (v === 'loaderror') {
       gateBody.appendChild(gateBrand());
@@ -867,7 +1124,11 @@
     app.gateNotice = notice || '';
     app.gateNoticeKind = noticeKind || '';
     if (doc.body && doc.body.classList) doc.body.classList.add('dobae-locked');
-    if (gateEl) gateEl.hidden = false;
+    if (gateEl) {
+      gateEl.hidden = false;
+      if (gateEl.classList) gateEl.classList.toggle('is-landing', view === 'landing');
+      gateEl.scrollTop = 0;
+    }
     renderGate();
     if (typeof win.scrollTo === 'function') { try { win.scrollTo(0, 0); } catch (e) {} }
   }
@@ -2436,11 +2697,11 @@
         return;
       }
       if (!isOnline() && tryOfflineCachedApp()) return;
-      showGate('login');
+      showGate('landing');
     }).catch(function (err) {
       if (!isOnline() && tryOfflineCachedApp()) return;
-      if (isNetworkError(err)) showGate('login', '인터넷 연결을 확인해 주세요.', 'err');
-      else showGate('login');
+      if (isNetworkError(err)) showGate('landing', '인터넷 연결을 확인해 주세요.', 'err');
+      else showGate('landing');
     });
   }
 

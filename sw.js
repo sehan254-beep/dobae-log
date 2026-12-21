@@ -7,7 +7,7 @@
  */
 'use strict';
 
-var VERSION = '2.2.0-draft';
+var VERSION = '2.2.1-draft';
 var CACHE_PREFIX = 'dobae-pwa-';
 var STATIC_CACHE = CACHE_PREFIX + 'static-' + VERSION;
 var RUNTIME_CACHE = CACHE_PREFIX + 'runtime-' + VERSION;
@@ -29,7 +29,11 @@ var PRECACHE_FILES = [
   './guide/step-daily-summary.webp',
   './guide/step-daily-work.webp',
   './guide/step-settle-summary.webp',
-  './guide/step-settle-staff.webp'
+  './guide/step-settle-staff.webp',
+  './landing/feature-rates.webp',
+  './landing/feature-daily.webp',
+  './landing/feature-staff.webp',
+  './landing/feature-expense.webp'
 ];
 
 self.addEventListener('install', function (event) {
