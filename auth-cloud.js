@@ -109,7 +109,22 @@
       /jwt|row-level security|permission denied|not authenticated/i.test(msg);
   }
 
-  function translateAuthError(err) {
+  // OAuth 공급자(카카오·구글) 구분 · 안내 문구 도우미
+  function oauthProviderId(p) { return p === 'google' ? 'google' : 'kakao'; }
+  function oauthProviderKo(p) { return p === 'google' ? '구글' : '카카오'; }
+  function oauthLastKey() { return META_PREFIX + 'lastOAuthProvider'; }
+  function rememberOAuthProvider(p) {
+    try { lsSet(oauthLastKey(), oauthProviderId(p)); } catch (e) {}
+  }
+  function lastOAuthProvider() {
+    try {
+      var v = lsGet(oauthLastKey());
+      return v === 'google' ? 'google' : 'kakao';
+    } catch (e) { return 'kakao'; }
+  }
+
+  function translateAuthError(err, provider) {
+    var ko = oauthProviderKo(provider);
     var msg = String((err && (err.message || err.error_description || err.msg)) || '');
     var code = String((err && (err.code || err.error_code)) || '');
     if (/invalid login credentials/i.test(msg)) return '이메일 또는 비밀번호가 올바르지 않아요.';
@@ -119,7 +134,7 @@
     if (/unable to validate email|invalid email|email address.*invalid/i.test(msg)) return '이메일 형식을 확인해 주세요.';
     if (/rate limit|too many/i.test(msg) || code === 'over_email_send_rate_limit') return '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.';
     if (/signups? not allowed|signup is disabled/i.test(msg)) return '현재 회원가입이 잠시 닫혀 있어요. 관리자에게 문의해 주세요.';
-    if (/provider.*not.*enabled|unsupported provider|validation failed/i.test(msg)) return '지금은 카카오 로그인을 쓸 수 없어요. 잠시 후 다시 시도해 주세요.';
+    if (/provider.*not.*enabled|unsupported provider|validation failed/i.test(msg)) return '지금은 ' + ko + ' 로그인을 쓸 수 없어요. 잠시 후 다시 시도해 주세요.';
     if (/row-level security|permission denied/i.test(msg) || code === '42501') return '권한이 없어요. 이용 상태를 다시 확인해 주세요.';
     if (/not authenticated|jwt/i.test(msg)) return '로그인이 필요해요. 다시 로그인해 주세요.';
     if (isNetworkError(err)) return '인터넷 연결을 확인해 주세요.';
@@ -128,7 +143,7 @@
 
   // OAuth 복귀 URL(?code=... / #error=...)에서 필요한 값만 읽는다.
   function readUrlOAuthParams() {
-    var out = { error: '', error_code: '', error_description: '', code: '' };
+    var out = { error: '', error_code: '', error_description: '', code: '', provider: '' };
     try {
       var u = new win.URL(win.location.href);
       var sp = new win.URLSearchParams(u.search || '');
@@ -137,17 +152,21 @@
       out.error_code = sp.get('error_code') || hp.get('error_code') || '';
       out.error_description = sp.get('error_description') || hp.get('error_description') || '';
       out.code = sp.get('code') || hp.get('code') || '';
+      out.provider = sp.get('provider') || hp.get('provider') || '';
     } catch (e) {}
     return out;
   }
-  function kakaoErrorNotice(info) {
+  // 복귀 오류 배너 문구 — 마지막으로 시도한 공급자(카카오/구글)에 맞춰 분기한다.
+  function oauthErrorNotice(info, provider) {
     var all = ((info && info.error) || '') + ' ' + ((info && info.error_code) || '') + ' ' + ((info && info.error_description) || '');
     all = all.toLowerCase();
-    if (/access_denied|user.denied|denied|cancel/.test(all)) return '카카오 로그인을 취소했어요. 다시 시도해 주세요.';
+    var pid = (info && (info.provider === 'google' || info.provider === 'kakao')) ? info.provider : oauthProviderId(provider);
+    var ko = oauthProviderKo(pid);
+    if (/access_denied|user.denied|denied|cancel/.test(all)) return ko + ' 로그인을 취소했어요. 다시 시도해 주세요.';
     if (/account_exists|email.*exist|already.*registered/.test(all)) return '같은 이메일로 가입된 계정이 있어요. 이메일로 로그인해 주세요.';
     if (/flow_state|invalid flow|otp_expired|expired|state.*not found/.test(all)) return '로그인 시간이 지났어요. 처음부터 다시 시도해 주세요.';
-    if (/provider.*not.*enabled|unsupported provider/.test(all)) return '지금은 카카오 로그인을 쓸 수 없어요. 잠시 후 다시 시도해 주세요.';
-    return '카카오 로그인에 실패했어요. 잠시 후 다시 시도해 주세요.';
+    if (/provider.*not.*enabled|unsupported provider/.test(all)) return '지금은 ' + ko + ' 로그인을 쓸 수 없어요. 잠시 후 다시 시도해 주세요.';
+    return ko + ' 로그인에 실패했어요. 잠시 후 다시 시도해 주세요.';
   }
   // OAuth 복귀 후 주소창에 남은 code·error 파라미터를 깨끗하게 정리한다.
   function stripAuthQueryFromUrl() {
@@ -329,6 +348,30 @@
     path.setAttribute('fill-rule', 'evenodd');
     path.setAttribute('d', d);
     svg.appendChild(path);
+    return svg;
+  }
+  // Google 공식 4색 'G' 로고 (48x48 뷰박스)
+  function googleIcon(size) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = doc.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'google-ic');
+    svg.setAttribute('viewBox', '0 0 48 48');
+    svg.setAttribute('width', String(size || 20));
+    svg.setAttribute('height', String(size || 20));
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    var paths = [
+      ['#EA4335', 'M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z'],
+      ['#4285F4', 'M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z'],
+      ['#FBBC05', 'M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z'],
+      ['#34A853', 'M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z']
+    ];
+    for (var i = 0; i < paths.length; i++) {
+      var p = doc.createElementNS(ns, 'path');
+      p.setAttribute('fill', paths[i][0]);
+      p.setAttribute('d', paths[i][1]);
+      svg.appendChild(p);
+    }
     return svg;
   }
   function readVal(id) {
@@ -517,8 +560,8 @@
       '.gate-pay:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
       '.gate-pay-hint { margin: 8px 2px 0; font-size: 13px; font-weight: 700; line-height: 1.45; text-align: center; color: var(--amber); }',
       '.gate-msg { margin-top: 12px; }',
-      /* 카카오 1초 로그인 버튼 + '또는 이메일로 계속하기' 구분선 */
-      '.gate-kakao-block { margin: 2px 0 14px; }',
+      /* 카카오 1초 로그인 버튼 + 구글 계속하기 버튼 + '또는 이메일로 계속하기' 구분선 */
+      '.gate-social-block { margin: 2px 0 14px; }',
       '.gate-kakao-btn { width: 100%; min-height: 54px; padding: 10px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 14px; background: #FEE500; color: #191919; font-size: 16px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; text-align: center; box-shadow: 0 4px 12px rgb(180 140 0 / .20); }',
       '.gate-kakao-btn:hover { background: #F6DC00; }',
       '.gate-kakao-btn:active { transform: scale(.98); }',
@@ -526,6 +569,14 @@
       '.gate-kakao-btn:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
       '.kakao-ic { flex: none; display: block; }',
       '.gate-kakao-btn .kakao-ic { width: 22px; height: 22px; }',
+      /* Google로 계속하기 — 흰 배경 #fff · 연한 회색 테두리 #dadce0 · 진한 회색 글자 #1f1f1f */
+      '.gate-google-btn { width: 100%; min-height: 52px; margin-top: 8px; padding: 10px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 14px; background: #FFFFFF; color: #1F1F1F; font-size: 15.5px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; text-align: center; box-shadow: inset 0 0 0 1px #DADCE0, 0 2px 6px rgb(15 23 42 / .06); }',
+      '.gate-google-btn:hover { background: #F8F9FA; }',
+      '.gate-google-btn:active { transform: scale(.98); }',
+      '.gate-google-btn[disabled] { opacity: .6; }',
+      '.gate-google-btn:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
+      '.google-ic { flex: none; display: block; }',
+      '.gate-google-btn .google-ic { width: 20px; height: 20px; }',
       '.gate-or { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; color: var(--quiet); font-size: 12.5px; font-weight: 700; line-height: 1.3; white-space: nowrap; }',
       '.gate-or::before, .gate-or::after { content: ""; flex: 1 1 0; height: 1px; background: var(--line); }',
       '.gate-preview { margin-top: 16px; padding: 12px 13px; border-radius: 14px; background: var(--fill); }',
@@ -727,13 +778,19 @@
       '.lp-kakao:active { transform: scale(.98); }',
       '.lp-kakao[disabled] { opacity: .6; }',
       '.lp-kakao .kakao-ic { width: 24px; height: 24px; }',
+      /* Google로 계속하기 — 흰 배경 #fff · 테두리 #dadce0 · 글자 #1f1f1f (터치 52px) */
+      '.lp-google { flex: none; width: 100%; min-height: 52px; margin-top: 8px; padding: 10px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 17px; background: #FFFFFF; color: #1F1F1F; font-size: 16.5px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; text-align: center; box-shadow: inset 0 0 0 1.5px #DADCE0, 0 4px 12px rgb(15 23 42 / .08); }',
+      '.lp-google:hover { background: #F8F9FA; }',
+      '.lp-google:active { transform: scale(.98); }',
+      '.lp-google[disabled] { opacity: .6; }',
+      '.lp-google .google-ic { width: 22px; height: 22px; }',
       '.lp-login-link { flex: none; align-self: center; min-height: 40px; margin-top: 2px; padding: 0 10px; border: 0; background: transparent; color: var(--lp-soft-ink); font-size: 13px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.3; text-align: center; text-decoration: underline; text-underline-offset: 3px; }',
       '.lp-login-link:active { transform: scale(.98); }',
       '.lp-guide-bottom { display: inline-flex; align-self: center; align-items: center; justify-content: center; gap: 4px; min-height: 42px; margin-top: 4px; padding: 0 10px; color: var(--lp-soft-ink); font-size: 13.5px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }',
       '.lp-legal-mini { margin: 2px 0 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; font-size: 11.5px; font-weight: 600; color: var(--faint); line-height: 1.4; }',
       '.lp-legal-mini a { display: inline-flex; align-items: center; min-height: 30px; color: var(--quiet); text-decoration: none; }',
       '.lp-legal-mini a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }',
-      '.lp-head-login:focus-visible, .lp-head-guide:focus-visible, .lp-cta:focus-visible, .lp-kakao:focus-visible, .lp-secondary:focus-visible, .lp-login-link:focus-visible, .lp-guide-bottom:focus-visible, .lp-legal-mini a:focus-visible, .lp-nav-prev:focus-visible, .lp-nav-next:focus-visible, .lp-dot:focus-visible, .lp-view:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
+      '.lp-head-login:focus-visible, .lp-head-guide:focus-visible, .lp-cta:focus-visible, .lp-kakao:focus-visible, .lp-google:focus-visible, .lp-secondary:focus-visible, .lp-login-link:focus-visible, .lp-guide-bottom:focus-visible, .lp-legal-mini a:focus-visible, .lp-nav-prev:focus-visible, .lp-nav-next:focus-visible, .lp-dot:focus-visible, .lp-view:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
       /* 하단 고정 네비게이션 (72px) */
       '.lp-nav { flex: none; height: calc(72px + env(safe-area-inset-bottom)); padding: 0 calc(14px + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(14px + env(safe-area-inset-left)); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--ground); border-top: 1px solid var(--lp-border); }',
       '.lp-nav-prev { flex: none; width: 46px; height: 46px; padding: 0 0 3px; border: 0; border-radius: 50%; background: var(--card); color: var(--text); font-size: 26px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1.5px var(--lp-border), 0 2px 8px rgb(16 24 40 / .07); }',
@@ -868,12 +925,16 @@
     return tabs;
   }
 
-  // 로그인/회원가입 카드 상단: 노란 카카오 1초 로그인 버튼 + '또는 이메일로 계속하기' 구분선
-  function gateKakaoBlock(mode) {
-    var box = mk('div', 'gate-kakao-block');
-    var btn = kakaoBtn(mkBtn('', 'gate-kakao-btn', function () { startKakao(mode === 'login' ? 'login' : 'signup'); }, { 'data-action': 'kakao-oauth', 'data-mode': mode === 'login' ? 'login' : 'signup' }), '카카오로 1초 로그인');
+  // 로그인/회원가입 카드 상단: 노란 카카오 1초 로그인 + 흰색 Google 계속하기 + '또는 이메일로 계속하기' 구분선
+  function gateSocialBlock(mode) {
+    var m = mode === 'login' ? 'login' : 'signup';
+    var box = mk('div', 'gate-social-block');
+    var btn = kakaoBtn(mkBtn('', 'gate-kakao-btn', function () { startOAuth('kakao', m); }, { 'data-action': 'kakao-oauth', 'data-mode': m }), '카카오로 1초 로그인');
     btn.id = 'gateKakaoBtn';
     box.appendChild(btn);
+    var gbtn = googleBtn(mkBtn('', 'gate-google-btn', function () { startOAuth('google', m); }, { 'data-action': 'google-oauth', 'data-mode': m }), 'Google로 계속하기');
+    gbtn.id = 'gateGoogleBtn';
+    box.appendChild(gbtn);
     var or = mk('div', 'gate-or');
     or.appendChild(mk('span', null, '또는 이메일로 계속하기'));
     box.appendChild(or);
@@ -944,6 +1005,12 @@
   function kakaoBtn(btn, label) {
     btn.appendChild(kakaoIcon(24));
     btn.appendChild(mk('span', 'kakao-btn-label', label));
+    return btn;
+  }
+  // Google로 계속하기 버튼 (4색 G 로고 + 글자)
+  function googleBtn(btn, label) {
+    btn.appendChild(googleIcon(22));
+    btn.appendChild(mk('span', 'google-btn-label', label));
     return btn;
   }
 
@@ -1130,10 +1197,13 @@
     plan.appendChild(row2);
     fin.appendChild(plan);
     fin.appendChild(mk('p', 'lp-assure', '가입 이메일로 기기 바꿔도 이어 쓰기 · 클라우드 자동 저장'));
-    // 1순위: 노란 카카오 1초 시작하기 → 그 아래 이메일 시작·로그인
-    var kakaoStart = kakaoBtn(mkBtn('', 'lp-kakao', function () { startKakao('signup'); }, { 'data-action': 'kakao-start' }), '카카오로 1초 시작하기');
+    // 1순위: 노란 카카오 1초 시작하기 → 2순위: 흰색 Google로 계속하기 → 그 아래 이메일 시작·로그인
+    var kakaoStart = kakaoBtn(mkBtn('', 'lp-kakao', function () { startOAuth('kakao', 'signup'); }, { 'data-action': 'kakao-start' }), '카카오로 1초 시작하기');
     kakaoStart.id = 'lpKakaoStart';
     fin.appendChild(kakaoStart);
+    var googleStart = googleBtn(mkBtn('', 'lp-google', function () { startOAuth('google', 'signup'); }, { 'data-action': 'google-start' }), 'Google로 계속하기');
+    googleStart.id = 'lpGoogleStart';
+    fin.appendChild(googleStart);
     var emailStart = mkBtn('이메일로 시작하기', 'lp-secondary', function () { lpTrack('cta_signup'); lpOpenAuth('signup'); }, { 'data-action': 'start-email-signup' });
     emailStart.id = 'lpEmailStart';
     fin.appendChild(emailStart);
@@ -1416,7 +1486,7 @@
 
     if (v === 'login') {
       gateBody.appendChild(gateBrand());
-      gateBody.appendChild(gateKakaoBlock('login'));
+      gateBody.appendChild(gateSocialBlock('login'));
       gateBody.appendChild(gateTabs('login'));
       gateBody.appendChild(mkField('이메일', mkInput('gateEmail', 'email', 'example@email.com', { autocomplete: 'username', inputmode: 'email' })));
       var pwField = mkField('비밀번호', mkInput('gatePassword', 'password', '비밀번호', { autocomplete: 'current-password' }));
@@ -1437,7 +1507,7 @@
 
     if (v === 'signup') {
       gateBody.appendChild(gateBrand());
-      gateBody.appendChild(gateKakaoBlock('signup'));
+      gateBody.appendChild(gateSocialBlock('signup'));
       gateBody.appendChild(gateTabs('signup'));
       gateBody.appendChild(mkField('이메일', mkInput('gateEmail', 'email', 'example@email.com', { autocomplete: 'email', inputmode: 'email' })));
       gateBody.appendChild(mkField('비밀번호', mkInput('gatePassword', 'password', '6자 이상', { autocomplete: 'new-password' }), '비밀번호는 6자 이상으로 만들어 주세요.'));
@@ -1710,8 +1780,8 @@
     n.hidden = !text;
   }
 
-  function setKakaoBusy(busy) {
-    var btns = doc.querySelectorAll('.lp-kakao, .gate-kakao-btn');
+  function setOAuthBusy(busy) {
+    var btns = doc.querySelectorAll('.lp-kakao, .gate-kakao-btn, .lp-google, .gate-google-btn');
     for (var i = 0; i < btns.length; i++) {
       btns[i].disabled = !!busy;
       if (busy) btns[i].setAttribute('aria-busy', 'true');
@@ -1730,43 +1800,46 @@
     }
   }
 
-  // 카카오 OAuth 시작 — 성공하면 브라우저가 카카오 로그인 화면으로 이동한다.
+  // 카카오·구글 OAuth 시작 — 성공하면 브라우저가 해당 공급자 로그인 화면으로 이동한다.
   // 복귀하면 supabase-js 가 세션을 잡고 boot → afterSignedIn → 앱 열림.
-  function startKakao(mode) {
+  function startOAuth(provider, mode) {
     if (app.busy) return;
+    var p = oauthProviderId(provider);
+    var ko = oauthProviderKo(p);
     lpTrack(mode === 'login' ? 'cta_login' : 'cta_signup');
     if (app.mode === 'preview') {
-      showOAuthFailure('미리보기 모드에서는 카카오 로그인을 쓸 수 없어요. 실제 사이트에서 동작합니다.');
+      showOAuthFailure('미리보기 모드에서는 ' + ko + ' 로그인을 쓸 수 없어요. 실제 사이트에서 동작합니다.');
       return;
     }
     var auth = app.client && app.client.auth;
     if (!auth || typeof auth.signInWithOAuth !== 'function') {
-      showOAuthFailure('지금은 카카오 로그인을 쓸 수 없어요. 잠시 후 다시 시도해 주세요.');
+      showOAuthFailure('지금은 ' + ko + ' 로그인을 쓸 수 없어요. 잠시 후 다시 시도해 주세요.');
       return;
     }
     // 쿼리(?intro=1 등) 없이 깔끔한 주소로 돌아오게 한다.
     var redirectTo = win.location.origin + win.location.pathname;
     app.busy = true;
-    setKakaoBusy(true);
+    setOAuthBusy(true);
+    rememberOAuthProvider(p);
     Promise.resolve().then(function () {
-      return auth.signInWithOAuth({ provider: 'kakao', options: { redirectTo: redirectTo } });
+      return auth.signInWithOAuth({ provider: p, options: { redirectTo: redirectTo } });
     }).then(function (res) {
       if (res && res.error) {
         app.busy = false;
-        setKakaoBusy(false);
-        showOAuthFailure('카카오 로그인에 실패했어요. ' + translateAuthError(res.error));
+        setOAuthBusy(false);
+        showOAuthFailure(ko + ' 로그인에 실패했어요. ' + translateAuthError(res.error, p));
         return;
       }
-      // 정상이면 곧 카카오로 이동한다. 페이지가 그대로면(스텁·차단 등) 잠금만 풀어 준다.
+      // 정상이면 곧 해당 공급자로 이동한다. 페이지가 그대로면(스텁·차단 등) 잠금만 풀어 준다.
       if (typeof setTimeout === 'function') {
         setTimeout(function () {
-          if (app.busy) { app.busy = false; setKakaoBusy(false); }
+          if (app.busy) { app.busy = false; setOAuthBusy(false); }
         }, 4000);
       }
     }).catch(function (err) {
       app.busy = false;
-      setKakaoBusy(false);
-      showOAuthFailure('카카오 로그인에 실패했어요. ' + translateAuthError(err));
+      setOAuthBusy(false);
+      showOAuthFailure(ko + ' 로그인에 실패했어요. ' + translateAuthError(err, p));
     });
   }
 
@@ -3530,8 +3603,9 @@
     if (gateEl) gateEl.hidden = false;
     renderGate();
 
-    // 카카오 OAuth 복귀 주소(?code=... / ?error=...)는 세션 확인 전에 읽어 둔다.
-    var oauthParams = (CONFIG_PRESENT && !PREVIEW) ? readUrlOAuthParams() : { error: '', error_code: '', error_description: '', code: '' };
+    // 카카오·구글 OAuth 복귀 주소(?code=... / ?error=...)는 세션 확인 전에 읽어 둔다.
+    var oauthParams = (CONFIG_PRESENT && !PREVIEW) ? readUrlOAuthParams() : { error: '', error_code: '', error_description: '', code: '', provider: '' };
+    var oauthProvider = lastOAuthProvider();   // 마지막으로 누른 로그인 버튼(카카오/구글) — 복귀 오류 문구 분기용
     function finishOAuthLanding(notice, kind) {
       stripAuthQueryFromUrl();
       showGate('landing', notice || '', kind || '');
@@ -3550,18 +3624,18 @@
       }
       if (!isOnline() && tryOfflineCachedApp()) return;
       if (oauthParams.error || oauthParams.error_code) {
-        finishOAuthLanding(kakaoErrorNotice(oauthParams), 'err');
+        finishOAuthLanding(oauthErrorNotice(oauthParams, oauthProvider), 'err');
         return;
       }
       if (oauthParams.code) {
-        finishOAuthLanding('카카오 로그인 연결에 실패했어요. 처음부터 다시 시도해 주세요.', 'err');
+        finishOAuthLanding(oauthProviderKo(oauthParams.provider || oauthProvider) + ' 로그인 연결에 실패했어요. 처음부터 다시 시도해 주세요.', 'err');
         return;
       }
       showGate('landing');
     }).catch(function (err) {
       if (!isOnline() && tryOfflineCachedApp()) return;
       if (oauthParams.error || oauthParams.error_code) {
-        finishOAuthLanding(kakaoErrorNotice(oauthParams), 'err');
+        finishOAuthLanding(oauthErrorNotice(oauthParams, oauthProvider), 'err');
         return;
       }
       if (isNetworkError(err)) showGate('landing', '인터넷 연결을 확인해 주세요.', 'err');
