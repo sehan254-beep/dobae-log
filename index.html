@@ -1386,6 +1386,28 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 }
 .settle-take-v.pos { color: #5EEAD4; }
 .settle-take-v.neg { color: #FFB4A8; }
+.settle-now {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 15px 13px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / .06);
+  box-shadow: inset 0 0 0 1px rgb(94 234 212 / .22);
+}
+.settle-now-k { font-size: 13px; font-weight: 700; color: rgb(255 255 255 / .8); line-height: 1.35; }
+.settle-now-k .opt { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 500; color: rgb(255 255 255 / .5); }
+.settle-now-v {
+  margin-top: 2px;
+  font-size: clamp(26px, 8.2vw, 34px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  color: #FFFFFF;
+}
+.settle-now-v.pos { color: #5EEAD4; }
+.settle-now-v.neg { color: #FFB4A8; }
 .settle-receipt { position: relative; display: flex; flex-direction: column; gap: 2px; }
 .settle-line {
   display: flex;
@@ -2325,6 +2347,10 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
               <div class="settle-take">
                 <div class="settle-take-k">내가 가져가는 금액 <span class="opt">받은 정산금 − 직원 인건비 − 식대·기타경비</span></div>
                 <div class="settle-take-v" id="settleTake">0원</div>
+              </div>
+              <div class="settle-now">
+                <div class="settle-now-k">현재 순수익 <span class="opt">누적 작업금액 − 지출</span></div>
+                <div class="settle-now-v" id="settleNowNet">0원</div>
               </div>
               <div class="settle-receipt">
                 <div class="settle-line settle-sub" id="settleGrossRow" hidden>
@@ -7343,6 +7369,11 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     var takeEl = $('settleTake');
     takeEl.textContent = fmtWon(t.takeNet);
     takeEl.className = 'settle-take-v' + (t.takeNet > 0 ? ' pos' : (t.takeNet < 0 ? ' neg' : ''));
+    var nowEl = $('settleNowNet');
+    if (nowEl) {
+      nowEl.textContent = fmtWon(t.nowNet);
+      nowEl.className = 'settle-now-v' + (t.nowNet > 0 ? ' pos' : (t.nowNet < 0 ? ' neg' : ''));
+    }
     updateSettlePreview(site);
   }
 
