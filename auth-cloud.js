@@ -291,6 +291,18 @@
   var landingSent = {};         // 페이지 로드당 같은 이벤트를 한 번만 보내기 위한 메모리 Set
   var lpStatsSeq = 0;           // 늦게 도착한 통계 응답을 버리기 위한 요청 번호
 
+  // 체험 모드(가입 없이 가상 현장 '한빛 아파트' 둘러보기)
+  //  · 실제 회원 데이터(localStorage 'dobae:*') · Supabase DB · 로그인 세션과 100% 격리한다.
+  //  · 체험 중 index.html 의 dobae:* 읽기/쓰기는 demo.data(메모리 맵)로만 오가고, 나가면 바로 원래 데이터로 복원된다.
+  var demo = {
+    active: false,
+    data: null,               // key → string (체험 중에만 쓰는 메모리 저장소)
+    bannerEl: null,
+    resizeHandler: null,
+    toastTimer: null
+  };
+  var pendingLandingSlide = -1;   // 체험 종료 후 랜딩을 특정 장(0=1장, 6=7장)에서 열기 위한 값
+
   // DOM 참조
   var gateEl = null, gateBody = null, gateBackBtn = null, bannerEl = null, accountEl = null, adminEls = {};
   var lpCarCleanup = null;   // 랜딩 캐러셀(리사이즈 리스너·타이머) 정리 함수
@@ -790,7 +802,37 @@
       '.lp-legal-mini { margin: 2px 0 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; font-size: 11.5px; font-weight: 600; color: var(--faint); line-height: 1.4; }',
       '.lp-legal-mini a { display: inline-flex; align-items: center; min-height: 30px; color: var(--quiet); text-decoration: none; }',
       '.lp-legal-mini a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }',
-      '.lp-head-login:focus-visible, .lp-head-guide:focus-visible, .lp-cta:focus-visible, .lp-kakao:focus-visible, .lp-google:focus-visible, .lp-secondary:focus-visible, .lp-login-link:focus-visible, .lp-guide-bottom:focus-visible, .lp-legal-mini a:focus-visible, .lp-nav-prev:focus-visible, .lp-nav-next:focus-visible, .lp-dot:focus-visible, .lp-view:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
+      /* 1장 하단 가입 없이 먼저 써보기 (콤팩트 보조 버튼) */
+      '.lp-demo-btn { flex: none; align-self: stretch; min-height: 44px; margin-top: 10px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 14px; background: var(--lp-soft); color: var(--lp-soft-ink); font-size: 14.5px; font-weight: 800; letter-spacing: -0.015em; line-height: 1.3; text-align: center; box-shadow: inset 0 0 0 1.5px var(--lp-cta), 0 2px 8px rgb(16 24 40 / .06); white-space: nowrap; }',
+      '.lp-demo-btn:active { transform: scale(.98); }',
+      '.lp-demo-btn .lp-demo-ic, .lp-demo-start .lp-demo-ic { font-size: 16px; line-height: 1; }',
+      '.lp-hero .lp-hint { margin-top: 9px; }',
+      /* 7장 시작 화면 — 가입 없이 체험해 보기 */
+      '.lp-demo-start { flex: none; width: 100%; min-height: 46px; margin-top: 8px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 14px; background: var(--lp-soft); color: var(--lp-soft-ink); font-size: 15px; font-weight: 800; letter-spacing: -0.015em; line-height: 1.3; text-align: center; box-shadow: inset 0 0 0 1.5px var(--lp-cta); }',
+      '.lp-demo-start:active { transform: scale(.98); }',
+      '@media (max-height: 800px) {',
+      '  .lp-start { padding: 12px 16px 6px; }',
+      '  .lp-final-title { margin-bottom: 8px; }',
+      '  .lp-plan { gap: 5px; margin-bottom: 8px; }',
+      '  .lp-assure { margin-bottom: 8px; padding: 7px 10px; }',
+      '  .lp-login-link { min-height: 36px; }',
+      '  .lp-guide-bottom { min-height: 38px; }',
+      '}',
+      /* 체험 모드 상단 고정 배너 + 앱 헤더 가림 방지 보정 */
+      '.demo-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 100; box-sizing: border-box; padding: calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 6px calc(10px + env(safe-area-inset-left)); display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: calc(44px + env(safe-area-inset-top)); background: linear-gradient(90deg, #FFF7E0 0%, #EAF3FF 100%); color: #1F2A44; border-bottom: 1px solid rgb(15 23 42 / .12); box-shadow: 0 2px 10px rgb(15 23 42 / .10); font-size: 12.5px; line-height: 1.3; word-break: keep-all; }',
+      '@media (prefers-color-scheme: dark) { .demo-banner { background: linear-gradient(90deg, #2A2415 0%, #16253D 100%); color: #F3F6FB; border-bottom-color: rgb(255 255 255 / .14); } }',
+      '.demo-banner-label { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 12.5px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }',
+      '.demo-banner-ic { flex: none; font-size: 14px; line-height: 1; }',
+      '.demo-banner-acts { flex: none; display: flex; align-items: center; gap: 4px; }',
+      '.demo-banner-go { min-height: 32px; padding: 0 10px; border: 0; border-radius: 999px; background: #1B64DA; color: #FFFFFF; font-size: 12px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; box-shadow: 0 2px 8px rgb(27 100 218 / .28); }',
+      '.demo-banner-go:active { transform: scale(.96); }',
+      '.demo-banner-exit { min-height: 32px; padding: 0 7px; border: 0; border-radius: 999px; background: transparent; color: #174EA6; font-size: 12px; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }',
+      '@media (prefers-color-scheme: dark) { .demo-banner-exit { color: #A9CBFF; } }',
+      '.demo-short { display: none; }',
+      '@media (max-width: 380px) { .demo-banner .demo-long { display: none; } .demo-banner .demo-short { display: inline; } }',
+      'body.dobae-demo-active #appWrap { padding-top: calc(var(--dobae-demo-banner-h, 44px) + 14px) !important; }',
+      '@media (min-width: 880px) { body.dobae-demo-active #appWrap { padding-top: calc(var(--dobae-demo-banner-h, 44px) + 20px) !important; } }',
+      '.lp-head-login:focus-visible, .lp-head-guide:focus-visible, .lp-cta:focus-visible, .lp-kakao:focus-visible, .lp-google:focus-visible, .lp-secondary:focus-visible, .lp-login-link:focus-visible, .lp-guide-bottom:focus-visible, .lp-legal-mini a:focus-visible, .lp-nav-prev:focus-visible, .lp-nav-next:focus-visible, .lp-dot:focus-visible, .lp-view:focus-visible, .lp-demo-btn:focus-visible, .lp-demo-start:focus-visible, .demo-banner-go:focus-visible, .demo-banner-exit:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
       /* 하단 고정 네비게이션 (72px) */
       '.lp-nav { flex: none; height: calc(72px + env(safe-area-inset-bottom)); padding: 0 calc(14px + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(14px + env(safe-area-inset-left)); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--ground); border-top: 1px solid var(--lp-border); }',
       '.lp-nav-prev { flex: none; width: 46px; height: 46px; padding: 0 0 3px; border: 0; border-radius: 50%; background: var(--card); color: var(--text); font-size: 26px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1.5px var(--lp-border), 0 2px 8px rgb(16 24 40 / .07); }',
@@ -1136,6 +1178,14 @@
     }
     cmp.appendChild(cmpList);
     hero.appendChild(cmp);
+    //급한 반장님도 가입 없이 바로 눌러 볼 수 있게 1장 하단에 콤팩트 보조 버튼
+    var demoBtn = mkBtn('', 'lp-demo-btn', function () { enterDemo(); }, { 'data-action': 'demo-start', 'aria-label': '가입 없이 먼저 써보기 — 가상 현장으로 체험 모드 열기' });
+    demoBtn.id = 'lpDemoBtn';
+    var demoIc = mk('span', 'lp-demo-ic', '🧪');
+    demoIc.setAttribute('aria-hidden', 'true');
+    demoBtn.appendChild(demoIc);
+    demoBtn.appendChild(mk('span', null, '가입 없이 먼저 써보기'));
+    hero.appendChild(demoBtn);
     hero.appendChild(mk('p', 'lp-hint', '→ 옆으로 넘겨 보세요'));
     slide.appendChild(hero);
     return slide;
@@ -1207,6 +1257,14 @@
     var emailStart = mkBtn('이메일로 시작하기', 'lp-secondary', function () { lpTrack('cta_signup'); lpOpenAuth('signup'); }, { 'data-action': 'start-email-signup' });
     emailStart.id = 'lpEmailStart';
     fin.appendChild(emailStart);
+    // 가입 없이 체험해 보기 (가상 현장 '한빛 아파트'로 실제 앱을 바로 눌러 보기)
+    var demoStart = mkBtn('', 'lp-demo-start', function () { enterDemo(); }, { 'data-action': 'demo-start', 'aria-label': '가입 없이 체험해 보기 — 가상 현장으로 체험 모드 열기' });
+    demoStart.id = 'lpDemoStart';
+    var demoStartIc = mk('span', 'lp-demo-ic', '🧪');
+    demoStartIc.setAttribute('aria-hidden', 'true');
+    demoStart.appendChild(demoStartIc);
+    demoStart.appendChild(mk('span', null, '가입 없이 체험해 보기'));
+    fin.appendChild(demoStart);
     var startLogin = mkBtn('이미 이메일 계정이 있어요 (로그인)', 'lp-login-link', function () { lpTrack('cta_login'); lpOpenAuth('login'); }, { 'data-action': 'start-login' });
     startLogin.id = 'lpStartLogin';
     fin.appendChild(startLogin);
@@ -1453,6 +1511,11 @@
     setActive(0);
     view.scrollLeft = targetFor(0);
     fitShots();
+    if (pendingLandingSlide >= 0) {
+      var jumpSlide = pendingLandingSlide;
+      pendingLandingSlide = -1;
+      goTo(jumpSlide, true);
+    }
     if (typeof win.requestAnimationFrame === 'function') win.requestAnimationFrame(fitShots);
   }
 
@@ -2538,6 +2601,260 @@
     } catch (e) {}
   }
 
+  // ------------------------------------------------------------ 9-2. 체험 모드 (가입 없이 가상 현장 '한빛 아파트')
+  //  · 아래 샘플은 100% 가상 데이터다(실제 현장·직원·계정과 무관).
+  //  · 체험 중에는 index.html 의 dobae:* 저장이 demo.data(메모리 맵)로만 오가고,
+  //    localStorage 의 실제 dobae:* 키 · Supabase(DB/RPC) · 로그인 세션은 전혀 건드리지 않는다.
+  var DEMO_SITE_ID = 'sample_hanbit';
+  var DEMO_LAST_DATE = '2026-12-18';
+  var DEMO_RATES = { ceiling: 37, roomCeil: 60, livingCeil: 40, wall: 63, wallBase: 90, tex: 10, roomJeongbae: 0, livingJeongbae: 100 };
+  var DEMO_STAFF = [
+    { id: 'st_kim', name: '김기사', wage: 280000, wageHistory: [] },
+    { id: 'st_park', name: '박기사', wage: 250000, wageHistory: [] },
+    { id: 'st_lee', name: '이기사', wage: 150000, wageHistory: [] }
+  ];
+  var DEMO_TYPES = [
+    { id: 'ty34', name: '34평', pyeongs: 34, unitPrice: 11000, units: 40, scope: 'all', texOutsourced: false },
+    { id: 'ty25', name: '25평', pyeongs: 25, unitPrice: 11000, units: 20, scope: 'all', texOutsourced: true }
+  ];
+  // [날짜, 출근{직원:공수}, 식대, 기타경비[[내용,금액]], 34평 작업[방천장,거실천장,방정배,벽,텍스], 25평 작업[...]]
+  var DEMO_DAILY_RAW = [
+    ['2026-12-01', { st_kim: 1, st_park: 1, st_lee: 0.5 }, 30000, [], [3, 3, 0, 0, 0], [2, 2, 0, 0, 0]],
+    ['2026-12-02', { st_kim: 1, st_park: 1, st_lee: 0.5 }, 30000, [['풀·본드 부자재', 45000]], [3, 3, 0, 0, 0], [2, 2, 0, 0, 0]],
+    ['2026-12-03', { st_kim: 1, st_park: 1, st_lee: 0.5 }, 28000, [], [3, 3, 0, 0, 0], [2, 1, 0, 0, 0]],
+    ['2026-12-04', { st_kim: 1, st_park: 1, st_lee: 0.5 }, 30000, [['커피·음료', 12000]], [3, 2, 0, 0, 0], [1, 2, 0, 0, 0]],
+    ['2026-12-07', { st_kim: 1, st_park: 1, st_lee: 1 }, 30000, [], [3, 3, 0, 0, 0], [2, 1, 0, 0, 0]],
+    ['2026-12-08', { st_kim: 1, st_park: 1, st_lee: 1 }, 30000, [], [3, 2, 0, 0, 0], [1, 2, 0, 0, 0]],
+    ['2026-12-09', { st_kim: 1, st_park: 1, st_lee: 1 }, 30000, [], [3, 3, 0, 0, 0], [2, 1, 0, 0, 0]],
+    ['2026-12-10', { st_kim: 1, st_park: 1, st_lee: 1 }, 30000, [['풀·부자재', 38000]], [2, 2, 0, 1, 0], [1, 1, 0, 1, 0]],
+    ['2026-12-11', { st_kim: 1, st_park: 1, st_lee: 1 }, 30000, [['주차비', 10000]], [3, 3, 0, 3, 1], [1, 1, 0, 1, 0]],
+    ['2026-12-14', { st_kim: 1, st_park: 1, st_lee: 1 }, 30000, [], [2, 2, 0, 4, 2], [0, 0, 0, 1, 0]],
+    ['2026-12-15', { st_kim: 1, st_park: 1, st_lee: 1 }, 30000, [['본드·테이프', 22000]], [0, 0, 0, 4, 3], [0, 0, 0, 2, 1]],
+    ['2026-12-16', { st_kim: 1, st_park: 1, st_lee: 1 }, 30000, [], [0, 0, 0, 4, 4], [0, 0, 0, 2, 0]],
+    ['2026-12-17', { st_kim: 1, st_park: 0.5, st_lee: 1 }, 25000, [], [0, 0, 0, 4, 4], [0, 0, 0, 2, 0]],
+    ['2026-12-18', { st_kim: 1, st_park: 1, st_lee: 0.5 }, 25000, [['커피·음료', 12000]], [0, 0, 0, 5, 5], [0, 0, 0, 2, 0]]
+  ];
+
+  function demoCopyRates() {
+    return {
+      ceiling: DEMO_RATES.ceiling, roomCeil: DEMO_RATES.roomCeil, livingCeil: DEMO_RATES.livingCeil,
+      wall: DEMO_RATES.wall, wallBase: DEMO_RATES.wallBase, tex: DEMO_RATES.tex,
+      roomJeongbae: DEMO_RATES.roomJeongbae, livingJeongbae: DEMO_RATES.livingJeongbae
+    };
+  }
+  function demoWorkObj(a) {
+    return { roomCeil: a[0], livingCeil: a[1], roomJb: a[2], wall: a[3], tex: a[4] };
+  }
+
+  // 체험 진입·초기화 때마다 깨끗한 가상 데이터로 새로 만든다(이전 체험 수정 내용은 남지 않음).
+  function buildDemoData() {
+    var daily = {};
+    for (var i = 0; i < DEMO_DAILY_RAW.length; i++) {
+      var row = DEMO_DAILY_RAW[i];
+      var att = {};
+      for (var sid in row[1]) if (hasOwn(row[1], sid)) att[sid] = row[1][sid];
+      var etc = [];
+      for (var e = 0; e < row[3].length; e++) etc.push({ label: row[3][e][0], amount: row[3][e][1] });
+      daily[row[0]] = {
+        att: att,
+        meal: row[2],
+        etc: etc,
+        wages: {},
+        workByType: { ty34: demoWorkObj(row[4]), ty25: demoWorkObj(row[5]) }
+      };
+    }
+    var types = [];
+    for (var t = 0; t < DEMO_TYPES.length; t++) {
+      var dt = DEMO_TYPES[t];
+      types.push({ id: dt.id, name: dt.name, pyeongs: dt.pyeongs, unitPrice: dt.unitPrice, units: dt.units, scope: dt.scope, texOutsourced: dt.texOutsourced, rates: demoCopyRates() });
+    }
+    var staff = [];
+    for (var s = 0; s < DEMO_STAFF.length; s++) {
+      staff.push({ id: DEMO_STAFF[s].id, name: DEMO_STAFF[s].name, wage: DEMO_STAFF[s].wage, wageHistory: [] });
+    }
+    var site = {
+      name: '한빛 아파트',
+      date: '2026-12-01',
+      types: types,
+      pyeongs: 34,
+      unitPrice: 11000,
+      units: 40,
+      contract: 0,
+      contractManual: false,
+      scope: 'all',
+      rates: demoCopyRates(),
+      paid: false,
+      done: false,
+      memo: '신축 전체 도배 · 34평 40세대 / 25평 20세대',
+      settlements: [
+        { id: 'se_1', date: '2026-12-05', label: '1차 중간정산', amount: 6000000, memo: '1차 기성금 입금' },
+        { id: 'se_2', date: '2026-12-12', label: '2차 중간정산', amount: 5000000, memo: '2차 기성금 입금' },
+        { id: 'se_3', date: '2026-12-19', label: '3차 중간정산', amount: 3000000, memo: '3차 기성금 입금' }
+      ],
+      staff: staff,
+      daily: daily
+    };
+    var presets = [];
+    for (var p = 0; p < DEMO_STAFF.length; p++) presets.push({ name: DEMO_STAFF[p].name, dailyWage: DEMO_STAFF[p].wage });
+    var data = {};
+    data['dobae:site:' + DEMO_SITE_ID] = JSON.stringify(site);
+    data['dobae:setting:staffPresets'] = JSON.stringify(presets);
+    data['dobae:setting:lastRates'] = JSON.stringify(demoCopyRates());
+    return data;
+  }
+
+  // index.html 이 체험 중에만 쓰는 메모리 저장소 어댑터 (평소에는 null → 실제 localStorage 그대로 사용)
+  function demoStoreApi() {
+    if (!demo.active || !demo.data) return null;
+    return {
+      getItem: function (key) { return hasOwn(demo.data, key) ? demo.data[key] : null; },
+      setItem: function (key, value) { demo.data[key] = String(value); return true; },
+      removeItem: function (key) { if (hasOwn(demo.data, key)) delete demo.data[key]; },
+      keys: function () {
+        var out = [];
+        for (var k in demo.data) if (hasOwn(demo.data, k)) out.push(k);
+        return out;
+      }
+    };
+  }
+
+  function syncDemoBannerPad() {
+    if (!demo.bannerEl || demo.bannerEl.hidden) return;
+    var h = 44;
+    try {
+      var r = demo.bannerEl.getBoundingClientRect();
+      if (r && r.height) h = Math.max(1, Math.round(r.height));
+    } catch (e) {}
+    try { doc.documentElement.style.setProperty('--dobae-demo-banner-h', h + 'px'); } catch (e) {}
+  }
+
+  function ensureDemoBanner() {
+    if (!demo.bannerEl) {
+      var b = mk('div', 'demo-banner');
+      b.id = 'demoBanner';
+      b.setAttribute('role', 'region');
+      b.setAttribute('aria-label', '체험 모드 안내');
+      var lab = mk('div', 'demo-banner-label');
+      var ic = mk('span', 'demo-banner-ic', '🧪');
+      ic.setAttribute('aria-hidden', 'true');
+      lab.appendChild(ic);
+      lab.appendChild(mk('span', 'demo-long', '체험 중 (가상 데이터)'));
+      lab.appendChild(mk('span', 'demo-short', '체험 중 · 가상'));
+      b.appendChild(lab);
+      var acts = mk('div', 'demo-banner-acts');
+      var go = mkBtn('', 'demo-banner-go', function () { exitDemo(LP_TOTAL - 1); }, { 'data-action': 'demo-signup' });
+      go.id = 'demoBannerSignup';
+      go.appendChild(mk('span', 'demo-long', '가입하고 내 현장 쓰기'));
+      go.appendChild(mk('span', 'demo-short', '가입하고 쓰기'));
+      acts.appendChild(go);
+      var out = mkBtn('나가기', 'demo-banner-exit', function () { exitDemo(0); }, { 'data-action': 'demo-exit' });
+      out.id = 'demoBannerExit';
+      acts.appendChild(out);
+      b.appendChild(acts);
+      doc.body.appendChild(b);
+      demo.bannerEl = b;
+      demo.resizeHandler = function () { syncDemoBannerPad(); };
+      if (win.addEventListener) win.addEventListener('resize', demo.resizeHandler);
+    }
+    demo.bannerEl.hidden = false;
+    syncDemoBannerPad();
+    if (typeof win.requestAnimationFrame === 'function') win.requestAnimationFrame(syncDemoBannerPad);
+  }
+
+  function hideDemoBanner() {
+    if (demo.bannerEl) demo.bannerEl.hidden = true;
+  }
+
+  function showDemoToast(text) {
+    var el = doc.getElementById('appToast');
+    if (!el) return;
+    el.textContent = text || '';
+    el.hidden = false;
+    if (el.classList) el.classList.add('show');
+    if (demo.toastTimer) clearTimeout(demo.toastTimer);
+    demo.toastTimer = setTimeout(function () {
+      demo.toastTimer = null;
+      if (el.classList) el.classList.remove('show');
+      el.hidden = true;
+    }, 2400);
+  }
+
+  // 체험 중에는 백업·불러오기·정산서 내보내기·계정/관리자 버튼을 짧은 안내로 가볍게 막는다.
+  function onDemoClickCapture(ev) {
+    if (!demo.active || !ev || !ev.target || !ev.target.closest) return;
+    var hit = null;
+    try { hit = ev.target.closest('#btnBackup, #btnRestore, #btnCsv, #btnCsvSettle, #btnAccount, #btnAdmin'); } catch (e) {}
+    if (!hit) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+    showDemoToast('가입 후 사용할 수 있어요.');
+  }
+
+  // 체험 진입 직후: 가상 현장 카드를 열고 최신 기록일(12-18)로 맞춰 숫자가 바로 보이게 한다.
+  function focusDemoSite() {
+    if (!demo.active) return;
+    var card = doc.querySelector('#siteList .site-main');
+    if (!card) {
+      var allBtn = doc.getElementById('btnAll');
+      if (allBtn) { try { allBtn.click(); } catch (e) {} }
+      card = doc.querySelector('#siteList .site-main');
+    }
+    if (!card) {
+      var fchip = doc.querySelector('#filterChips .chip[data-filter="all"]');
+      if (fchip) { try { fchip.click(); } catch (e) {} }
+      card = doc.querySelector('#siteList .site-main');
+    }
+    if (card) { try { card.click(); } catch (e) {} }
+    var d = doc.getElementById('dayDate');
+    if (d) {
+      d.value = DEMO_LAST_DATE;
+      try { d.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+      try { d.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
+    }
+    try { win.scrollTo(0, 0); } catch (e) {}
+  }
+
+  function enterDemo() {
+    if (app.busy) return;
+    if (app.user || app.session) return;   // 이미 로그인된 세션이 있으면 체험 모드로 덮지 않는다
+    if (lpCarCleanup) { try { lpCarCleanup(); } catch (e) {} lpCarCleanup = null; }
+    demo.active = true;
+    demo.data = buildDemoData();           // 매번 깔끔한 가상 데이터로 리셋
+    app.view = 'demo';
+    app.gateNotice = '';
+    app.gateNoticeKind = '';
+    if (doc.body && doc.body.classList) {
+      doc.body.classList.remove('dobae-locked');
+      doc.body.classList.add('dobae-demo-active');
+    }
+    if (gateEl) gateEl.hidden = true;
+    ensureDemoBanner();
+    updateHeaderExtras();
+    try { if (win.DobaeApp && typeof win.DobaeApp.reloadFromStorage === 'function') win.DobaeApp.reloadFromStorage(); } catch (e) {}
+    if (typeof setTimeout === 'function') setTimeout(focusDemoSite, 0);
+  }
+
+  // 체험 종료: 메모리 저장소를 비우고 원래 localStorage 데이터로 화면을 되돌린 뒤
+  //  landingSlide(0=1장, 6=7장 시작 화면) 위치의 랜딩으로 돌아간다.
+  function exitDemo(landingSlide) {
+    var wasActive = demo.active;
+    demo.active = false;
+    demo.data = null;
+    if (doc.body && doc.body.classList) doc.body.classList.remove('dobae-demo-active');
+    hideDemoBanner();
+    try {
+      if (doc.documentElement && doc.documentElement.style && doc.documentElement.style.removeProperty) {
+        doc.documentElement.style.removeProperty('--dobae-demo-banner-h');
+      }
+    } catch (e) {}
+    if (wasActive) {
+      try { if (win.DobaeApp && typeof win.DobaeApp.reloadFromStorage === 'function') win.DobaeApp.reloadFromStorage(); } catch (e) {}
+    }
+    pendingLandingSlide = (typeof landingSlide === 'number' && landingSlide >= 0) ? landingSlide : 0;
+    showGate('landing');
+  }
+
   // ------------------------------------------------------------ 10. 내 계정 모달
   function openAccount() {
     if (app.view !== 'app' || !app.user) return;
@@ -3565,6 +3882,8 @@
       win.addEventListener('offline', onOffline);
     }
     if (doc && typeof doc.addEventListener === 'function') {
+      // 체험 중 백업·불러오기·CSV·계정 버튼은 앱 자체 동작 전에 가로채 안내만 띄운다.
+      doc.addEventListener('click', onDemoClickCapture, true);
       // 탭이 다시 보이게 되면 마지막 전송에서 10분 이상 지났을 때만 다시 기록한다.
       doc.addEventListener('visibilitychange', function () {
         if (doc.visibilityState === 'visible') recordMyActivity();
@@ -3661,12 +3980,19 @@
   // 테스트·디버그용 상태 열람 훅 (읽기 전용 스냅샷)
   win.DobaeAuthCloud = {
     onLocalChange: onLocalChange,
+    // 체험 모드 중에만 index.html 이 dobae:* 저장을 메모리 맵으로 돌리게 하는 어댑터(평소 null)
+    demoStore: demoStoreApi,
     _mockBackendFactory: createMockBackend,
     _state: function () {
       return {
         mode: app.mode,
         view: app.view,
         busy: app.busy,
+        demo: {
+          active: demo.active,
+          keyCount: (demo.active && demo.data) ? (function () { var n = 0; for (var k in demo.data) if (hasOwn(demo.data, k)) n++; return n; })() : 0,
+          siteJson: (demo.active && demo.data && demo.data['dobae:site:' + DEMO_SITE_ID]) ? cloneJson(JSON.parse(demo.data['dobae:site:' + DEMO_SITE_ID])) : null
+        },
         user: app.user ? { id: app.user.id, email: app.user.email } : null,
         profile: app.profile ? cloneJson(app.profile) : null,
         sync: {

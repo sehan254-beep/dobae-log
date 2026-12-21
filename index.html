@@ -2443,15 +2443,40 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       }
     } catch (e) {}
   }
+  // 체험 모드(auth-cloud.js)일 때는 dobae:* 키를 실제 localStorage 대신 메모리 저장소로 돌린다.
+  //  → 체험 중 수정·저장이 실제 회원 데이터(localStorage)를 절대 건드리지 않는다.
+  function demoStore() {
+    try {
+      if (window.DobaeAuthCloud && typeof window.DobaeAuthCloud.demoStore === 'function') {
+        return window.DobaeAuthCloud.demoStore();
+      }
+    } catch (e) {}
+    return null;
+  }
+  function isDemoKey(key) {
+    return typeof key === 'string' && key.indexOf('dobae:') === 0;
+  }
   function lsGet(key) {
+    var ds = demoStore();
+    if (ds && isDemoKey(key)) return ds.getItem(key);
     try { return window.localStorage.getItem(key); } catch (e) { return null; }
   }
   function lsSet(key, value) {
+    var ds = demoStore();
+    if (ds && isDemoKey(key)) {
+      ds.setItem(key, value);
+      return true;
+    }
     try { window.localStorage.setItem(key, value); } catch (e) { return false; }
     notifyLocalChange(key);
     return true;
   }
   function lsRemove(key) {
+    var ds = demoStore();
+    if (ds && isDemoKey(key)) {
+      ds.removeItem(key);
+      return;
+    }
     try { window.localStorage.removeItem(key); } catch (e) {}
     notifyLocalChange(key);
   }
@@ -3395,6 +3420,22 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   function loadSites() {
     var map = {};
     try {
+      var ds = demoStore();
+      if (ds) {
+        var dkeys = ds.keys();
+        for (var di = 0; di < dkeys.length; di++) {
+          var dk = dkeys[di];
+          if (!dk || dk.indexOf(SITE_PREFIX) !== 0) continue;
+          var did = dk.slice(SITE_PREFIX.length);
+          if (!did) continue;
+          try {
+            var dobj = JSON.parse(ds.getItem(dk));
+            var dsite = normalizeSite(did, dobj);
+            if (dsite) map[did] = dsite;
+          } catch (derr) {}
+        }
+        return map;
+      }
       var ls = window.localStorage;
       for (var i = 0; i < ls.length; i++) {
         var k = ls.key(i);
