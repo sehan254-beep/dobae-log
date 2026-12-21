@@ -31,7 +31,7 @@
   var CONTACT_EMAIL = String(CFG.contactEmail || 'sehan254@naver.com');
   // 그로블 결제 페이지(config.paymentUrl)가 있을 때만 연장 버튼을 보여 준다.
   var PAYMENT_URL = String(CFG.paymentUrl || '').trim();
-  var PAY_BUTTON_TEXT = '💳 카드·카카오·네이버페이로 1년 연장하기 (연 20,000원)';
+  var PAY_BUTTON_TEXT = '💳 카드·카카오·네이버페이로 1년 연장하기 (연 30,000원)';
   var PAY_HINT_TEXT = '앱 가입 이메일과 결제 이메일이 같아야 자동 연장돼요!';
 
   var CLIENT_MISSING = CONFIG_PRESENT && !(win.supabase && typeof win.supabase.createClient === 'function');
@@ -1379,8 +1379,8 @@
     var row2 = mk('div', 'lp-plan-row paid');
     row2.appendChild(mk('span', 'lp-plan-tag', '이후'));
     var row2Main = mk('span', 'lp-plan-main');
-    row2Main.appendChild(mk('b', null, '연 20,000원'));
-    row2Main.appendChild(mk('span', null, '(월 약 1,667원 · 자동 결제 없음)'));
+    row2Main.appendChild(mk('b', null, '연 30,000원'));
+    row2Main.appendChild(mk('span', null, '(월 2,500원 · 자동 결제 없음)'));
     row2.appendChild(row2Main);
     plan.appendChild(row2);
     fin.appendChild(plan);
@@ -1889,7 +1889,7 @@
   function accountRenewBlock(p) {
     if (!PAYMENT_URL || !p || p.role === 'admin' || !p.expires_at) return null;
     var box = mk('div', 'acc-renew-box');
-    box.appendChild(payLinkEl('acc-renew', '💳 1년 연장하기 (연 20,000원)', 'renew'));
+    box.appendChild(payLinkEl('acc-renew', '💳 1년 연장하기 (연 30,000원)', 'renew'));
     box.appendChild(mk('p', 'acc-renew-hint', userEmailOf() ? PAY_HINT_TEXT : EMAIL_MISSING_PAY_HINT));
     return box;
   }
