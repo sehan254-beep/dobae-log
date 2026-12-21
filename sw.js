@@ -7,7 +7,7 @@
  */
 'use strict';
 
-var VERSION = '2.2.2-draft';
+var VERSION = '2.2.3-draft';
 var CACHE_PREFIX = 'dobae-pwa-';
 var STATIC_CACHE = CACHE_PREFIX + 'static-' + VERSION;
 var RUNTIME_CACHE = CACHE_PREFIX + 'runtime-' + VERSION;
@@ -33,7 +33,8 @@ var PRECACHE_FILES = [
   './landing/feature-rates.webp',
   './landing/feature-daily.webp',
   './landing/feature-staff.webp',
-  './landing/feature-expense.webp'
+  './landing/feature-expense.webp',
+  './landing/feature-summary.webp'
 ];
 
 self.addEventListener('install', function (event) {

@@ -494,50 +494,48 @@
       '.adm-card-msg { margin-top: 8px; }',
       '.adm-empty { margin: 18px 0 0; padding: 26px 8px; text-align: center; font-size: 14px; color: var(--quiet); }',
 
-      /* 비로그인 첫 화면 — 소개·가상 샘플 랜딩 */
-      '.auth-gate.is-landing { padding: 0; }',
-      '.auth-gate.is-landing .auth-gate-inner { align-items: stretch; }',
-      '.auth-gate.is-landing .auth-card { max-width: 560px; margin: 0 auto; background: transparent; box-shadow: none; border-radius: 0; padding: 0; }',
-      '.auth-gate.is-landing .gate-topbar { display: none; }',
-      '.auth-gate.is-landing .gate-legal { margin: 12px 4px 0; padding: 12px 4px 0; }',
-      '.auth-gate.is-landing .gate-legal-links { gap: 0 8px; font-size: 13px; }',
-      '.auth-gate.is-landing .gate-legal-links a { min-height: 44px; padding: 0 4px; }',
-      '.auth-gate.is-landing .gate-legal-op { font-size: 12px; }',
+      /* 비로그인 첫 화면 — 풀스크린(100dvh) 가로 스와이프 온보딩 7장 */
+      '.auth-gate.is-landing { padding: 0; overflow: hidden; }',
+      '.auth-gate.is-landing .auth-gate-inner { align-items: stretch; justify-content: center; height: 100%; min-height: 0; }',
+      '.auth-gate.is-landing .auth-card { width: 100%; max-width: 480px; height: 100%; margin: 0 auto; padding: 0; background: var(--ground); border-radius: 0; box-shadow: none; display: flex; flex-direction: column; overflow: hidden; }',
+      '.auth-gate.is-landing .gate-topbar, .auth-gate.is-landing .gate-legal { display: none; }',
+      '.auth-gate.is-landing .auth-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }',
       '.auth-gate { --lp-cta: #1B64DA; --lp-cta-hover: #1552B8; --lp-on-cta: #FFFFFF; --lp-soft: #E8F1FE; --lp-soft-ink: #174EA6; --lp-free-bg: #E3F6EC; --lp-free-ink: #0B6B47; --lp-warm-bg: #FFF1DC; --lp-warm-ink: #9A4A0B; --lp-warm-border: rgb(240 150 60 / .30); --lp-ink-2: #3B4A5F; --lp-border: rgb(15 23 42 / .12); --lp-dot: rgb(15 23 42 / .20); --lp-hero-bg: linear-gradient(150deg, #FFF0D9 0%, #FFF8EE 40%, #EAF2FF 100%); --lp-hero-border: rgb(240 150 60 / .22); --lp-chip-bg: rgb(255 255 255 / .80); --lp-phone-a: #2A313E; --lp-phone-b: #0F131A; --lp-shadow: 0 1px 2px rgb(16 24 40 / .04), 0 10px 28px rgb(16 24 40 / .06); }',
       '@media (prefers-color-scheme: dark) {',
       '  .auth-gate { --lp-cta: #2F7DF6; --lp-cta-hover: #4B90FF; --lp-on-cta: #FFFFFF; --lp-soft: #1E2B45; --lp-soft-ink: #A9CBFF; --lp-free-bg: #123326; --lp-free-ink: #6EE7B7; --lp-warm-bg: rgb(255 176 102 / .14); --lp-warm-ink: #FFD3A3; --lp-warm-border: rgb(255 176 102 / .28); --lp-ink-2: #C3CDDC; --lp-border: rgb(255 255 255 / .14); --lp-dot: rgb(255 255 255 / .26); --lp-hero-bg: linear-gradient(150deg, #2B2117 0%, #1C2230 55%, #16253D 100%); --lp-hero-border: rgb(255 255 255 / .10); --lp-chip-bg: rgb(255 255 255 / .08); --lp-phone-a: #323B4B; --lp-phone-b: #0B0E14; --lp-shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 10px 28px rgb(0 0 0 / .28); }',
       '}',
-      '.lp { max-width: 520px; margin: 0 auto; padding: calc(8px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); color: var(--text); font-size: 16px; line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }',
-      '.lp-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 8px; }',
-      '.lp-brand { display: flex; align-items: center; gap: 9px; min-width: 0; }',
-      '.lp-logo { width: 40px; height: 40px; flex: none; border-radius: 12px; display: block; box-shadow: 0 2px 8px rgb(0 0 0 / .18); }',
-      '.lp-brand-text { min-width: 0; }',
-      '.lp-appname { font-size: 17.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }',
-      '.lp-brand-sub { margin-top: 1px; font-size: 11.5px; font-weight: 600; color: var(--quiet); line-height: 1.3; }',
-      '.lp-guide-top { min-height: 42px; padding: 0 13px; font-size: 13px; font-weight: 800; }',
-      '.lp-notice { margin: 0 0 8px; padding: 10px 13px; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--lp-border); font-size: 13.5px; font-weight: 700; line-height: 1.45; }',
+      '.lp { position: relative; flex: 1 1 auto; min-height: 0; height: 100%; display: flex; flex-direction: column; background: var(--ground); color: var(--text); font-size: 16px; line-height: 1.45; word-break: keep-all; overflow-wrap: break-word; overflow: hidden; }',
+      /* 상단 고정 헤더 (얇게 56px) */
+      '.lp-head { flex: none; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) calc(14px + env(safe-area-inset-right)) 0 calc(14px + env(safe-area-inset-left)); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--ground); }',
+      '.lp-brand { display: flex; align-items: center; gap: 8px; min-width: 0; }',
+      '.lp-logo { width: 30px; height: 30px; flex: none; border-radius: 9px; display: block; box-shadow: 0 2px 6px rgb(0 0 0 / .16); }',
+      '.lp-appname { font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
+      '.lp-head-actions { flex: none; display: flex; align-items: center; gap: 2px; }',
+      '.lp-head-login { min-height: 40px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--lp-soft); color: var(--lp-soft-ink); font-size: 13.5px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }',
+      '.lp-head-login:active { transform: scale(.97); }',
+      '.lp-head-guide { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 6px; border-radius: 10px; color: var(--lp-ink-2); font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }',
+      '.lp-head-guide::before { content: "?"; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%; background: var(--fill); font-size: 11px; font-weight: 800; line-height: 1; }',
+      /* 알림 토스트 */
+      '.lp-notice { position: absolute; left: 16px; right: 16px; top: calc(62px + env(safe-area-inset-top)); z-index: 6; margin: 0; padding: 10px 13px; border-radius: 14px; background: var(--card); box-shadow: 0 8px 24px rgb(15 23 42 / .14), inset 0 0 0 1px var(--lp-border); font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center; pointer-events: none; }',
       '.lp-notice.err { color: var(--red); }',
       '.lp-notice.ok { color: var(--green); }',
-      /* 히어로 — 웜 크림·소프트 오렌지·블루 그라데이션 */
-      '.lp-hero { position: relative; overflow: hidden; background: var(--lp-hero-bg); border-radius: 24px; padding: 15px 16px 14px; box-shadow: var(--lp-shadow), inset 0 0 0 1px var(--lp-hero-border); }',
+      /* 가로 스와이프 온보딩 뷰포트 */
+      '.lp-view { flex: 1 1 auto; min-height: 0; display: flex; align-items: stretch; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; -ms-overflow-style: none; }',
+      '.lp-view::-webkit-scrollbar { display: none; }',
+      '.lp-slide { flex: 0 0 100%; width: 100%; min-width: 0; height: 100%; box-sizing: border-box; padding: 4px calc(14px + env(safe-area-inset-right)) 10px calc(14px + env(safe-area-inset-left)); scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; display: flex; flex-direction: column; }',
+      '.lp-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; border-radius: 26px; overflow: hidden; box-shadow: var(--lp-shadow), inset 0 0 0 1px var(--lp-border); }',
+      /* 1장 히어로 */
+      '.lp-hero { position: relative; justify-content: center; background: var(--lp-hero-bg); padding: 18px 17px 16px; box-shadow: var(--lp-shadow), inset 0 0 0 1px var(--lp-hero-border); }',
       '.lp-hero::before { content: ""; position: absolute; right: -46px; top: -58px; width: 176px; height: 176px; border-radius: 50%; background: radial-gradient(circle, rgb(255 164 76 / .30) 0%, rgb(255 164 76 / 0) 70%); pointer-events: none; }',
       '.lp-hero::after { content: ""; position: absolute; left: -50px; bottom: -70px; width: 190px; height: 190px; border-radius: 50%; background: radial-gradient(circle, rgb(49 130 246 / .16) 0%, rgb(49 130 246 / 0) 70%); pointer-events: none; }',
       '.lp-hero > * { position: relative; z-index: 1; }',
-      '.lp-label { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 3px 11px 3px 8px; border-radius: 999px; background: var(--lp-warm-bg); color: var(--lp-warm-ink); box-shadow: inset 0 0 0 1px var(--lp-warm-border); font-size: 12.5px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; }',
+      '.lp-label { display: inline-flex; align-self: flex-start; align-items: center; gap: 5px; min-height: 28px; padding: 3px 11px 3px 8px; border-radius: 999px; background: var(--lp-warm-bg); color: var(--lp-warm-ink); box-shadow: inset 0 0 0 1px var(--lp-warm-border); font-size: 12.5px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; }',
       '.lp-label-ic { font-size: 14px; line-height: 1; }',
-      '.lp-title { margin: 9px 0 6px; font-size: clamp(24px, 7vw, 29px); font-weight: 800; letter-spacing: -0.035em; line-height: 1.26; }',
-      '.lp-sub { margin: 0 0 11px; font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--lp-ink-2); }',
+      '.lp-title { margin: 10px 0 7px; font-size: clamp(25px, 7.4vw, 31px); font-weight: 800; letter-spacing: -0.035em; line-height: 1.24; }',
+      '.lp-sub { margin: 0 0 12px; font-size: 14.5px; font-weight: 600; line-height: 1.5; color: var(--lp-ink-2); }',
       '.lp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }',
       '.lp-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 3px 10px; border-radius: 999px; background: var(--lp-chip-bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--lp-border); font-size: 12.5px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.3; white-space: nowrap; }',
-      '.lp-cta { width: 100%; min-height: 56px; padding: 11px 14px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 16px; background: var(--lp-cta); color: var(--lp-on-cta); font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; text-align: center; box-shadow: 0 8px 20px rgb(27 100 218 / .28); }',
-      '.lp-cta:hover { background: var(--lp-cta-hover); }',
-      '.lp-cta:active { transform: scale(.98); }',
-      '.lp-secondary { width: 100%; min-height: 48px; margin-top: 8px; padding: 9px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 14px; background: var(--card); color: var(--text); font-size: 15px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.3; text-align: center; box-shadow: inset 0 0 0 1.5px var(--lp-border); }',
-      '.lp-secondary:active { transform: scale(.98); }',
-      '.lp-cta:focus-visible, .lp-secondary:focus-visible, .lp-guide-top:focus-visible, .lp-guide-bottom:focus-visible, .lp-legal-link:focus-visible, .lp-car-btn:focus-visible, .lp-dot:focus-visible, .lp-carousel:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
-      '.lp-note { margin: 8px 0 0; text-align: center; font-size: 12px; font-weight: 600; color: var(--quiet); line-height: 1.4; text-wrap: balance; }',
-      /* 한눈에 공감되는 비교 포인트 3줄 */
-      '.lp-compare { margin-top: 10px; padding: 12px 14px 11px; border-radius: 20px; background: var(--card); box-shadow: var(--lp-shadow), inset 0 0 0 1px var(--lp-border); }',
+      '.lp-compare { padding: 12px 13px 11px; border-radius: 18px; background: var(--card); box-shadow: var(--lp-shadow), inset 0 0 0 1px var(--lp-border); }',
       '.lp-compare-title { margin: 0 0 7px; font-size: 14.5px; font-weight: 800; letter-spacing: -0.02em; color: var(--lp-ink-2); }',
       '.lp-compare-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }',
       '.lp-compare-list li { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; font-weight: 600; line-height: 1.42; }',
@@ -546,46 +544,33 @@
       '.lp-cmp-old { color: var(--quiet); }',
       '.lp-cmp-arrow { color: var(--faint); font-weight: 800; padding: 0 2px; }',
       '.lp-cmp-new { color: var(--lp-soft-ink); font-weight: 800; }',
-      /* 기능 소개 — 가로 스와이프 캐러셀 */
-      '.lp-features { margin-top: 14px; }',
-      '.lp-features-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; flex-wrap: wrap; padding: 0 3px; margin-bottom: 8px; }',
-      '.lp-h2 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.3; }',
-      '.lp-swipe-hint { font-size: 12px; font-weight: 700; color: var(--lp-soft-ink); white-space: nowrap; }',
-      '.lp-carousel { --lp-vw: min(100vw, 520px); --lp-slide-w: calc(var(--lp-vw) * .88); display: flex; align-items: stretch; gap: 8px; margin-left: calc(-14px - env(safe-area-inset-left)); margin-right: calc(-14px - env(safe-area-inset-right)); padding: 4px calc(var(--lp-vw) * .06) 16px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; -ms-overflow-style: none; }',
-      '.lp-carousel::-webkit-scrollbar { display: none; }',
-      '.lp-slide { flex: 0 0 var(--lp-slide-w); min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; display: flex; flex-direction: column; }',
-      '.lp-feature { background: var(--card); border-radius: 22px; padding: 15px 15px 14px; box-shadow: var(--lp-shadow), inset 0 0 0 1px var(--lp-border); }',
-      '.lp-slide[data-i="0"] { --lp-acc: #EE7B1A; }',
-      '.lp-slide[data-i="1"] { --lp-acc: #2E7CF0; }',
-      '.lp-slide[data-i="2"] { --lp-acc: #0E9F6E; }',
-      '.lp-slide[data-i="3"] { --lp-acc: #C2468E; }',
-      '.lp-f-head { display: flex; align-items: center; gap: 9px; }',
-      '.lp-num { flex: none; min-width: 42px; height: 34px; padding: 0 7px; border-radius: 12px; background: var(--lp-acc, var(--lp-cta)); color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 14.5px; font-weight: 800; letter-spacing: .02em; line-height: 1; box-shadow: 0 4px 10px rgb(15 23 42 / .14); }',
-      '.lp-f-title { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.28; }',
-      '.lp-desc { margin: 9px 0 0; font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--lp-ink-2); }',
+      '.lp-hint { margin: 13px 0 0; text-align: center; font-size: 13.5px; font-weight: 800; letter-spacing: -0.01em; color: var(--lp-soft-ink); }',
+      /* 2~5장 기능 카드 */
+      '.lp-slide[data-i="1"] { --lp-acc: #EE7B1A; }',
+      '.lp-slide[data-i="2"] { --lp-acc: #2E7CF0; }',
+      '.lp-slide[data-i="3"] { --lp-acc: #0E9F6E; }',
+      '.lp-slide[data-i="4"] { --lp-acc: #C2468E; }',
+      '.lp-slide[data-i="5"] { --lp-acc: #6D4AE0; }',
+      '.lp-slide[data-i="5"] .lp-shot { align-items: center; }',
+      '.lp-feat { background: var(--card); padding: 15px 15px 8px; }',
+      '.lp-f-head { flex: none; display: flex; align-items: center; gap: 9px; }',
+      '.lp-num { flex: none; min-width: 42px; height: 32px; padding: 0 7px; border-radius: 12px; background: var(--lp-acc, var(--lp-cta)); color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 14.5px; font-weight: 800; letter-spacing: .02em; line-height: 1; box-shadow: 0 4px 10px rgb(15 23 42 / .14); }',
+      '.lp-f-title { margin: 0; font-size: 19.5px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.28; }',
+      '.lp-desc { flex: none; margin: 9px 0 0; font-size: 14.5px; font-weight: 600; line-height: 1.48; color: var(--lp-ink-2); }',
       '.lp-desc b { color: var(--text); font-weight: 800; }',
-      '.lp-points { list-style: none; margin: 9px 0 12px; padding: 0; display: grid; gap: 4px; }',
-      '.lp-points li { position: relative; padding-left: 17px; font-size: 13.5px; font-weight: 600; line-height: 1.45; color: var(--text); }',
+      '.lp-points { flex: none; list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }',
+      '.lp-points li { position: relative; padding-left: 16px; font-size: 13px; font-weight: 600; line-height: 1.42; color: var(--text); }',
       '.lp-points li::before { content: ""; position: absolute; left: 3px; top: .55em; width: 6px; height: 6px; border-radius: 50%; background: var(--lp-acc, var(--lp-cta)); }',
       '.lp-points b { font-weight: 800; }',
-      '.lp-shot { margin: auto 0 0; padding: 0; height: 268px; display: flex; align-items: flex-end; justify-content: center; }',
-      '.lp-phone { padding: 6px; border-radius: 24px; background: linear-gradient(180deg, var(--lp-phone-a), var(--lp-phone-b)); box-shadow: 0 10px 22px rgb(15 23 42 / .18), inset 0 0 0 1px rgb(255 255 255 / .07); }',
-      '.lp-phone img { display: block; height: 256px; width: auto; max-width: 100%; border-radius: 18px; background: var(--fill); }',
-      '.lp-car-nav { display: flex; align-items: center; justify-content: center; gap: 4px; }',
-      '.lp-car-btn { width: 44px; height: 44px; padding: 0 0 3px; border: 0; border-radius: 50%; background: var(--card); color: var(--text); font-size: 26px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1.5px var(--lp-border), 0 2px 8px rgb(16 24 40 / .07); }',
-      '.lp-car-btn:active { transform: scale(.94); }',
-      '.lp-car-btn:disabled { opacity: .32; box-shadow: inset 0 0 0 1.5px var(--lp-border); }',
-      '.lp-dots { display: flex; align-items: center; justify-content: center; }',
-      '.lp-dot { width: 26px; height: 44px; padding: 0; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; }',
-      '.lp-dot span { display: block; width: 8px; height: 8px; border-radius: 999px; background: var(--lp-dot); transition: width .18s ease, background .18s ease; }',
-      '.lp-dot[aria-current="true"] span { width: 22px; background: var(--lp-cta); }',
-      '.lp-car-count { min-width: 42px; text-align: center; font-size: 13.5px; font-weight: 800; color: var(--lp-ink-2); font-variant-numeric: tabular-nums; }',
-      '.lp-disclaimer { margin: 2px 6px 0; text-align: center; font-size: 12px; font-weight: 600; color: var(--quiet); line-height: 1.5; }',
-      /* 하단 요금·신뢰 요약 카드 + 마무리 CTA */
-      '.lp-final { margin-top: 12px; padding: 16px 16px 12px; border-radius: 24px; background: var(--card); box-shadow: var(--lp-shadow), inset 0 0 0 1px var(--lp-border); text-align: center; }',
-      '.lp-final-title { margin: 0 0 10px; font-size: 19px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.3; }',
-      '.lp-plan { display: grid; gap: 6px; margin: 0 0 10px; text-align: left; }',
-      '.lp-plan-row { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 14px; background: var(--fill); }',
+      '.lp-shot { flex: 1 1 auto; min-height: 0; margin: 8px 0 0; padding: 0; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }',
+      '.lp-phone { flex: none; padding: 6px; border-radius: 24px; background: linear-gradient(180deg, var(--lp-phone-a), var(--lp-phone-b)); box-shadow: 0 10px 22px rgb(15 23 42 / .18), inset 0 0 0 1px rgb(255 255 255 / .07); display: flex; align-items: center; justify-content: center; }',
+      '.lp-phone img { display: block; width: auto; height: auto; max-width: 100%; border-radius: 18px; background: var(--fill); }',
+      '.lp-disclaimer { flex: none; margin: 6px 0 0; text-align: center; font-size: 11.5px; font-weight: 600; color: var(--quiet); line-height: 1.4; }',
+      /* 6장 시작 화면 */
+      '.lp-start { background: var(--card); padding: 20px 18px 10px; justify-content: center; text-align: center; }',
+      '.lp-final-title { margin: 0 0 12px; font-size: 21px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.3; }',
+      '.lp-plan { display: grid; gap: 7px; margin: 0 0 10px; text-align: left; }',
+      '.lp-plan-row { display: flex; align-items: center; gap: 10px; padding: 10px 11px; border-radius: 14px; background: var(--fill); }',
       '.lp-plan-row.free { background: var(--lp-free-bg); }',
       '.lp-plan-row.paid { background: var(--lp-soft); }',
       '.lp-plan-tag { flex: none; min-width: 42px; min-height: 26px; padding: 2px 9px; border-radius: 999px; background: #0E8A5F; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; }',
@@ -593,8 +578,36 @@
       '.lp-plan-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 7px; min-width: 0; }',
       '.lp-plan-main b { font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.35; }',
       '.lp-plan-main span { font-size: 12.5px; font-weight: 700; color: var(--lp-ink-2); }',
-      '.lp-assure { margin: 0 0 11px; padding: 8px 10px; border-radius: 12px; background: var(--fill); font-size: 12.5px; font-weight: 600; color: var(--lp-ink-2); line-height: 1.45; }',
-      '.lp-guide-bottom { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; margin-top: 2px; padding: 0 10px; color: var(--lp-soft-ink); font-size: 14px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }',
+      '.lp-assure { margin: 0 0 12px; padding: 9px 10px; border-radius: 12px; background: var(--fill); font-size: 12.5px; font-weight: 600; color: var(--lp-ink-2); line-height: 1.45; }',
+      '.lp-cta { flex: none; width: 100%; min-height: 58px; padding: 11px 14px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 17px; background: var(--lp-cta); color: var(--lp-on-cta); font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; text-align: center; box-shadow: 0 8px 20px rgb(27 100 218 / .28); }',
+      '.lp-cta:hover { background: var(--lp-cta-hover); }',
+      '.lp-cta:active { transform: scale(.98); }',
+      '.lp-secondary { flex: none; width: 100%; min-height: 48px; margin-top: 8px; padding: 9px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 14px; background: var(--card); color: var(--text); font-size: 14.5px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.3; text-align: center; box-shadow: inset 0 0 0 1.5px var(--lp-border); }',
+      '.lp-secondary:active { transform: scale(.98); }',
+      '.lp-guide-bottom { display: inline-flex; align-self: center; align-items: center; justify-content: center; gap: 4px; min-height: 42px; margin-top: 4px; padding: 0 10px; color: var(--lp-soft-ink); font-size: 13.5px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }',
+      '.lp-legal-mini { margin: 2px 0 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; font-size: 11.5px; font-weight: 600; color: var(--faint); line-height: 1.4; }',
+      '.lp-legal-mini a { display: inline-flex; align-items: center; min-height: 30px; color: var(--quiet); text-decoration: none; }',
+      '.lp-legal-mini a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }',
+      '.lp-head-login:focus-visible, .lp-head-guide:focus-visible, .lp-cta:focus-visible, .lp-secondary:focus-visible, .lp-guide-bottom:focus-visible, .lp-legal-mini a:focus-visible, .lp-nav-prev:focus-visible, .lp-nav-next:focus-visible, .lp-dot:focus-visible, .lp-view:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
+      /* 하단 고정 네비게이션 (72px) */
+      '.lp-nav { flex: none; height: calc(72px + env(safe-area-inset-bottom)); padding: 0 calc(14px + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(14px + env(safe-area-inset-left)); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--ground); border-top: 1px solid var(--lp-border); }',
+      '.lp-nav-prev { flex: none; width: 46px; height: 46px; padding: 0 0 3px; border: 0; border-radius: 50%; background: var(--card); color: var(--text); font-size: 26px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1.5px var(--lp-border), 0 2px 8px rgb(16 24 40 / .07); }',
+      '.lp-nav-prev:active { transform: scale(.94); }',
+      '.lp-nav-prev:disabled { opacity: .3; box-shadow: inset 0 0 0 1.5px var(--lp-border); }',
+      '.lp-nav-mid { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }',
+      '.lp-dots { display: flex; align-items: center; justify-content: center; }',
+      '.lp-dot { width: 22px; height: 28px; padding: 0; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; }',
+      '.lp-dot span { display: block; width: 7px; height: 7px; border-radius: 999px; background: var(--lp-dot); transition: width .18s ease, background .18s ease; }',
+      '.lp-dot[aria-current="true"] span { width: 18px; background: var(--lp-cta); }',
+      '.lp-count { font-size: 12px; font-weight: 800; color: var(--lp-ink-2); line-height: 1.2; font-variant-numeric: tabular-nums; }',
+      '.lp-nav-next { flex: none; min-width: 92px; height: 46px; padding: 0 16px; border: 0; border-radius: 15px; background: var(--lp-cta); color: var(--lp-on-cta); font-size: 15.5px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; box-shadow: 0 6px 16px rgb(27 100 218 / .26); }',
+      '.lp-nav-next:active { transform: scale(.97); }',
+      '.lp-nav-next.is-start { background: #0E8A5F; box-shadow: 0 6px 16px rgb(14 138 95 / .28); }',
+      '@media (min-width: 600px) and (min-height: 560px) {',
+      '  .auth-gate.is-landing { display: flex; align-items: center; justify-content: center; padding: 18px 0; }',
+      '  .auth-gate.is-landing .auth-gate-inner { width: 100%; height: 100%; max-height: 900px; }',
+      '  .auth-gate.is-landing .auth-card { max-width: 460px; height: 100%; border-radius: 32px; box-shadow: 0 0 0 1px var(--lp-border), 0 24px 60px rgb(15 23 42 / .16); }',
+      '}',
 
       '@media (min-width: 560px) {',
       '  .auth-card { padding: 28px 24px 24px; }',
@@ -742,7 +755,7 @@
     return inp;
   }
 
-  // ---- 비로그인 첫 화면(소개·가상 샘플 랜딩) ----
+  // ---- 비로그인 첫 화면(풀스크린 온보딩 7장) ----
   // 문자열은 단순 텍스트, {t:'...', b:true} 는 굵은 글씨로 그린다.
   function lpRichLine(tag, cls, parts) {
     var n = mk(tag, cls);
@@ -770,7 +783,7 @@
     );
   }
 
-  // 기능 소개 카드 4장 — 가로 스와이프 캐러셀 (100% 가상 샘플 '한빛 아파트')
+  // 기능 소개 카드 5장 — 온보딩 2~6장 (100% 가상 샘플 '한빛 아파트')
   var LP_FEATURES = [
     {
       title: '퍼센테이지(%) 현장별 조절',
@@ -800,7 +813,7 @@
       }
     },
     {
-      title: '직원공수',
+      title: '직원공수·중간정산',
       desc: ['기사님마다 출근 공수만 누르면 ', { t: '일당·지급액·중간정산', b: true }, '까지 저절로 정리돼요.'],
       points: [
         ['1공 · 반공(0.5공) · 미출근 선택, 공수 직접 입력'],
@@ -813,7 +826,7 @@
       }
     },
     {
-      title: '밥값(식대)·경비',
+      title: '밥값(식대)·기타경비',
       desc: ['그날 쓴 밥값과 기타 경비를 적으면 ', { t: '내 순수익에서 저절로 빠져요.', b: true }],
       points: [
         ['날짜별 식대 · 기타경비 기록'],
@@ -824,90 +837,54 @@
         src: './landing/feature-expense.webp', w: 756, h: 824,
         alt: '매일 탭 식대·기타 지출 화면: 식대 25,000원 입력, 기타경비 커피·음료 12,000원 목록과 추가 입력 칸'
       }
+    },
+    {
+      title: '전체기간 내 수익 한눈에',
+      desc: ['모든 현장의 공사비·급여·식대·경비를 합산해 ', { t: '내가 진짜 가져간 순수익', b: true }, '을 기간별로 바로 확인해요.'],
+      points: [
+        ['전체 기간 버튼 한 번으로 모든 현장 합산'],
+        ['총공사비 − 인건비·식대·기타 = 내 순수익'],
+        ['이번 달 · 지난 달 · 전체 기간을 자유롭게 전환']
+      ],
+      shot: {
+        src: './landing/feature-summary.webp', w: 756, h: 756,
+        alt: '전체 기간 내 순수익 화면: 전체 기간 내 순수익 10,343,000원, 총공사비 19,910,000원, 총지출 9,567,000원, 미수금·입금완료, 인건비·식대·기타 내역과 전체 기간 선택 버튼'
+      }
     }
   ];
 
-  function lpFeature(idx, f, total) {
-    var art = mk('article', 'lp-slide lp-feature');
-    art.setAttribute('data-i', String(idx));
-    art.setAttribute('role', 'group');
-    art.setAttribute('aria-roledescription', 'slide');
-    art.setAttribute('aria-label', (idx + 1) + ' / ' + total);
-    var head = mk('div', 'lp-f-head');
-    head.appendChild(mk('span', 'lp-num', '0' + (idx + 1)));
-    head.appendChild(mk('h3', 'lp-f-title', f.title));
-    art.appendChild(head);
-    art.appendChild(lpRichLine('p', 'lp-desc', f.desc));
-    var ul = mk('ul', 'lp-points');
-    for (var i = 0; i < f.points.length; i++) ul.appendChild(lpRichLine('li', null, f.points[i]));
-    art.appendChild(ul);
-    var fig = mk('figure', 'lp-shot');
-    var phone = mk('div', 'lp-phone');
-    var img = doc.createElement('img');
-    img.src = f.shot.src;
-    img.alt = f.shot.alt;
-    img.width = f.shot.w;
-    img.height = f.shot.h;
-    img.decoding = 'async';
-    phone.appendChild(img);
-    fig.appendChild(phone);
-    art.appendChild(fig);
-    return art;
+  var LP_TOTAL = 7;
+
+  function lpSlideShell(i) {
+    var sl = mk('section', 'lp-slide');
+    sl.setAttribute('data-i', String(i));
+    sl.setAttribute('role', 'group');
+    sl.setAttribute('aria-roledescription', 'slide');
+    sl.setAttribute('aria-label', (i + 1) + ' / ' + LP_TOTAL);
+    return sl;
   }
 
-  function renderLanding() {
-    var lp = mk('div', 'lp');
-
-    var top = mk('header', 'lp-top');
-    var brand = mk('div', 'lp-brand');
-    var logo = doc.createElement('img');
-    logo.className = 'lp-logo';
-    logo.src = './icon-192.png';
-    logo.width = 40;
-    logo.height = 40;
-    logo.alt = '정배솔 로고';
-    brand.appendChild(logo);
-    var bt = mk('div', 'lp-brand-text');
-    bt.appendChild(mk('div', 'lp-appname', APP_NAME));
-    bt.appendChild(mk('div', 'lp-brand-sub', '신축현장 도배 전용 정산장'));
-    brand.appendChild(bt);
-    top.appendChild(brand);
-    var guideTop = mk('a', 'gate-guide-top lp-guide-top', '사용법 보기');
-    guideTop.href = './guide.html';
-    guideTop.setAttribute('data-action', 'guide-top');
-    guideTop.setAttribute('aria-label', '큰 글씨 쉬운 사용법 보기');
-    top.appendChild(guideTop);
-    lp.appendChild(top);
-
-    if (app.gateNotice) {
-      lp.appendChild(mk('p', 'lp-notice' + (app.gateNoticeKind ? ' ' + app.gateNoticeKind : ''), app.gateNotice));
-    }
-
-    // 1) 히어로 — 웜 그라데이션 카드
-    var hero = mk('section', 'lp-hero');
+  // 1장 — 히어로·소개
+  function lpIntroSlide() {
+    var slide = lpSlideShell(0);
+    var hero = mk('div', 'lp-card lp-hero');
     hero.setAttribute('aria-label', '도배 현장 정산장 소개');
     var label = mk('span', 'lp-label');
-    label.appendChild(mk('span', 'lp-label-ic', '🧱'));
+    var lic = mk('span', 'lp-label-ic', '🧱');
+    lic.setAttribute('aria-hidden', 'true');
+    label.appendChild(lic);
     label.appendChild(mk('span', null, '신축현장 도배 반장님 전용'));
     hero.appendChild(label);
     hero.appendChild(mk('h1', 'lp-title', '신축현장 도배 정산, 하루 10초면 끝!'));
     hero.appendChild(mk('p', 'lp-sub', '평형별 퍼센트, 직원 공수, 밥값·경비까지 넣으면 오늘 순수익이 저절로 계산돼요.'));
     var chips = mk('div', 'lp-chips');
     chips.appendChild(mk('span', 'lp-chip', '📱 폰으로 바로'));
-    chips.appendChild(mk('span', 'lp-chip', '☁️ 클라우드 자동저장'));
+    chips.appendChild(mk('span', 'lp-chip', '☁️ 자동 저장'));
     chips.appendChild(mk('span', 'lp-chip', '🆓 30일 무료'));
     hero.appendChild(chips);
-    hero.appendChild(lpAuthBtn(true, 'start-signup'));
-    hero.appendChild(lpAuthBtn(false, 'start-login'));
-    hero.appendChild(mk('p', 'lp-note', '가입 즉시 30일 무료 · 이후 연 20,000원(월 약 1,667원) · 자동 결제 없음'));
-    lp.appendChild(hero);
 
-    // 2) 한눈에 공감되는 비교 포인트 3줄
-    var cmp = mk('section', 'lp-compare');
-    cmp.setAttribute('aria-labelledby', 'lpCompareTitle');
-    var cmpTitle = mk('h2', 'lp-compare-title', '이런 게 편해져요');
-    cmpTitle.id = 'lpCompareTitle';
-    cmp.appendChild(cmpTitle);
+    var cmp = mk('div', 'lp-compare');
+    cmp.appendChild(mk('p', 'lp-compare-title', '이런 게 편해져요'));
     var cmpList = mk('ul', 'lp-compare-list');
     var CMP = [
       ['📒', '수첩·카톡 흩어진 공수·밥값', '현장별 자동 합산'],
@@ -927,77 +904,54 @@
       cmpList.appendChild(li);
     }
     cmp.appendChild(cmpList);
-    lp.appendChild(cmp);
+    hero.appendChild(cmp);
+    hero.appendChild(mk('p', 'lp-hint', '→ 옆으로 넘겨 보세요'));
+    slide.appendChild(hero);
+    return slide;
+  }
 
-    // 3) 기능 소개 — 가로 스와이프 캐러셀
-    var features = mk('section', 'lp-features');
-    features.setAttribute('aria-labelledby', 'lpFeaturesTitle');
-    var fhead = mk('div', 'lp-features-head');
-    var fh2 = mk('h2', 'lp-h2', '현장 정산에 꼭 필요한 4가지');
-    fh2.id = 'lpFeaturesTitle';
-    fhead.appendChild(fh2);
-    var hint = mk('span', 'lp-swipe-hint', '옆으로 넘겨 보세요 ›');
-    hint.setAttribute('aria-hidden', 'true');
-    fhead.appendChild(hint);
-    features.appendChild(fhead);
+  // 2~6장 — 기능 카드 (shots 에 화면 맞춤 계산용 정보를 담는다)
+  function lpFeatureSlide(idx, f, shots) {
+    var slide = lpSlideShell(idx + 1);
+    var art = mk('article', 'lp-card lp-feat');
+    var head = mk('div', 'lp-f-head');
+    head.appendChild(mk('span', 'lp-num', '0' + (idx + 1)));
+    head.appendChild(mk('h2', 'lp-f-title', f.title));
+    art.appendChild(head);
+    art.appendChild(lpRichLine('p', 'lp-desc', f.desc));
+    var ul = mk('ul', 'lp-points');
+    for (var i = 0; i < f.points.length; i++) ul.appendChild(lpRichLine('li', null, f.points[i]));
+    art.appendChild(ul);
+    var fig = mk('figure', 'lp-shot');
+    var phone = mk('div', 'lp-phone');
+    var img = doc.createElement('img');
+    img.src = f.shot.src;
+    img.alt = f.shot.alt;
+    img.width = f.shot.w;
+    img.height = f.shot.h;
+    img.decoding = 'async';
+    phone.appendChild(img);
+    fig.appendChild(phone);
+    art.appendChild(fig);
+    art.appendChild(mk('p', 'lp-disclaimer', "※ 가상 현장 '한빛 아파트' 예시예요"));
+    slide.appendChild(art);
+    shots.push({ box: fig, img: img, w: f.shot.w, h: f.shot.h });
+    return slide;
+  }
 
-    var N = LP_FEATURES.length;
-    var scroller = mk('div', 'lp-carousel');
-    scroller.id = 'lpCarousel';
-    scroller.setAttribute('role', 'group');
-    scroller.setAttribute('aria-roledescription', 'carousel');
-    scroller.setAttribute('aria-label', '기능 소개 카드 ' + N + '장. 좌우로 넘겨서 볼 수 있어요.');
-    scroller.setAttribute('tabindex', '0');
-    var slides = [];
-    for (var i = 0; i < N; i++) {
-      var sl = lpFeature(i, LP_FEATURES[i], N);
-      slides.push(sl);
-      scroller.appendChild(sl);
-    }
-    features.appendChild(scroller);
-
-    var active = 0;
-    var lockUntil = 0;
-    var rafTimer = null;
-    var settleTimer = null;
-    var dots = [];
-
-    var nav = mk('div', 'lp-car-nav');
-    var prevBtn = mkBtn('‹', 'lp-car-btn lp-car-prev', function () { goTo(active - 1); }, { 'data-action': 'carousel-prev', 'aria-label': '이전 기능 카드' });
-    prevBtn.id = 'lpCarPrev';
-    var dotsWrap = mk('div', 'lp-dots');
-    dotsWrap.setAttribute('role', 'group');
-    dotsWrap.setAttribute('aria-label', '카드 번호 선택');
-    for (var d = 0; d < N; d++) {
-      (function (di) {
-        var b = mkBtn('', 'lp-dot', function () { goTo(di); }, { 'data-action': 'carousel-dot', 'data-index': String(di), 'aria-label': (di + 1) + '번 카드 보기' });
-        b.appendChild(mk('span', null, ''));
-        dots.push(b);
-        dotsWrap.appendChild(b);
-      })(d);
-    }
-    var count = mk('span', 'lp-car-count', '1 / ' + N);
-    count.id = 'lpCarCount';
-    count.setAttribute('aria-live', 'polite');
-    var nextBtn = mkBtn('›', 'lp-car-btn lp-car-next', function () { goTo(active + 1); }, { 'data-action': 'carousel-next', 'aria-label': '다음 기능 카드' });
-    nextBtn.id = 'lpCarNext';
-    nav.appendChild(prevBtn);
-    nav.appendChild(dotsWrap);
-    nav.appendChild(count);
-    nav.appendChild(nextBtn);
-    features.appendChild(nav);
-    features.appendChild(mk('p', 'lp-disclaimer', "※ 화면은 가상 현장 '한빛 아파트' 예시예요"));
-    lp.appendChild(features);
-
-    // 4) 하단 요금·신뢰 요약 카드 + 마무리 CTA
-    var fin = mk('section', 'lp-final');
-    fin.setAttribute('aria-labelledby', 'lpFinalTitle');
+  // 7장 — 요금·신뢰 + 시작하기
+  function lpStartSlide() {
+    var slide = lpSlideShell(LP_TOTAL - 1);
+    var fin = mk('div', 'lp-card lp-start');
     var finTitle = mk('h2', 'lp-final-title', '부담 없이 시작해 보세요');
     finTitle.id = 'lpFinalTitle';
+    fin.setAttribute('aria-labelledby', 'lpFinalTitle');
     fin.appendChild(finTitle);
     var plan = mk('div', 'lp-plan');
     var row1 = mk('div', 'lp-plan-row free');
-    row1.appendChild(mk('span', 'lp-plan-tag', '✓'));
+    var tag1 = mk('span', 'lp-plan-tag', '✓');
+    tag1.setAttribute('aria-hidden', 'true');
+    row1.appendChild(tag1);
     var row1Main = mk('span', 'lp-plan-main');
     row1Main.appendChild(mk('b', null, '30일 무료 체험'));
     row1Main.appendChild(mk('span', null, '(카드 등록 없음)'));
@@ -1007,34 +961,126 @@
     row2.appendChild(mk('span', 'lp-plan-tag', '이후'));
     var row2Main = mk('span', 'lp-plan-main');
     row2Main.appendChild(mk('b', null, '연 20,000원'));
-    row2Main.appendChild(mk('span', null, '(월 약 1,667원)'));
+    row2Main.appendChild(mk('span', null, '(월 약 1,667원 · 자동 결제 없음)'));
     row2.appendChild(row2Main);
     plan.appendChild(row2);
     fin.appendChild(plan);
-    fin.appendChild(mk('p', 'lp-assure', '가입 이메일로 언제든 기기 바꿔 이어 쓰기 · 어려운 건 큰 글씨 사용법 참고'));
-    fin.appendChild(lpAuthBtn(true, 'start-signup-bottom'));
-    fin.appendChild(lpAuthBtn(false, 'start-login-bottom'));
+    fin.appendChild(mk('p', 'lp-assure', '가입 이메일로 기기 바꿔도 이어 쓰기 · 클라우드 자동 저장'));
+    fin.appendChild(lpAuthBtn(true, 'start-signup', '도배 현장 정산장 시작하기'));
+    fin.appendChild(lpAuthBtn(false, 'start-login', '이미 계정이 있어요 (로그인)'));
     var guideBottom = mk('a', 'lp-guide-bottom', '? 큰 글씨 쉬운 사용법 보기');
     guideBottom.href = './guide.html';
     guideBottom.setAttribute('data-action', 'guide-top');
     fin.appendChild(guideBottom);
-    lp.appendChild(fin);
+    var legalMini = mk('p', 'lp-legal-mini');
+    legalMini.appendChild(gateLegalLink('이용약관', './legal.html#terms'));
+    legalMini.appendChild(mk('span', 'gate-legal-sep', '·'));
+    legalMini.appendChild(gateLegalLink('개인정보처리방침', './legal.html#privacy'));
+    legalMini.appendChild(mk('span', 'gate-legal-sep', '·'));
+    legalMini.appendChild(gateLegalLink('환불 안내', './legal.html#refund'));
+    fin.appendChild(legalMini);
+    slide.appendChild(fin);
+    return slide;
+  }
+
+  function renderLanding() {
+    var lp = mk('div', 'lp');
+
+    // 상단 고정 헤더 (얇게 56px): 앱 아이콘 + 이름 · 로그인 · ? 사용법
+    var head = mk('header', 'lp-head');
+    var brand = mk('div', 'lp-brand');
+    var logo = doc.createElement('img');
+    logo.className = 'lp-logo';
+    logo.src = './icon-192.png';
+    logo.width = 30;
+    logo.height = 30;
+    logo.alt = '정배솔 로고';
+    brand.appendChild(logo);
+    brand.appendChild(mk('div', 'lp-appname', APP_NAME));
+    head.appendChild(brand);
+    var hact = mk('div', 'lp-head-actions');
+    var loginBtn = mkBtn('로그인', 'lp-head-login', function () { lpOpenAuth('login'); }, { 'data-action': 'head-login' });
+    loginBtn.id = 'lpHeadLogin';
+    hact.appendChild(loginBtn);
+    var guideTop = mk('a', 'lp-head-guide', '사용법');
+    guideTop.href = './guide.html';
+    guideTop.setAttribute('data-action', 'guide-top');
+    guideTop.setAttribute('aria-label', '큰 글씨 쉬운 사용법 보기');
+    hact.appendChild(guideTop);
+    head.appendChild(hact);
+    lp.appendChild(head);
+
+    if (app.gateNotice) {
+      lp.appendChild(mk('p', 'lp-notice' + (app.gateNoticeKind ? ' ' + app.gateNoticeKind : ''), app.gateNotice));
+    }
+
+    // 가로 스와이프 온보딩 7장 (한 화면에 한 장, 세로 스크롤 없음)
+    var N = LP_TOTAL;
+    var view = mk('div', 'lp-view');
+    view.id = 'lpView';
+    view.setAttribute('tabindex', '0');
+    view.setAttribute('role', 'group');
+    view.setAttribute('aria-roledescription', 'carousel');
+    view.setAttribute('aria-label', '도배 현장 정산장 소개 ' + N + '장. 좌우로 넘겨서 볼 수 있어요.');
+
+    var slides = [];
+    var shots = [];
+    slides.push(lpIntroSlide());
+    for (var i = 0; i < LP_FEATURES.length; i++) slides.push(lpFeatureSlide(i, LP_FEATURES[i], shots));
+    slides.push(lpStartSlide());
+    for (var s = 0; s < slides.length; s++) view.appendChild(slides[s]);
+    lp.appendChild(view);
+
+    // 하단 고정 네비게이션: ‹ · 점 7개 + 1 / 7 · 다음 › (마지막 장은 시작하기)
+    var nav = mk('footer', 'lp-nav');
+    var prevBtn = mkBtn('‹', 'lp-nav-prev', function () { goTo(active - 1); }, { 'data-action': 'onboard-prev', 'aria-label': '이전 장' });
+    prevBtn.id = 'lpNavPrev';
+    var mid = mk('div', 'lp-nav-mid');
+    var dotsWrap = mk('div', 'lp-dots');
+    dotsWrap.setAttribute('role', 'group');
+    dotsWrap.setAttribute('aria-label', '장 번호 선택');
+    var dots = [];
+    for (var d = 0; d < N; d++) {
+      (function (di) {
+        var b = mkBtn('', 'lp-dot', function () { goTo(di); }, { 'data-action': 'onboard-dot', 'data-index': String(di), 'aria-label': (di + 1) + '장 보기' });
+        b.appendChild(mk('span', null, ''));
+        dots.push(b);
+        dotsWrap.appendChild(b);
+      })(d);
+    }
+    mid.appendChild(dotsWrap);
+    var count = mk('span', 'lp-count', '1 / ' + N);
+    count.id = 'lpCount';
+    count.setAttribute('aria-live', 'polite');
+    mid.appendChild(count);
+    var nextBtn = mkBtn('다음 ›', 'lp-nav-next', function () {
+      if (active >= N - 1) lpOpenAuth('signup');
+      else goTo(active + 1);
+    }, { 'data-action': 'onboard-next' });
+    nextBtn.id = 'lpNavNext';
+    nav.appendChild(prevBtn);
+    nav.appendChild(mid);
+    nav.appendChild(nextBtn);
+    lp.appendChild(nav);
 
     gateBody.appendChild(lp);
 
-    // ---- 캐러셀 동작: 손가락 스와이프(네이티브 스크롤+스냅) · 점 · 화살표 · 스크롤 실시간 동기화 ----
+    var active = 0;
+    var lockUntil = 0;
+    var rafTimer = null;
+    var settleTimer = null;
+
     function centerOf(i) {
-      var sr = scroller.getBoundingClientRect();
+      var vr = view.getBoundingClientRect();
       var r = slides[i].getBoundingClientRect();
-      return scroller.scrollLeft + (r.left - sr.left) + r.width / 2;
+      return view.scrollLeft + (r.left - vr.left) + r.width / 2;
     }
     function targetFor(i) {
-      var sr = scroller.getBoundingClientRect();
+      var vr = view.getBoundingClientRect();
       var r = slides[i].getBoundingClientRect();
-      var left = scroller.scrollLeft + (r.left - sr.left);
-      var max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
-      var t = left - (scroller.clientWidth - r.width) / 2;
-      return Math.max(0, Math.min(max, Math.round(t)));
+      var left = view.scrollLeft + (r.left - vr.left);
+      var max = Math.max(0, view.scrollWidth - view.clientWidth);
+      return Math.max(0, Math.min(max, Math.round(left)));
     }
     function prefersReduced() {
       try { return !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
@@ -1049,37 +1095,40 @@
       }
       count.textContent = (active + 1) + ' / ' + N;
       prevBtn.disabled = active <= 0;
-      nextBtn.disabled = active >= N - 1;
+      var isStart = active >= N - 1;
+      nextBtn.textContent = isStart ? '시작하기' : '다음 ›';
+      nextBtn.setAttribute('aria-label', isStart ? '30일 무료 체험으로 시작하기' : '다음 장');
+      if (nextBtn.classList) nextBtn.classList.toggle('is-start', isStart);
     }
     function syncFromScroll() {
-      if (!scroller.isConnected) return;
-      var mid = scroller.scrollLeft + scroller.clientWidth / 2;
+      if (!view.isConnected) return;
+      var midX = view.scrollLeft + view.clientWidth / 2;
       var best = 0;
       var bestD = Infinity;
       for (var k = 0; k < N; k++) {
-        var dd = Math.abs(centerOf(k) - mid);
+        var dd = Math.abs(centerOf(k) - midX);
         if (dd < bestD) { bestD = dd; best = k; }
       }
       if (best !== active) setActive(best);
       else if (prevBtn.disabled !== (active <= 0) || nextBtn.disabled !== (active >= N - 1)) setActive(active);
     }
     function goTo(i, instant) {
-      if (!scroller.isConnected) return;
+      if (!view.isConnected) return;
       var idx = Math.max(0, Math.min(N - 1, i));
       setActive(idx);
       var t = targetFor(idx);
       var smooth = !instant && !prefersReduced();
       lockUntil = Date.now() + 600;
       try {
-        if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ left: t, top: 0, behavior: smooth ? 'smooth' : 'auto' });
-        else scroller.scrollLeft = t;
+        if (typeof view.scrollTo === 'function') view.scrollTo({ left: t, top: 0, behavior: smooth ? 'smooth' : 'auto' });
+        else view.scrollLeft = t;
       } catch (e) {
-        scroller.scrollLeft = t;
+        view.scrollLeft = t;
       }
       if (settleTimer) clearTimeout(settleTimer);
       settleTimer = setTimeout(function () {
         settleTimer = null;
-        if (!scroller.isConnected) return;
+        if (!view.isConnected) return;
         lockUntil = 0;
         syncFromScroll();
       }, smooth ? 620 : 40);
@@ -1094,41 +1143,70 @@
     }
     function unlock() { lockUntil = 0; }
 
-    scroller.addEventListener('scroll', onScroll, { passive: true });
-    scroller.addEventListener('touchstart', unlock, { passive: true });
-    scroller.addEventListener('wheel', unlock, { passive: true });
-    scroller.addEventListener('scrollend', function () {
-      if (!scroller.isConnected) return;
+    // 각 기능 카드의 스크린샷을 남은 공간에 최대한 크게 맞춘다 (폰 프레임 안쪽 12px 여백 제외)
+    function fitShots() {
+      if (!view.isConnected) return;
+      for (var k = 0; k < shots.length; k++) {
+        var sh = shots[k];
+        if (!sh.box.isConnected) continue;
+        var bw = sh.box.clientWidth;
+        var bh = sh.box.clientHeight;
+        if (bw < 24 || bh < 24) continue;
+        var aw = bw - 12;
+        var ah = bh - 12;
+        if (aw < 10 || ah < 10) continue;
+        var sc = Math.min(aw / sh.w, ah / sh.h);
+        sh.img.style.width = Math.max(1, Math.floor(sh.w * sc)) + 'px';
+        sh.img.style.height = Math.max(1, Math.floor(sh.h * sc)) + 'px';
+      }
+    }
+
+    view.addEventListener('scroll', onScroll, { passive: true });
+    view.addEventListener('touchstart', unlock, { passive: true });
+    view.addEventListener('wheel', unlock, { passive: true });
+    view.addEventListener('scrollend', function () {
+      if (!view.isConnected) return;
       lockUntil = 0;
       syncFromScroll();
     });
-    scroller.addEventListener('keydown', function (ev) {
+    view.addEventListener('keydown', function (ev) {
       if (!ev) return;
       if (ev.key === 'ArrowRight') { ev.preventDefault(); goTo(active + 1); }
       else if (ev.key === 'ArrowLeft') { ev.preventDefault(); goTo(active - 1); }
     });
+
+    var ro = null;
+    if (typeof win.ResizeObserver === 'function') {
+      ro = new win.ResizeObserver(function () { fitShots(); });
+      for (var q = 0; q < shots.length; q++) ro.observe(shots[q].box);
+    }
+
     var resizeHandler = function () {
-      if (!scroller.isConnected) return;
-      scroller.scrollLeft = targetFor(active);
+      if (!view.isConnected) return;
+      view.scrollLeft = targetFor(active);
+      fitShots();
     };
     if (win.addEventListener) win.addEventListener('resize', resizeHandler);
 
     if (lpCarCleanup) { try { lpCarCleanup(); } catch (e) {} lpCarCleanup = null; }
     lpCarCleanup = function () {
       try { if (win.removeEventListener) win.removeEventListener('resize', resizeHandler); } catch (e) {}
+      if (ro) { try { ro.disconnect(); } catch (e) {} ro = null; }
       if (settleTimer) { clearTimeout(settleTimer); settleTimer = null; }
       if (rafTimer) { clearTimeout(rafTimer); rafTimer = null; }
       try {
-        if (scroller.removeEventListener) {
-          scroller.removeEventListener('scroll', onScroll);
-          scroller.removeEventListener('touchstart', unlock);
-          scroller.removeEventListener('wheel', unlock);
+        if (view.removeEventListener) {
+          view.removeEventListener('scroll', onScroll);
+          view.removeEventListener('touchstart', unlock);
+          view.removeEventListener('wheel', unlock);
         }
       } catch (e) {}
     };
 
     setActive(0);
-    scroller.scrollLeft = targetFor(0);
+    view.scrollLeft = targetFor(0);
+    fitShots();
+    if (typeof win.requestAnimationFrame === 'function') win.requestAnimationFrame(fitShots);
   }
 
   function renderGate() {
