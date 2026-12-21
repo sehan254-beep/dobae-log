@@ -7,15 +7,17 @@
 --   3) 여러 번 실행해도 안전하도록 만들었습니다(idempotent).
 --
 -- 구성
---   - public.profiles         : 회원 정보·역할·이용 상태·이용 만료일·관리자 메모
+--   - public.profiles         : 회원 정보·역할·이용 상태·이용 만료일·관리자 메모·친구 초대 코드(referral_code·referred_by·referral_count)
 --   - public.user_app_state   : 회원 1인당 앱 데이터(현장·직원·정산) JSON 한 덩어리
 --   - 헬퍼 함수               : is_admin(), is_active_user()  (SECURITY DEFINER)
---   - 트리거                  : 가입 시 프로필 자동 생성(30일 무료 체험 즉시 시작), 보호 필드 변경 차단, updated_at 갱신
+--   - 트리거                  : 가입 시 프로필 자동 생성(30일 무료 체험 즉시 시작·초대 코드 자동 발급), 보호 필드 변경 차단, updated_at 갱신
 --   - RLS 정책                : 본인/관리자 접근 제어
 --   - public.payment_events   : 그로블(groble.im) 웹훅 결제 이벤트 기록(멱등·감사 로그, service_role·관리자 SELECT 전용)
 --   - public.pending_license_grants : 가입 전 결제한 이메일의 사전 지급 예약(가입 시 365일 자동 지급, service_role 전용)
 --   - public.user_activity    : 회원별 최근 접속 시각·접속 횟수(관리자 SELECT 전용, 갱신은 RPC record_my_activity() 로만)
 --   - public.landing_events   : 익명 랜딩 방문·온보딩 이탈 카운터(관리자 SELECT 전용, 기록은 RPC record_landing_event(), 통계는 RPC get_landing_stats())
+--   - public.referrals        : 친구 초대 보상 기록(한 친구당 평생 1회, 관리자·당사자 SELECT 전용, 쓰기는 RPC claim_referral() 로만)
+--   - 친구 초대 RPC            : claim_referral(p_code) — 양쪽 +30일 원자적 지급, get_my_referral_info() — 내 코드·초대 수·보너스 일수
 -- ============================================================================
 
 create extension if not exists pgcrypto;
@@ -33,9 +35,38 @@ create table if not exists public.profiles (
   status        text not null default 'pending' check (status in ('pending', 'active', 'suspended')),
   expires_at    timestamptz,                    -- null 이면 무기한(평생). 신규 가입은 가입 시각 + 30일
   admin_note    text not null default '',
+  referral_code  text,                         -- 내 친구 초대 코드(대문자 영숫자 8자, 0/O/1/I 제외). UNIQUE
+  referred_by    uuid references public.profiles(id) on delete set null,  -- 나를 초대한 사람(평생 1회 기록)
+  referral_count integer not null default 0,   -- 내가 초대 성공시킨 친구 수(claim_referral 성공 시 +1)
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now()
 );
+
+-- 이미 만들어진 DB에도 친구 초대 컬럼을 추가한다(기존 데이터 보존).
+alter table public.profiles
+  add column if not exists referral_code  text,
+  add column if not exists referred_by    uuid references public.profiles(id) on delete set null,
+  add column if not exists referral_count integer not null default 0;
+
+comment on column public.profiles.referral_code is '내 친구 초대 코드(대문자 영숫자 8자, 0/O/1/I 제외). 기존 회원·신규 가입 모두 자동 발급되며 UNIQUE 다.';
+comment on column public.profiles.referred_by is '나를 초대한 사람의 profiles.id. 한 번만 기록되며(중복 보상 차단), 초대한 사람이 탈퇴하면 NULL 이 된다.';
+comment on column public.profiles.referral_count is '내가 초대 성공시킨 친구 수. claim_referral() 이 성공할 때마다 1씩 증가한다.';
+
+create unique index if not exists profiles_referral_code_uidx on public.profiles (referral_code);
+
+do $$
+begin
+  if not exists (
+    select 1
+      from pg_constraint
+     where conname = 'profiles_referral_code_format'
+       and conrelid = 'public.profiles'::regclass
+  ) then
+    alter table public.profiles
+      add constraint profiles_referral_code_format
+      check (referral_code is null or referral_code ~ '^[A-HJ-NP-Z2-9]{6,8}$');
+  end if;
+end $$;
 
 comment on table  public.profiles is '도배 현장 정산장 회원 프로필. 가입 즉시 자동 30일 무료 체험(role=user, status=active, expires_at=가입 시각+30일)이 시작되고, 만료 뒤에는 관리자가 연장한다. status 컬럼 default pending 은 관리자 수동 생성·백필용 안전값이다.';
 comment on column public.profiles.expires_at is '이용권 만료 시각. 신규 가입은 now()+interval 30 days 로 설정된다. null 이면 평생 이용. status=active 여도 이 시각이 지나면 만료로 취급한다.';
@@ -158,6 +189,29 @@ comment on column public.landing_events.referrer_host is 'document.referrer 의 
 
 create index if not exists landing_events_created_at_idx on public.landing_events (created_at desc);
 create index if not exists landing_events_visitor_event_idx on public.landing_events (visitor_id, event);
+
+-- ----------------------------------------------------------------------------
+-- 1-7) 친구 초대 보상 기록 (referrals)
+--   · 초대 1건 = 1행. invitee_id UNIQUE 로 한 친구(invitee_id)당 평생 1회만 보상한다.
+--   · 쓰기는 SECURITY DEFINER RPC claim_referral() 로만, 조회는 관리자 또는 당사자만(RLS).
+-- ----------------------------------------------------------------------------
+create table if not exists public.referrals (
+  id                 bigserial primary key,
+  inviter_id         uuid not null references public.profiles(id) on delete cascade,
+  invitee_id         uuid not null unique references public.profiles(id) on delete cascade,
+  code_used          text not null,
+  inviter_days_added integer not null default 30,
+  invitee_days_added integer not null default 30,
+  created_at         timestamptz not null default now()
+);
+
+comment on table  public.referrals is '친구 초대 보상 기록. 한 친구(invitee_id)당 평생 1회만 보상한다(UNIQUE). 쓰기는 SECURITY DEFINER RPC claim_referral() 로만, 조회는 관리자 또는 당사자만.';
+comment on column public.referrals.code_used is 'claim_referral() 호출 당시 입력한 초대 코드(정규화: 대문자·trim).';
+comment on column public.referrals.inviter_days_added is '초대한 사람에게 지급한 일수. 이미 평생 무료(expires_at IS NULL)였다면 0.';
+comment on column public.referrals.invitee_days_added is '초대받은 친구에게 지급한 일수. 이미 평생 무료였다면 0.';
+
+create index if not exists referrals_inviter_created_idx
+  on public.referrals (inviter_id, created_at desc);
 
 -- ----------------------------------------------------------------------------
 -- 2) 헬퍼 함수 (SECURITY DEFINER + 고정 search_path)
@@ -375,6 +429,227 @@ revoke all on function public.get_landing_stats(int) from public;
 revoke all on function public.get_landing_stats(int) from anon;
 grant execute on function public.get_landing_stats(int) to authenticated, service_role;
 
+-- 2-4) 초대 코드 생성 함수 — 내부 전용(트리거·RPC 만 사용)
+--      후보 문자: A-Z(단, I·O 제외) + 2-9 → 0/O/1/I 를 제외한 32글자, 8자리
+create or replace function public.generate_unique_referral_code()
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  v_code     text;
+  v_bytes    bytea;
+  v_try      integer := 0;
+  i          integer;
+begin
+  loop
+    v_try   := v_try + 1;
+    v_bytes := pg_catalog.uuid_send(pg_catalog.gen_random_uuid());
+    v_code  := '';
+    for i in 0..7 loop
+      v_code := v_code || substr(v_alphabet, (pg_catalog.get_byte(v_bytes, i) % length(v_alphabet)) + 1, 1);
+    end loop;
+
+    exit when not exists (
+      select 1 from public.profiles p where p.referral_code = v_code
+    );
+
+    if v_try >= 20 then
+      raise exception 'referral_code_generation_failed' using errcode = 'P0001';
+    end if;
+  end loop;
+
+  return v_code;
+end;
+$$;
+
+revoke all on function public.generate_unique_referral_code() from public;
+revoke all on function public.generate_unique_referral_code() from anon;
+revoke all on function public.generate_unique_referral_code() from authenticated;
+grant execute on function public.generate_unique_referral_code() to service_role;
+
+-- 2-5) RPC claim_referral(p_code text) — 원자적 친구 초대 보상 지급
+--    - 로그인 회원(auth.uid())만 호출 가능. 미로그인 → not_authenticated 오류.
+--    - 같은 피추천인의 동시 호출은 advisory lock 으로 직렬화한다.
+--    - 반환: {ok:false, reason:'invalid_code'|'self_referral'|'already_claimed'|'not_new_user'|'profile_not_found'}
+--            {ok:true, invitee_expires_at, inviter_days_added, invitee_days_added, already_lifetime, invitee_lifetime}
+--    - 지급 규칙
+--        · 초대한 사람: expires_at 이 NULL 이 아니면 GREATEST(expires_at, now()) + 30일, NULL(평생)이면 그대로 NULL
+--        · 초대받은 친구: expires_at 이 NULL 이 아니면 GREATEST(expires_at, now()) + 30일(기본 30일 체험 + 30일 = 60일)
+--        · 두 경우 모두 referral_count + 1, referred_by = inviter.id, referrals 1행 기록
+create or replace function public.claim_referral(p_code text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid           uuid := auth.uid();
+  v_code          text := upper(btrim(coalesce(p_code, '')));
+  v_now           timestamptz := now();
+  v_inviter       public.profiles%rowtype;
+  v_invitee       public.profiles%rowtype;
+  v_inviter_exp   timestamptz;
+  v_invitee_exp   timestamptz;
+  v_inviter_days  integer := 0;
+  v_invitee_days  integer := 0;
+  v_inserted      integer := 0;
+begin
+  if v_uid is null then
+    raise exception 'not_authenticated' using errcode = '28000';
+  end if;
+
+  if v_code = '' then
+    return jsonb_build_object('ok', false, 'reason', 'invalid_code');
+  end if;
+
+  select * into v_inviter
+    from public.profiles p
+   where p.referral_code = v_code
+   limit 1;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'invalid_code');
+  end if;
+
+  if v_inviter.id = v_uid then
+    return jsonb_build_object('ok', false, 'reason', 'self_referral');
+  end if;
+
+  -- 같은 피추천인이 동시에 여러 번 호출해도 한 번만 보상되도록 직렬화한다.
+  perform pg_advisory_xact_lock(hashtext('referral_invitee:' || v_uid::text));
+
+  select * into v_invitee
+    from public.profiles p
+   where p.id = v_uid
+   for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'profile_not_found');
+  end if;
+
+  if v_invitee.referred_by is not null
+     or exists (select 1 from public.referrals r where r.invitee_id = v_uid) then
+    return jsonb_build_object('ok', false, 'reason', 'already_claimed');
+  end if;
+
+  if v_invitee.created_at < v_now - interval '7 days' then
+    return jsonb_build_object('ok', false, 'reason', 'not_new_user');
+  end if;
+
+  -- 초대한 사람 행을 잠그고 최신 상태를 다시 읽는다.
+  select * into v_inviter
+    from public.profiles p
+   where p.id = v_inviter.id
+   for update;
+
+  if v_inviter.expires_at is not null then
+    v_inviter_exp  := greatest(v_inviter.expires_at, v_now) + interval '30 days';
+    v_inviter_days := 30;
+  else
+    v_inviter_exp  := null;      -- 평생 무료 계정은 그대로 유지
+    v_inviter_days := 0;
+  end if;
+
+  if v_invitee.expires_at is not null then
+    v_invitee_exp  := greatest(v_invitee.expires_at, v_now) + interval '30 days';
+    v_invitee_days := 30;
+  else
+    v_invitee_exp  := null;      -- 이미 평생 무료인 친구는 그대로 유지
+    v_invitee_days := 0;
+  end if;
+
+  insert into public.referrals (inviter_id, invitee_id, code_used, inviter_days_added, invitee_days_added)
+  values (v_inviter.id, v_uid, v_code, v_inviter_days, v_invitee_days)
+  on conflict (invitee_id) do nothing;
+  get diagnostics v_inserted = row_count;
+
+  if v_inserted = 0 then
+    return jsonb_build_object('ok', false, 'reason', 'already_claimed');
+  end if;
+
+  update public.profiles p
+     set expires_at     = v_inviter_exp,
+         referral_count = p.referral_count + 1
+   where p.id = v_inviter.id;
+
+  update public.profiles p
+     set expires_at  = v_invitee_exp,
+         referred_by = v_inviter.id
+   where p.id = v_uid;
+
+  return jsonb_build_object(
+    'ok', true,
+    'invitee_expires_at', v_invitee_exp,
+    'inviter_days_added', v_inviter_days,
+    'invitee_days_added', v_invitee_days,
+    'already_lifetime', (v_inviter.expires_at is null),
+    'invitee_lifetime', (v_invitee.expires_at is null)
+  );
+end;
+$$;
+
+revoke all on function public.claim_referral(text) from public;
+revoke all on function public.claim_referral(text) from anon;
+grant execute on function public.claim_referral(text) to authenticated, service_role;
+
+-- 2-6) RPC get_my_referral_info() — auth.uid() 기준 내 초대 코드·초대 성공 수·초대 사용 여부·받은 보너스 일수
+create or replace function public.get_my_referral_info()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid           uuid := auth.uid();
+  v_p             public.profiles%rowtype;
+  v_invitee_days  integer := 0;
+  v_inviter_days  integer := 0;
+begin
+  if v_uid is null then
+    raise exception 'not_authenticated' using errcode = '28000';
+  end if;
+
+  select * into v_p
+    from public.profiles p
+   where p.id = v_uid;
+
+  if not found then
+    raise exception 'profile_not_found' using errcode = 'P0002';
+  end if;
+
+  select coalesce(sum(r.invitee_days_added), 0)::integer
+    into v_invitee_days
+    from public.referrals r
+   where r.invitee_id = v_uid;
+
+  select coalesce(sum(r.inviter_days_added), 0)::integer
+    into v_inviter_days
+    from public.referrals r
+   where r.inviter_id = v_uid;
+
+  return jsonb_build_object(
+    'referral_code', v_p.referral_code,
+    'referral_count', v_p.referral_count,
+    'referred_by', v_p.referred_by,
+    'has_used_invite', (v_p.referred_by is not null),
+    'invitee_bonus_days', v_invitee_days,
+    'inviter_bonus_days', v_inviter_days,
+    'total_bonus_days', v_invitee_days + v_inviter_days,
+    'expires_at', v_p.expires_at,
+    'is_lifetime', (v_p.expires_at is null)
+  );
+end;
+$$;
+
+revoke all on function public.get_my_referral_info() from public;
+revoke all on function public.get_my_referral_info() from anon;
+grant execute on function public.get_my_referral_info() to authenticated, service_role;
+
 -- ----------------------------------------------------------------------------
 -- 3) 트리거 함수
 -- ----------------------------------------------------------------------------
@@ -399,6 +674,7 @@ declare
   v_merchants text := '';
   v_expires   timestamptz;
   v_note      text;
+  v_code      text := public.generate_unique_referral_code();
 begin
   -- 그로블 사전 결제(가입 전 결제) 예약이 있으면 합산 일수를 즉시 지급한다.
   if v_email <> '' then
@@ -418,7 +694,7 @@ begin
     v_note    := '자동 30일 무료 체험';
   end if;
 
-  insert into public.profiles (id, email, display_name, phone, role, status, expires_at, admin_note)
+  insert into public.profiles (id, email, display_name, phone, role, status, expires_at, admin_note, referral_code)
   values (
     new.id,
     coalesce(new.email, ''),
@@ -427,7 +703,8 @@ begin
     'user',
     'active',
     v_expires,
-    v_note
+    v_note,
+    v_code
   )
   on conflict (id) do nothing;
 
@@ -450,11 +727,11 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- 3-2) 관리자가 아닌 사용자가 보호된 프로필 항목(role, status, expires_at, admin_note, email)을
+-- 3-2) 관리자가 아닌 사용자가 보호된 프로필 항목(role, status, expires_at, admin_note, email, referral_code, referred_by, referral_count)을
 --      바꾸지 못하게 막는다. 본인이 바꿀 수 있는 것은 display_name, phone 뿐이다.
 --      - 관리자(is_admin())는 허용.
---      - 로그인 세션이 없는 관리 작업(service_role 키, SQL Editor 의 postgres)도 허용.
---        (anon 요청은 auth.uid() 가 null 이지만 current_user 가 anon 이라 허용되지 않는다.)
+--      - 서버 측 작업(SECURITY DEFINER RPC claim_referral()·service_role·SQL Editor 의 postgres)은 허용.
+--        (anon/authenticated 직접 요청은 current_user 가 각각 anon/authenticated 라서 통과하지 못한다.)
 create or replace function public.protect_profile_fields()
 returns trigger
 language plpgsql
@@ -465,18 +742,23 @@ begin
     return new;
   end if;
 
-  if auth.uid() is null and current_user in ('postgres', 'service_role', 'supabase_admin') then
+  -- 서버 측 작업(SECURITY DEFINER RPC·service_role·SQL Editor 의 postgres)은 허용.
+  -- anon/authenticated 직접 요청은 current_user 가 각각 anon/authenticated 라서 통과하지 못한다.
+  if current_user in ('postgres', 'service_role', 'supabase_admin') then
     return new;
   end if;
 
-  if new.role       is distinct from old.role
-     or new.status     is distinct from old.status
-     or new.expires_at is distinct from old.expires_at
-     or new.admin_note is distinct from old.admin_note
-     or new.email      is distinct from old.email
-     or new.id         is distinct from old.id
-     or new.created_at is distinct from old.created_at then
-    raise exception '보호된 프로필 항목(role, status, expires_at, admin_note, email)은 관리자만 변경할 수 있습니다.'
+  if new.role           is distinct from old.role
+     or new.status         is distinct from old.status
+     or new.expires_at     is distinct from old.expires_at
+     or new.admin_note     is distinct from old.admin_note
+     or new.email          is distinct from old.email
+     or new.id             is distinct from old.id
+     or new.created_at     is distinct from old.created_at
+     or new.referral_code  is distinct from old.referral_code
+     or new.referred_by    is distinct from old.referred_by
+     or new.referral_count is distinct from old.referral_count then
+    raise exception '보호된 프로필 항목(role, status, expires_at, admin_note, email, referral_code, referred_by, referral_count)은 관리자만 변경할 수 있습니다.'
       using errcode = '42501';
   end if;
 
@@ -515,6 +797,32 @@ drop trigger if exists user_activity_touch_updated_at on public.user_activity;
 create trigger user_activity_touch_updated_at
   before update on public.user_activity
   for each row execute function public.touch_updated_at();
+
+-- 3-4) profiles 에 INSERT 될 때 referral_code 가 비어 있으면 자동으로 발급한다(방어용 이중 장치).
+create or replace function public.profiles_assign_referral_code()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.referral_code is null or btrim(new.referral_code) = '' then
+    new.referral_code := public.generate_unique_referral_code();
+  else
+    new.referral_code := upper(btrim(new.referral_code));
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.profiles_assign_referral_code() from public;
+revoke all on function public.profiles_assign_referral_code() from anon;
+revoke all on function public.profiles_assign_referral_code() from authenticated;
+
+drop trigger if exists profiles_assign_referral_code on public.profiles;
+create trigger profiles_assign_referral_code
+  before insert on public.profiles
+  for each row execute function public.profiles_assign_referral_code();
 
 -- ----------------------------------------------------------------------------
 -- 4) RLS (Row Level Security)
@@ -620,6 +928,22 @@ create policy landing_events_select_admin
   to authenticated
   using (public.is_admin());
 
+-- 4-7) referrals -----------------------------------------------------------
+--  · SELECT : 관리자(is_admin()) 또는 당사자(초대한 사람·초대받은 사람)만.
+--  · INSERT/UPDATE/DELETE 정책 없음 — 쓰기는 SECURITY DEFINER RPC claim_referral() 로만.
+
+alter table public.referrals enable row level security;
+
+drop policy if exists referrals_select_participants on public.referrals;
+create policy referrals_select_participants
+  on public.referrals for select
+  to authenticated
+  using (
+    public.is_admin()
+    or inviter_id = auth.uid()
+    or invitee_id = auth.uid()
+  );
+
 -- ----------------------------------------------------------------------------
 -- 5) 권한 정리 (anon 은 아무것도 못 하게, authenticated 는 RLS 범위 안에서만)
 -- ----------------------------------------------------------------------------
@@ -635,14 +959,19 @@ revoke all on public.landing_events        from authenticated;
 revoke all on public.payment_events        from authenticated;
 revoke all on public.pending_license_grants from authenticated;
 revoke all on public.user_activity         from authenticated;
+revoke all on public.referrals             from public;
+revoke all on public.referrals             from anon;
+revoke all on public.referrals             from authenticated;
 
 grant select, update                 on public.profiles       to authenticated;
 grant select, insert, update         on public.user_app_state to authenticated;
 grant select                         on public.payment_events to authenticated;  -- RLS 정책(is_admin)으로 관리자만 통과
 grant select                         on public.user_activity  to authenticated;  -- RLS 정책(is_admin)으로 관리자만 통과(쓰기는 RPC 전용)
 grant select                         on public.landing_events to authenticated;  -- RLS 정책(is_admin)으로 관리자만 통과(쓰기는 RPC 전용)
-grant all on public.profiles, public.user_app_state, public.payment_events, public.pending_license_grants, public.user_activity, public.landing_events to service_role;
+grant select                         on public.referrals      to authenticated;  -- RLS 정책(관리자·당사자)으로만 통과(쓰기는 RPC 전용)
+grant all on public.profiles, public.user_app_state, public.payment_events, public.pending_license_grants, public.user_activity, public.landing_events, public.referrals to service_role;
 grant usage, select on sequence public.landing_events_id_seq to service_role;
+grant usage, select on sequence public.referrals_id_seq to service_role;
 
 -- ----------------------------------------------------------------------------
 -- 6) 기존 auth.users 백필
@@ -667,6 +996,20 @@ select u.id, u.last_sign_in_at, 1, now()
   from auth.users u
  where u.last_sign_in_at is not null
 on conflict (user_id) do nothing;
+
+-- 6-2) 기존 회원 친구 초대 코드 백필
+--      · referral_code 가 비어 있는 기존 회원 전원에게 고유 코드를 1회 발급한다(이미 있으면 건드리지 않음).
+--      · 기존 role/status/expires_at 등 다른 값은 바꾸지 않는다.
+do $$
+declare
+  r record;
+  v_code text;
+begin
+  for r in select p.id from public.profiles p where p.referral_code is null loop
+    v_code := public.generate_unique_referral_code();
+    update public.profiles set referral_code = v_code where id = r.id;
+  end loop;
+end $$;
 
 -- ============================================================================
 -- 초기 관리자 지정 (가입 후 1회, SQL Editor 에서 실행)

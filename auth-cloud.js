@@ -87,6 +87,71 @@
     try { win.localStorage.removeItem(key); } catch (e) {}
   }
 
+  // 친구 초대(?ref=CODE) — 카카오·구글 OAuth 리다이렉트를 건너뛰어도 남도록 localStorage 에 보관한다.
+  var REF_KEY = 'dobae_pending_ref';
+  var REF_BONUS_TEXT = '🎉 친구 초대 보너스! 나도 친구도 +30일 무료 연장됐어요!';
+  var REF_BADGE_TEXT = '🎁 친구 초대 적용됨! 가입하면 60일 무료로 시작해요';
+  function normalizeRefCode(raw) {
+    var s = String(raw === undefined || raw === null ? '' : raw).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    return /^[A-Z0-9]{6,8}$/.test(s) ? s : '';
+  }
+  function pendingRefCode() {
+    return normalizeRefCode(lsGet(REF_KEY));
+  }
+  function setPendingRefCode(code) {
+    lsSet(REF_KEY, code);
+  }
+  function clearPendingRefCode() {
+    lsRemove(REF_KEY);
+  }
+  // 주소에 ?ref=CODE 가 있으면 정규화해 보관하고, 주소창에서는 ref 만 깔끔하게 지운다.
+  function captureRefFromUrl() {
+    var search = (win.location && win.location.search) ? String(win.location.search) : '';
+    if (!search || !/(?:^|[?&])ref=/.test(search)) return;
+    var code = normalizeRefCode(getQueryParam('ref'));
+    if (code) setPendingRefCode(code);
+    try {
+      if (!win.history || typeof win.history.replaceState !== 'function') return;
+      var u = new win.URL(win.location.href);
+      if (u.searchParams.has('ref')) {
+        u.searchParams.delete('ref');
+        win.history.replaceState(null, '', u.pathname + (u.search || '') + (u.hash || ''));
+      }
+    } catch (e) {}
+  }
+  function isInDoc(n) {
+    if (!n) return false;
+    if (typeof n.isConnected === 'boolean') return n.isConnected;
+    return !!(doc.body && doc.body.contains && doc.body.contains(n));
+  }
+  // 클립보드 복사 (최신 브라우저 API → 안 되면 예전 방식으로 대체)
+  function copyTextToClipboard(text) {
+    var fallback = function () {
+      try {
+        var ta = doc.createElement('textarea');
+        ta.value = String(text || '');
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-1000px';
+        ta.style.left = '-1000px';
+        ta.style.opacity = '0';
+        doc.body.appendChild(ta);
+        try { ta.focus(); ta.select(); } catch (e) {}
+        var ok = false;
+        try { ok = doc.execCommand('copy'); } catch (e) { ok = false; }
+        if (ta.parentNode) ta.parentNode.removeChild(ta);
+        return !!ok;
+      } catch (e) { return false; }
+    };
+    try {
+      var nav = win.navigator || {};
+      if (nav.clipboard && typeof nav.clipboard.writeText === 'function') {
+        return Promise.resolve(nav.clipboard.writeText(String(text || ''))).then(function () { return true; }, function () { return fallback(); });
+      }
+    } catch (e) {}
+    return Promise.resolve(fallback());
+  }
+
   function isOnline() {
     try { return !(typeof navigator !== 'undefined' && navigator && navigator.onLine === false); }
     catch (e) { return true; }
@@ -268,6 +333,9 @@
   // 접속 기록 전송 상태 (관리자 표시용 기록은 일반 회원 화면·상태에 절대 쓰지 않는다)
   var activity = { lastSentAt: 0 };
 
+  // 친구 초대 상태 (가입 직후 자동 적용 1회 · 내 계정 초대 카드)
+  var referral = { claiming: false, applying: false, accSeq: 0 };
+
   // 익명 방문·온보딩 이탈 카운터 (관리자 [회원 관리] '방문자·이탈 통계' 카드에서만 본다)
   //  · 개인정보 없음: localStorage 'dobae_vid' 에 만든 랜덤 ID, 이벤트 이름, 유입 호스트명만 서버로 보낸다.
   var VISITOR_KEY = 'dobae_vid';
@@ -304,7 +372,7 @@
   var pendingLandingSlide = -1;   // 체험 종료 후 랜딩을 특정 장(0=1장, 6=7장)에서 열기 위한 값
 
   // DOM 참조
-  var gateEl = null, gateBody = null, gateBackBtn = null, bannerEl = null, accountEl = null, adminEls = {};
+  var gateEl = null, gateBody = null, gateBackBtn = null, bannerEl = null, refBonusEl = null, accountEl = null, adminEls = {};
   var lpCarCleanup = null;   // 랜딩 캐러셀(리사이즈 리스너·타이머) 정리 함수
   var headerEls = { syncBadge: null, adminBtn: null, accountBtn: null };
   var toastTimer = null;
@@ -628,6 +696,37 @@
       '.acc-renew:hover { background: #1552B8; }',
       '.acc-renew:active { transform: scale(.98); }',
       '.acc-renew-hint { margin: 6px 0 0; font-size: 12px; color: var(--quiet); line-height: 1.45; }',
+      /* 내 계정 — 🎁 친구 초대 카드 */
+      '.acc-ref { margin: 12px 0 4px; padding: 14px 13px 12px; border-radius: 18px; background: linear-gradient(150deg, #E3F6EC 0%, #E8F1FE 100%); box-shadow: inset 0 0 0 1px rgb(14 138 95 / .22), 0 2px 10px rgb(16 24 40 / .05); text-align: left; word-break: keep-all; }',
+      '@media (prefers-color-scheme: dark) { .acc-ref { background: linear-gradient(150deg, #123326 0%, #1E2B45 100%); box-shadow: inset 0 0 0 1px rgb(110 231 183 / .22); } }',
+      '.acc-ref-head { display: flex; align-items: center; gap: 7px; margin-bottom: 10px; }',
+      '.acc-ref-ic { flex: none; font-size: 18px; line-height: 1; }',
+      '.acc-ref-title { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; color: #0B4F35; }',
+      '@media (prefers-color-scheme: dark) { .acc-ref-title { color: #A7F3D0; } }',
+      '.acc-ref-loading, .acc-ref-err { margin: 4px 0 0; font-size: 12.5px; color: var(--quiet); line-height: 1.45; }',
+      '.acc-ref-err { color: var(--red); }',
+      '.acc-ref-code-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 13px; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1.5px rgb(14 138 95 / .30), 0 2px 8px rgb(16 24 40 / .05); }',
+      '.acc-ref-code-label { flex: none; font-size: 12px; font-weight: 700; color: var(--quiet); }',
+      '.acc-ref-code { font-size: 24px; font-weight: 800; letter-spacing: .12em; line-height: 1.15; color: #0B4F35; font-variant-numeric: tabular-nums; word-break: break-all; }',
+      '@media (prefers-color-scheme: dark) { .acc-ref-code { color: #A7F3D0; } }',
+      '.acc-ref-stat { margin: 8px 2px 0; font-size: 13px; font-weight: 700; color: var(--text); line-height: 1.4; }',
+      '.acc-ref-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 10px; }',
+      '.acc-ref-btn { min-height: 46px; padding: 8px 10px; border: 0; border-radius: 13px; background: var(--card); color: #0B4F35; font-size: 13.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; box-shadow: inset 0 0 0 1.5px rgb(14 138 95 / .35); }',
+      '@media (prefers-color-scheme: dark) { .acc-ref-btn { color: #A7F3D0; box-shadow: inset 0 0 0 1.5px rgb(110 231 183 / .35); } }',
+      '.acc-ref-btn.primary { background: #0E8A5F; color: #FFFFFF; box-shadow: 0 3px 10px rgb(14 138 95 / .28); }',
+      '.acc-ref-btn:active { transform: scale(.98); }',
+      '.acc-ref-btn[disabled] { opacity: .55; }',
+      '.acc-ref-msg { margin: 8px 2px 0; font-size: 12.5px; font-weight: 700; line-height: 1.45; }',
+      '.acc-ref-msg:empty { display: none; }',
+      '.acc-ref-msg.ok { color: #0B6B47; }',
+      '.acc-ref-msg.err { color: var(--red); }',
+      '@media (prefers-color-scheme: dark) { .acc-ref-msg.ok { color: #6EE7B7; } }',
+      '.acc-ref-manual { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgb(14 138 95 / .28); }',
+      '.acc-ref-manual .input { min-height: 44px; padding: 8px 11px; font-size: 14px; flex: 1 1 auto; min-width: 0; letter-spacing: .04em; text-transform: uppercase; }',
+      '.acc-ref-manual .input::placeholder { letter-spacing: -0.01em; text-transform: none; }',
+      '.acc-ref-apply { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #0E8A5F; color: #FFFFFF; font-size: 13.5px; font-weight: 800; white-space: nowrap; }',
+      '.acc-ref-apply[disabled] { opacity: .55; }',
+      '.acc-ref-hint { margin: 6px 2px 0; font-size: 11.5px; color: var(--quiet); line-height: 1.4; }',
 
       /* 관리자 화면 */
       '.admin-screen { position: fixed; inset: 0; z-index: 115; overflow-y: auto; background: var(--ground); padding: calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(30px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }',
@@ -651,6 +750,8 @@
       '.adm-badge.active { background: rgb(22 163 74 / .14); color: var(--green); }',
       '.adm-badge.pending { background: rgb(180 83 9 / .14); color: var(--amber); }',
       '.adm-badge.ended { background: rgb(200 40 29 / .14); color: var(--red); }',
+      '.adm-ref-chip { flex: none; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgb(14 138 95 / .13); color: #0B6B47; white-space: nowrap; }',
+      '@media (prefers-color-scheme: dark) { .adm-ref-chip { color: #6EE7B7; } }',
       '.adm-line { margin-top: 4px; font-size: 13px; line-height: 1.45; }',
       '.adm-k { display: inline-block; min-width: 48px; margin-right: 6px; color: var(--faint); }',
       '.adm-v { color: var(--text); word-break: break-all; }',
@@ -810,6 +911,12 @@
       /* 7장 시작 화면 — 가입 없이 체험해 보기 */
       '.lp-demo-start { flex: none; width: 100%; min-height: 46px; margin-top: 8px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 14px; background: var(--lp-soft); color: var(--lp-soft-ink); font-size: 15px; font-weight: 800; letter-spacing: -0.015em; line-height: 1.3; text-align: center; box-shadow: inset 0 0 0 1.5px var(--lp-cta); }',
       '.lp-demo-start:active { transform: scale(.98); }',
+      /* 1장·7장 — 친구 초대가 적용된 방문자용 미니 배지 (초록→파랑) */
+      '.lp-ref-badge { flex: none; display: inline-flex; align-self: center; align-items: center; justify-content: center; max-width: 100%; margin: 0 0 10px; padding: 5px 12px; border-radius: 999px; background: linear-gradient(120deg, #E3F6EC 0%, #E8F1FE 100%); color: #0B4F35; box-shadow: inset 0 0 0 1px rgb(14 138 95 / .30), 0 2px 8px rgb(16 24 40 / .06); font-size: 12px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; text-align: center; word-break: keep-all; }',
+      '@media (prefers-color-scheme: dark) { .lp-ref-badge { background: linear-gradient(120deg, #123326 0%, #1E2B45 100%); color: #A7F3D0; box-shadow: inset 0 0 0 1px rgb(110 231 183 / .28); } }',
+      '.lp-hero .lp-ref-badge { margin-top: -3px; }',
+      '.lp-start .lp-ref-badge { margin-bottom: 8px; }',
+      '@media (max-height: 800px) { .lp-start .lp-ref-badge { margin-bottom: 4px; padding: 3px 9px; font-size: 11.5px; } }',
       '@media (max-height: 800px) {',
       '  .lp-start { padding: 12px 16px 6px; }',
       '  .lp-final-title { margin-bottom: 8px; }',
@@ -829,7 +936,15 @@
       '.demo-banner-exit { min-height: 32px; padding: 0 7px; border: 0; border-radius: 999px; background: transparent; color: #174EA6; font-size: 12px; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }',
       '@media (prefers-color-scheme: dark) { .demo-banner-exit { color: #A9CBFF; } }',
       '.demo-short { display: none; }',
+      '.demo-label-short { display: none; }',
+      '@media (max-width: 480px) { .demo-banner .demo-label-long { display: none; } .demo-banner .demo-label-short { display: inline; } }',
       '@media (max-width: 380px) { .demo-banner .demo-long { display: none; } .demo-banner .demo-short { display: inline; } }',
+      /* 친구 초대 보너스 축하 배너 (앱 헤더 아래, 확인 누를 때까지 유지) */
+      '.ref-bonus-banner { display: flex; align-items: center; gap: 8px; box-sizing: border-box; margin: 0 0 12px; padding: 11px 12px 11px 14px; border-radius: 16px; background: linear-gradient(120deg, #E3F6EC 0%, #E8F1FE 100%); color: #0B4F35; box-shadow: inset 0 0 0 1.5px rgb(14 138 95 / .28), 0 4px 14px rgb(16 24 40 / .07); font-size: 13.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.4; word-break: keep-all; }',
+      '@media (prefers-color-scheme: dark) { .ref-bonus-banner { background: linear-gradient(120deg, #123326 0%, #1E2B45 100%); color: #A7F3D0; box-shadow: inset 0 0 0 1.5px rgb(110 231 183 / .28); } }',
+      '.ref-bonus-text { flex: 1 1 auto; min-width: 0; }',
+      '.ref-bonus-close { flex: none; min-height: 38px; padding: 0 12px; border: 0; border-radius: 11px; background: #0E8A5F; color: #FFFFFF; font-size: 13px; font-weight: 800; white-space: nowrap; }',
+      '.ref-bonus-close:active { transform: scale(.97); }',
       'body.dobae-demo-active #appWrap { padding-top: calc(var(--dobae-demo-banner-h, 44px) + 14px) !important; }',
       '@media (min-width: 880px) { body.dobae-demo-active #appWrap { padding-top: calc(var(--dobae-demo-banner-h, 44px) + 20px) !important; } }',
       '.lp-head-login:focus-visible, .lp-head-guide:focus-visible, .lp-cta:focus-visible, .lp-kakao:focus-visible, .lp-google:focus-visible, .lp-secondary:focus-visible, .lp-login-link:focus-visible, .lp-guide-bottom:focus-visible, .lp-legal-mini a:focus-visible, .lp-nav-prev:focus-visible, .lp-nav-next:focus-visible, .lp-dot:focus-visible, .lp-view:focus-visible, .lp-demo-btn:focus-visible, .lp-demo-start:focus-visible, .demo-banner-go:focus-visible, .demo-banner-exit:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
@@ -900,6 +1015,16 @@
     bannerEl.id = 'cloudBanner';
     bannerEl.hidden = true;
     attachBanner();
+
+    refBonusEl = mk('div', 'ref-bonus-banner');
+    refBonusEl.id = 'refBonusBanner';
+    refBonusEl.hidden = true;
+    refBonusEl.setAttribute('role', 'status');
+    refBonusEl.appendChild(mk('span', 'ref-bonus-text', REF_BONUS_TEXT));
+    var refBonusClose = mkBtn('확인', 'ref-bonus-close', hideRefBonusBanner, { 'data-action': 'ref-bonus-close' });
+    refBonusClose.id = 'btnRefBonusClose';
+    refBonusEl.appendChild(refBonusClose);
+    attachRefBonusBanner();
 
     accountEl = mk('div', 'dobae-modal');
     accountEl.id = 'accountModal';
@@ -1137,6 +1262,15 @@
     return sl;
   }
 
+  // ?ref=CODE 로 들어온 방문자에게만 1장·7장에 보여 주는 친구 초대 적용 배지
+  function lpRefBadge() {
+    if (!pendingRefCode()) return null;
+    var b = mk('div', 'lp-ref-badge', REF_BADGE_TEXT);
+    b.id = 'lpRefBadge';
+    b.setAttribute('role', 'status');
+    return b;
+  }
+
   // 1장 — 히어로·소개
   function lpIntroSlide() {
     var slide = lpSlideShell(0);
@@ -1155,6 +1289,8 @@
     chips.appendChild(mk('span', 'lp-chip', '☁️ 자동 저장'));
     chips.appendChild(mk('span', 'lp-chip', '🆓 30일 무료'));
     hero.appendChild(chips);
+    var refBadge = lpRefBadge();
+    if (refBadge) hero.appendChild(refBadge);
 
     var cmp = mk('div', 'lp-compare');
     cmp.appendChild(mk('p', 'lp-compare-title', '이런 게 편해져요'));
@@ -1228,6 +1364,8 @@
     finTitle.id = 'lpFinalTitle';
     fin.setAttribute('aria-labelledby', 'lpFinalTitle');
     fin.appendChild(finTitle);
+    var refBadge7 = lpRefBadge();
+    if (refBadge7) fin.appendChild(refBadge7);
     var plan = mk('div', 'lp-plan');
     var row1 = mk('div', 'lp-plan-row free');
     var tag1 = mk('span', 'lp-plan-tag', '✓');
@@ -1766,6 +1904,7 @@
   function showGate(view, notice, noticeKind) {
     if (app.view === 'app' || sync.started) pauseSync();
     hideBanner();
+    hideRefBonusBanner();
     hideHeaderExtras();
     app.view = view;
     app.gateNotice = notice || '';
@@ -1958,6 +2097,7 @@
         return;
       }
       applyProfile(profile);
+      maybeApplyPendingReferral(uid);
     }).catch(function (err) {
       if (!app.user || app.user.id !== uid) return;
       if (cached) {
@@ -1967,6 +2107,79 @@
       if (isNetworkError(err)) showGate('error', '인터넷 연결을 확인해 주세요.');
       else showGate('error', '회원 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
     });
+  }
+
+  // ---- 친구 초대: 가입·로그인 직후 대기 중인 초대 코드를 1회 자동 적용 ----
+  function maybeApplyPendingReferral(uid) {
+    if (referral.claiming) return;
+    if (app.mode === 'preview') return;
+    if (!app.user || !app.client || typeof app.client.rpc !== 'function') return;
+    var code = pendingRefCode();
+    if (!code) return;
+    referral.claiming = true;
+    Promise.resolve().then(function () {
+      return app.client.rpc('claim_referral', { p_code: code });
+    }).then(function (res) {
+      referral.claiming = false;
+      if (!app.user || (uid && app.user.id !== uid)) return;
+      if (res && res.error) {
+        // 네트워크·인증 일시 오류는 남겨 두고 다음 로그인 때 다시 시도, 그 외 오류는 무한 재시도 방지로 삭제
+        if (!isNetworkError(res.error) && !isAuthError(res.error)) clearPendingRefCode();
+        return;
+      }
+      var data = res && res.data;
+      if (data && data.ok) {
+        clearPendingRefCode();
+        finishReferralBonus();
+        return;
+      }
+      var reason = data && data.reason ? String(data.reason) : '';
+      clearPendingRefCode();
+      if (reason === 'invalid_code') {
+        notifyReferralResult('초대 코드를 찾을 수 없어요. 코드를 다시 확인해 주세요.', 'err');
+      }
+    }).catch(function (err) {
+      referral.claiming = false;
+      if (isNetworkError(err)) return;
+      clearPendingRefCode();
+    });
+  }
+
+  // 초대 보상 지급 성공 → 프로필 만료일을 즉시 재조회해 반영하고 축하 배너·토스트를 띄운다.
+  function finishReferralBonus() {
+    var msg = REF_BONUS_TEXT;
+    var uid = app.user ? app.user.id : null;
+    var done = function () {
+      if (app.view === 'app') {
+        showRefBonusBanner(msg);
+        showToast(msg);
+      } else if (app.view === 'landing' || app.view === 'login' || app.view === 'signup' || app.view === 'loading') {
+        app.gateNotice = msg;
+        app.gateNoticeKind = 'ok';
+      } else {
+        showGate(app.view, msg, 'ok');
+      }
+    };
+    if (!uid) { done(); return; }
+    Promise.resolve().then(function () {
+      return fetchProfile(uid);
+    }).then(function (profile) {
+      if (profile && app.user && app.user.id === uid) applyProfile(profile);
+    }).catch(function () {}).then(done);
+  }
+
+  function notifyReferralResult(text, kind) {
+    if (app.view === 'app') {
+      showToast(text || '');
+      return;
+    }
+    if (app.view === 'login' || app.view === 'signup') setGateMsg(text, kind);
+    else if (app.view === 'landing') showLpNotice(text, kind);
+    else {
+      app.gateNotice = text || '';
+      app.gateNoticeKind = kind || '';
+      renderGate();
+    }
   }
 
   function doLogin() {
@@ -2346,6 +2559,34 @@
     if (bannerEl) bannerEl.hidden = true;
   }
 
+  // 친구 초대 보너스 축하 배너 — 앱 헤더 바로 아래(#appWrap 두 번째 자리)에 둔다.
+  function attachRefBonusBanner() {
+    if (!refBonusEl) return;
+    var wrap = $('appWrap');
+    if (!wrap) {
+      if (doc.body && refBonusEl.parentNode !== doc.body) doc.body.appendChild(refBonusEl);
+      return;
+    }
+    if (refBonusEl.parentNode === wrap) return;
+    if (typeof wrap.insertBefore === 'function' && wrap.children && wrap.children.length > 1) {
+      wrap.insertBefore(refBonusEl, wrap.children[1]);
+    } else if (wrap.appendChild) {
+      wrap.appendChild(refBonusEl);
+    }
+  }
+
+  function showRefBonusBanner(text) {
+    if (!refBonusEl) return;
+    var t = refBonusEl.querySelector ? refBonusEl.querySelector('.ref-bonus-text') : null;
+    if (t) t.textContent = text || REF_BONUS_TEXT;
+    attachRefBonusBanner();
+    refBonusEl.hidden = false;
+  }
+
+  function hideRefBonusBanner() {
+    if (refBonusEl) refBonusEl.hidden = true;
+  }
+
   function onMigrateYes() {
     var m = sync.migration;
     if (!m) return;
@@ -2606,7 +2847,6 @@
   //  · 체험 중에는 index.html 의 dobae:* 저장이 demo.data(메모리 맵)로만 오가고,
   //    localStorage 의 실제 dobae:* 키 · Supabase(DB/RPC) · 로그인 세션은 전혀 건드리지 않는다.
   var DEMO_SITE_ID = 'sample_hanbit';
-  var DEMO_LAST_DATE = '2026-12-18';
   var DEMO_RATES = { ceiling: 37, roomCeil: 60, livingCeil: 40, wall: 63, wallBase: 90, tex: 10, roomJeongbae: 0, livingJeongbae: 100 };
   var DEMO_STAFF = [
     { id: 'st_kim', name: '김기사', wage: 280000, wageHistory: [] },
@@ -2617,23 +2857,18 @@
     { id: 'ty34', name: '34평', pyeongs: 34, unitPrice: 11000, units: 40, scope: 'all', texOutsourced: false },
     { id: 'ty25', name: '25평', pyeongs: 25, unitPrice: 11000, units: 20, scope: 'all', texOutsourced: true }
   ];
-  // [날짜, 출근{직원:공수}, 식대, 기타경비[[내용,금액]], 34평 작업[방천장,거실천장,방정배,벽,텍스], 25평 작업[...]]
-  var DEMO_DAILY_RAW = [
-    ['2026-12-01', { st_kim: 1, st_park: 1, st_lee: 0.5 }, 30000, [], [3, 3, 0, 0, 0], [2, 2, 0, 0, 0]],
-    ['2026-12-02', { st_kim: 1, st_park: 1, st_lee: 0.5 }, 30000, [['풀·본드 부자재', 45000]], [3, 3, 0, 0, 0], [2, 2, 0, 0, 0]],
-    ['2026-12-03', { st_kim: 1, st_park: 1, st_lee: 0.5 }, 28000, [], [3, 3, 0, 0, 0], [2, 1, 0, 0, 0]],
-    ['2026-12-04', { st_kim: 1, st_park: 1, st_lee: 0.5 }, 30000, [['커피·음료', 12000]], [3, 2, 0, 0, 0], [1, 2, 0, 0, 0]],
-    ['2026-12-07', { st_kim: 1, st_park: 1, st_lee: 1 }, 30000, [], [3, 3, 0, 0, 0], [2, 1, 0, 0, 0]],
-    ['2026-12-08', { st_kim: 1, st_park: 1, st_lee: 1 }, 30000, [], [3, 2, 0, 0, 0], [1, 2, 0, 0, 0]],
-    ['2026-12-09', { st_kim: 1, st_park: 1, st_lee: 1 }, 30000, [], [3, 3, 0, 0, 0], [2, 1, 0, 0, 0]],
-    ['2026-12-10', { st_kim: 1, st_park: 1, st_lee: 1 }, 30000, [['풀·부자재', 38000]], [2, 2, 0, 1, 0], [1, 1, 0, 1, 0]],
-    ['2026-12-11', { st_kim: 1, st_park: 1, st_lee: 1 }, 30000, [['주차비', 10000]], [3, 3, 0, 3, 1], [1, 1, 0, 1, 0]],
-    ['2026-12-14', { st_kim: 1, st_park: 1, st_lee: 1 }, 30000, [], [2, 2, 0, 4, 2], [0, 0, 0, 1, 0]],
-    ['2026-12-15', { st_kim: 1, st_park: 1, st_lee: 1 }, 30000, [['본드·테이프', 22000]], [0, 0, 0, 4, 3], [0, 0, 0, 2, 1]],
-    ['2026-12-16', { st_kim: 1, st_park: 1, st_lee: 1 }, 30000, [], [0, 0, 0, 4, 4], [0, 0, 0, 2, 0]],
-    ['2026-12-17', { st_kim: 1, st_park: 0.5, st_lee: 1 }, 25000, [], [0, 0, 0, 4, 4], [0, 0, 0, 2, 0]],
-    ['2026-12-18', { st_kim: 1, st_park: 1, st_lee: 0.5 }, 25000, [['커피·음료', 12000]], [0, 0, 0, 5, 5], [0, 0, 0, 2, 0]]
-  ];
+  // 체험 모드는 일일 진행도·직원 공수·식대·기타경비·중간정산 기록을 모두 비워 둔다.
+  //  → 오늘 0원 · 누적 0%에서 시작해 반장님이 직접 + 버튼을 눌러 보며 숫자가 올라가는 걸 체험한다.
+  // 오늘 날짜(KST 기준 YYYY-MM-DD) — 체험 진입 시 오늘 날짜로 연다.
+  function demoTodayYmd() {
+    try {
+      var now = new Date();
+      var kst = new Date(now.getTime() + (now.getTimezoneOffset() * 60000) + 9 * 3600000);
+      return kst.getFullYear() + '-' + pad2(kst.getMonth() + 1) + '-' + pad2(kst.getDate());
+    } catch (e) {
+      return fmtDate(new Date().toISOString()) || '';
+    }
+  }
 
   function demoCopyRates() {
     return {
@@ -2642,27 +2877,10 @@
       roomJeongbae: DEMO_RATES.roomJeongbae, livingJeongbae: DEMO_RATES.livingJeongbae
     };
   }
-  function demoWorkObj(a) {
-    return { roomCeil: a[0], livingCeil: a[1], roomJb: a[2], wall: a[3], tex: a[4] };
-  }
 
   // 체험 진입·초기화 때마다 깨끗한 가상 데이터로 새로 만든다(이전 체험 수정 내용은 남지 않음).
   function buildDemoData() {
-    var daily = {};
-    for (var i = 0; i < DEMO_DAILY_RAW.length; i++) {
-      var row = DEMO_DAILY_RAW[i];
-      var att = {};
-      for (var sid in row[1]) if (hasOwn(row[1], sid)) att[sid] = row[1][sid];
-      var etc = [];
-      for (var e = 0; e < row[3].length; e++) etc.push({ label: row[3][e][0], amount: row[3][e][1] });
-      daily[row[0]] = {
-        att: att,
-        meal: row[2],
-        etc: etc,
-        wages: {},
-        workByType: { ty34: demoWorkObj(row[4]), ty25: demoWorkObj(row[5]) }
-      };
-    }
+    var daily = {};   // 일일 진행도·출근 공수·식대·기타경비 기록 없음(모두 0에서 시작)
     var types = [];
     for (var t = 0; t < DEMO_TYPES.length; t++) {
       var dt = DEMO_TYPES[t];
@@ -2674,7 +2892,7 @@
     }
     var site = {
       name: '한빛 아파트',
-      date: '2026-12-01',
+      date: demoTodayYmd(),
       types: types,
       pyeongs: 34,
       unitPrice: 11000,
@@ -2686,11 +2904,7 @@
       paid: false,
       done: false,
       memo: '신축 전체 도배 · 34평 40세대 / 25평 20세대',
-      settlements: [
-        { id: 'se_1', date: '2026-12-05', label: '1차 중간정산', amount: 6000000, memo: '1차 기성금 입금' },
-        { id: 'se_2', date: '2026-12-12', label: '2차 중간정산', amount: 5000000, memo: '2차 기성금 입금' },
-        { id: 'se_3', date: '2026-12-19', label: '3차 중간정산', amount: 3000000, memo: '3차 기성금 입금' }
-      ],
+      settlements: [],   // 중간정산(입금) 기록 없음
       staff: staff,
       daily: daily
     };
@@ -2738,8 +2952,8 @@
       var ic = mk('span', 'demo-banner-ic', '🧪');
       ic.setAttribute('aria-hidden', 'true');
       lab.appendChild(ic);
-      lab.appendChild(mk('span', 'demo-long', '체험 중 (가상 데이터)'));
-      lab.appendChild(mk('span', 'demo-short', '체험 중 · 가상'));
+      lab.appendChild(mk('span', 'demo-label-long', '체험 중 · 세대 수나 공수를 눌러 보세요!'));
+      lab.appendChild(mk('span', 'demo-label-short', '체험 중 · 눌러 보세요!'));
       b.appendChild(lab);
       var acts = mk('div', 'demo-banner-acts');
       var go = mkBtn('', 'demo-banner-go', function () { exitDemo(LP_TOTAL - 1); }, { 'data-action': 'demo-signup' });
@@ -2791,7 +3005,7 @@
     showDemoToast('가입 후 사용할 수 있어요.');
   }
 
-  // 체험 진입 직후: 가상 현장 카드를 열고 최신 기록일(12-18)로 맞춰 숫자가 바로 보이게 한다.
+  // 체험 진입 직후: 가상 현장 카드를 열고 오늘 날짜(KST)로 맞춰 바로 눌러 볼 수 있게 한다.
   function focusDemoSite() {
     if (!demo.active) return;
     var card = doc.querySelector('#siteList .site-main');
@@ -2808,7 +3022,7 @@
     if (card) { try { card.click(); } catch (e) {} }
     var d = doc.getElementById('dayDate');
     if (d) {
-      d.value = DEMO_LAST_DATE;
+      d.value = demoTodayYmd();
       try { d.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
       try { d.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
     }
@@ -2899,6 +3113,8 @@
     card.appendChild(mk('p', 'hint', '이용 만료일: ' + exp));
     var renewBox = accountRenewBlock(p);
     if (renewBox) card.appendChild(renewBox);
+    var refCard = buildAccountReferralCard();
+    if (refCard) card.appendChild(refCard);
 
     var nameInp = mkInput('accName', 'text', '이름', { maxlength: '30', autocomplete: 'name' });
     nameInp.value = p.display_name || metaDisplayName();
@@ -2930,6 +3146,220 @@
     card.appendChild(actions);
 
     accountEl.appendChild(card);
+  }
+
+  // ---- 내 계정: 🎁 친구 초대 카드 ----
+  function referralReasonMessage(reason) {
+    if (reason === 'invalid_code') return '초대 코드를 찾을 수 없어요. 코드를 다시 확인해 주세요.';
+    if (reason === 'self_referral') return '내 초대 코드는 입력할 수 없어요. 친구에게 받은 코드를 넣어 주세요.';
+    if (reason === 'already_claimed') return '이미 초대 코드를 사용했어요.';
+    if (reason === 'not_new_user') return '가입 7일이 지나 초대 코드를 사용할 수 없어요.';
+    if (reason === 'profile_not_found') return '회원 정보를 찾지 못했어요. 잠시 후 다시 시도해 주세요.';
+    return '초대 코드를 적용하지 못했어요. 잠시 후 다시 시도해 주세요.';
+  }
+
+  function referralErrorText(err) {
+    if (isNetworkError(err)) return '인터넷 연결을 확인해 주세요.';
+    if (isAuthError(err)) return '로그인이 필요해요. 다시 로그인해 주세요.';
+    return '초대 코드를 적용하지 못했어요. 잠시 후 다시 시도해 주세요.';
+  }
+
+  function inviteLinkFor(code) {
+    var base = win.location.origin + win.location.pathname;
+    return base + '?ref=' + encodeURIComponent(code);
+  }
+  function inviteShareTextFor(code) {
+    return '신축현장 도배 정산 앱인데 이거 편해요! 아래 링크로 가입하면 서로 1개월 무료로 쓸 수 있어요 🙌\n' + inviteLinkFor(code);
+  }
+
+  function accountRefSetMsg(text, kind) {
+    var m = $('accRefMsg');
+    if (!m) return;
+    m.textContent = text || '';
+    m.className = 'acc-ref-msg' + (kind ? ' ' + kind : '');
+  }
+
+  function signupWithinDays(days) {
+    var created = (app.profile && app.profile.created_at) || (app.user && app.user.created_at) || '';
+    if (!created) return true;
+    var t = new Date(created).getTime();
+    if (!isFinite(t)) return true;
+    return (Date.now() - t) <= days * DAY;
+  }
+
+  function onCopyInviteLink(code) {
+    var url = inviteLinkFor(code);
+    copyTextToClipboard(url).then(function (ok) {
+      if (ok) {
+        var msg = '초대 링크를 복사했어요! 카톡에 붙여 넣으세요';
+        accountRefSetMsg(msg, 'ok');
+        showToast(msg);
+      } else {
+        accountRefSetMsg('복사하지 못했어요. 링크를 길게 눌러 복사해 주세요: ' + url, 'err');
+      }
+    });
+  }
+
+  function onShareInviteLink(code) {
+    var text = inviteShareTextFor(code);
+    var nav = win.navigator || {};
+    var fallbackCopy = function () {
+      copyTextToClipboard(text).then(function (ok) {
+        if (ok) {
+          var msg = '공유 문구를 복사했어요! 카톡에 붙여 넣으세요';
+          accountRefSetMsg(msg, 'ok');
+          showToast(msg);
+        } else {
+          accountRefSetMsg('공유하지 못했어요. 잠시 후 다시 시도해 주세요.', 'err');
+        }
+      });
+    };
+    if (typeof nav.share === 'function') {
+      try {
+        Promise.resolve(nav.share({ title: '도배 현장 정산장', text: text })).then(function () {}, function (err) {
+          if (err && err.name === 'AbortError') return;   // 사용자가 공유 창을 닫음
+          fallbackCopy();
+        });
+        return;
+      } catch (e) {}
+    }
+    fallbackCopy();
+  }
+
+  function onApplyInviteCode(card, body) {
+    if (referral.applying) return;
+    var inp = $('accRefCodeInput');
+    var code = normalizeRefCode(inp ? inp.value : '');
+    if (!code) {
+      accountRefSetMsg('초대 코드를 6~8자로 입력해 주세요.', 'err');
+      return;
+    }
+    var btn = $('btnAccRefApply');
+    referral.applying = true;
+    if (btn) { btn.disabled = true; btn.textContent = '적용 중...'; }
+    Promise.resolve().then(function () {
+      return app.client.rpc('claim_referral', { p_code: code });
+    }).then(function (res) {
+      referral.applying = false;
+      if (btn && isInDoc(btn)) { btn.disabled = false; btn.textContent = '적용'; }
+      if (res && res.error) {
+        accountRefSetMsg(referralErrorText(res.error), 'err');
+        return;
+      }
+      var data = res && res.data;
+      if (data && data.ok) {
+        accountRefSetMsg(REF_BONUS_TEXT, 'ok');
+        showToast(REF_BONUS_TEXT);
+        loadAccountReferralInfo(card, body, REF_BONUS_TEXT, 'ok');
+        var uid = app.user ? app.user.id : null;
+        if (uid) {
+          Promise.resolve().then(function () { return fetchProfile(uid); }).then(function (profile) {
+            if (profile && app.user && app.user.id === uid) applyProfile(profile);
+            if (app.view === 'app') showRefBonusBanner(REF_BONUS_TEXT);
+          }).catch(function () {});
+        }
+        return;
+      }
+      accountRefSetMsg(referralReasonMessage(data && data.reason), 'err');
+    }).catch(function (err) {
+      referral.applying = false;
+      if (btn && isInDoc(btn)) { btn.disabled = false; btn.textContent = '적용'; }
+      accountRefSetMsg(referralErrorText(err), 'err');
+    });
+  }
+
+  function renderAccountReferralBody(card, body, info) {
+    clearNode(body);
+    var code = normalizeRefCode(info.referral_code) || String(info.referral_code || '');
+    var codeBox = mk('div', 'acc-ref-code-box');
+    codeBox.appendChild(mk('span', 'acc-ref-code-label', '내 초대 코드'));
+    var codeEl = mk('strong', 'acc-ref-code', code);
+    codeEl.id = 'accRefCode';
+    codeBox.appendChild(codeEl);
+    body.appendChild(codeBox);
+
+    var n = Number(info.referral_count || 0);
+    var totalDays = Number(info.total_bonus_days || 0);
+    var statText = info.is_lifetime
+      ? ('초대 성공 ' + n + '명')
+      : ('초대 성공 ' + n + '명 · 총 ' + totalDays + '일 받음');
+    var stat = mk('p', 'acc-ref-stat', statText);
+    stat.id = 'accRefStat';
+    body.appendChild(stat);
+
+    var btns = mk('div', 'acc-ref-btns');
+    var copyBtn = mkBtn('링크 복사', 'acc-ref-btn primary', function () { onCopyInviteLink(code); }, { 'data-action': 'ref-copy' });
+    copyBtn.id = 'btnRefCopy';
+    var shareBtn = mkBtn('카톡·문자로 공유', 'acc-ref-btn', function () { onShareInviteLink(code); }, { 'data-action': 'ref-share' });
+    shareBtn.id = 'btnRefShare';
+    btns.appendChild(copyBtn);
+    btns.appendChild(shareBtn);
+    body.appendChild(btns);
+
+    var msg = mk('p', 'acc-ref-msg', '');
+    msg.id = 'accRefMsg';
+    msg.setAttribute('role', 'status');
+    body.appendChild(msg);
+
+    // 아직 초대 코드를 쓴 적 없는 신규 회원(가입 7일 이내)에게만 작은 직접 입력 칸을 보여 준다.
+    if (!info.has_used_invite && signupWithinDays(7)) {
+      var row = mk('div', 'acc-ref-manual');
+      row.id = 'accRefManual';
+      var input = mkInput('accRefCodeInput', 'text', '친구에게 받은 초대 코드', {
+        maxlength: '16', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': '친구 초대 코드'
+      });
+      row.appendChild(input);
+      var applyBtn = mkBtn('적용', 'acc-ref-apply', function () { onApplyInviteCode(card, body); }, { 'data-action': 'ref-apply' });
+      applyBtn.id = 'btnAccRefApply';
+      row.appendChild(applyBtn);
+      body.appendChild(row);
+      body.appendChild(mk('p', 'acc-ref-hint', '친구에게 받은 코드를 넣으면 나도 +30일 무료!'));
+    }
+  }
+
+  function loadAccountReferralInfo(card, body, keepMsg, keepKind) {
+    var seq = ++referral.accSeq;
+    Promise.resolve().then(function () {
+      return app.client.rpc('get_my_referral_info');
+    }).then(function (res) {
+      if (seq !== referral.accSeq || !isInDoc(card)) return;
+      if (res && res.error) {
+        clearNode(body);
+        body.appendChild(mk('p', 'acc-ref-err', '초대 정보를 불러오지 못했어요. 잠시 후 다시 열어 주세요.'));
+        return;
+      }
+      var info = res && res.data;
+      if (!info || !info.referral_code) {
+        clearNode(body);
+        body.appendChild(mk('p', 'acc-ref-err', '초대 코드를 준비 중이에요. 잠시 후 다시 열어 주세요.'));
+        return;
+      }
+      renderAccountReferralBody(card, body, info);
+      if (keepMsg) accountRefSetMsg(keepMsg, keepKind);
+    }).catch(function () {
+      if (seq !== referral.accSeq || !isInDoc(card)) return;
+      clearNode(body);
+      body.appendChild(mk('p', 'acc-ref-err', '초대 정보를 불러오지 못했어요. 잠시 후 다시 열어 주세요.'));
+    });
+  }
+
+  function buildAccountReferralCard() {
+    if (app.mode === 'preview' || !app.client || typeof app.client.rpc !== 'function') return null;
+    var card = mk('section', 'acc-ref');
+    card.id = 'accRefCard';
+    card.setAttribute('aria-label', '친구 초대');
+    var head = mk('div', 'acc-ref-head');
+    var ic = mk('span', 'acc-ref-ic', '🎁');
+    ic.setAttribute('aria-hidden', 'true');
+    head.appendChild(ic);
+    head.appendChild(mk('h4', 'acc-ref-title', '친구 초대하고 둘 다 1개월 무료!'));
+    card.appendChild(head);
+    var body = mk('div', 'acc-ref-body');
+    body.id = 'accRefBody';
+    body.appendChild(mk('p', 'acc-ref-loading', '초대 정보를 불러오는 중...'));
+    card.appendChild(body);
+    loadAccountReferralInfo(card, body);
+    return card;
   }
 
   function saveAccountProfile() {
@@ -3443,6 +3873,8 @@
     nameWrap.appendChild(mk('span', null, m.display_name || '(이름 없음)'));
     if (m.role === 'admin') nameWrap.appendChild(mk('span', 'adm-role', '관리자'));
     if (app.user && m.id === app.user.id) nameWrap.appendChild(mk('span', 'adm-role adm-me', '나'));
+    var refN = Number(m.referral_count || 0);
+    if (refN > 0) nameWrap.appendChild(mk('span', 'adm-ref-chip', '초대 ' + refN + '명'));
     head.appendChild(nameWrap);
     head.appendChild(mk('span', 'adm-badge ' + info.cls, info.label));
     card.appendChild(head);
@@ -3897,6 +4329,7 @@
   }
 
   function boot() {
+    captureRefFromUrl();
     injectStyle();
     buildShell();
     bindWindowEvents();
@@ -3988,6 +4421,7 @@
         mode: app.mode,
         view: app.view,
         busy: app.busy,
+        pendingRef: lsGet(REF_KEY) || '',
         demo: {
           active: demo.active,
           keyCount: (demo.active && demo.data) ? (function () { var n = 0; for (var k in demo.data) if (hasOwn(demo.data, k)) n++; return n; })() : 0,
