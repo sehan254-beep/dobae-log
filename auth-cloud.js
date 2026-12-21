@@ -191,11 +191,38 @@
     query: '',
     error: '',
     busyId: null,
-    msg: null                 // { uid, kind, text }
+    msg: null,                // { uid, kind, text }
+    stats: null,              // get_landing_stats() 결과 (관리자 [회원 관리] '방문자·이탈 통계' 카드)
+    statsLoading: false,
+    statsError: '',
+    statsDays: 7              // 1(오늘) | 7 | 30 | 0(전체)
   };
 
   // 접속 기록 전송 상태 (관리자 표시용 기록은 일반 회원 화면·상태에 절대 쓰지 않는다)
   var activity = { lastSentAt: 0 };
+
+  // 익명 방문·온보딩 이탈 카운터 (관리자 [회원 관리] '방문자·이탈 통계' 카드에서만 본다)
+  //  · 개인정보 없음: localStorage 'dobae_vid' 에 만든 랜덤 ID, 이벤트 이름, 유입 호스트명만 서버로 보낸다.
+  var VISITOR_KEY = 'dobae_vid';
+  var LP_EVENT_NAMES = ['landing_view', 'slide_2', 'slide_3', 'slide_4', 'slide_5', 'slide_6', 'slide_7', 'cta_signup', 'cta_login', 'cta_guide'];
+  var LP_STAT_PERIODS = [
+    { key: 1, label: '오늘' },
+    { key: 7, label: '7일' },
+    { key: 30, label: '30일' },
+    { key: 0, label: '전체' }
+  ];
+  var LP_FUNNEL_STEPS = [
+    { key: 'landing_view', label: '1장' },
+    { key: 'slide_2', label: '2장' },
+    { key: 'slide_3', label: '3장' },
+    { key: 'slide_4', label: '4장' },
+    { key: 'slide_5', label: '5장' },
+    { key: 'slide_6', label: '6장(수익)' },
+    { key: 'slide_7', label: '7장(시작)' }
+  ];
+  var visitorMemId = null;      // localStorage 를 못 쓰는 환경(시크릿·차단)에서 쓰는 메모리 임시 ID
+  var landingSent = {};         // 페이지 로드당 같은 이벤트를 한 번만 보내기 위한 메모리 Set
+  var lpStatsSeq = 0;           // 늦게 도착한 통계 응답을 버리기 위한 요청 번호
 
   // DOM 참조
   var gateEl = null, gateBody = null, gateBackBtn = null, bannerEl = null, accountEl = null, adminEls = {};
@@ -494,6 +521,33 @@
       '.adm-card-msg { margin-top: 8px; }',
       '.adm-empty { margin: 18px 0 0; padding: 26px 8px; text-align: center; font-size: 14px; color: var(--quiet); }',
 
+      /* 관리자 — 방문자·이탈 통계 카드 (관리자 화면 전용) */
+      '.adm-stats { margin: 2px 0 12px; padding: 14px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }',
+      '.adm-stats-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }',
+      '.adm-stats-title { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -0.02em; }',
+      '.adm-stats-today { margin-left: 6px; font-size: 12px; font-weight: 700; color: var(--key); }',
+      '.adm-stats-periods { display: flex; gap: 3px; padding: 3px; border-radius: 11px; background: var(--fill); }',
+      '.adm-pchip { min-height: 34px; padding: 0 11px; border: 0; border-radius: 8px; background: transparent; color: var(--quiet); font-size: 12.5px; font-weight: 700; }',
+      '.adm-pchip[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgb(0 0 0 / .10); }',
+      '.adm-stats-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; font-size: 13px; color: var(--quiet); }',
+      '.adm-sdot { color: var(--faint); font-weight: 700; }',
+      '.adm-stats-summary b { color: var(--text); font-size: 15px; font-weight: 800; margin: 0 1px; }',
+      '.adm-stats-msg { margin: 6px 0 0; font-size: 12.5px; color: var(--quiet); }',
+      '.adm-stats-msg.err { color: var(--red); }',
+      '.adm-funnel { display: grid; gap: 6px; margin-top: 12px; }',
+      '.adm-frow { display: grid; grid-template-columns: 72px 1fr 78px; align-items: center; gap: 8px; font-size: 12px; }',
+      '.adm-flabel { color: var(--quiet); font-weight: 700; white-space: nowrap; }',
+      '.adm-frow.is-first .adm-flabel { color: var(--text); }',
+      '.adm-ftrack { height: 10px; border-radius: 999px; background: var(--fill); overflow: hidden; }',
+      '.adm-fbar { display: block; height: 100%; border-radius: 999px; background: var(--key); }',
+      '.adm-frow.is-first .adm-fbar { background: var(--text); }',
+      '.adm-fval { text-align: right; color: var(--text); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }',
+      '.adm-fval small { color: var(--quiet); font-weight: 600; margin-left: 4px; }',
+      '.adm-refs { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--quiet); line-height: 1.55; }',
+      '.adm-refs b { color: var(--text); font-weight: 700; }',
+      '.adm-refs-label { font-weight: 700; color: var(--faint); margin-right: 6px; }',
+      '.adm-stats-note { margin: 6px 0 0; font-size: 11.5px; color: var(--faint); }',
+
       /* 비로그인 첫 화면 — 풀스크린(100dvh) 가로 스와이프 온보딩 7장 */
       '.auth-gate.is-landing { padding: 0; overflow: hidden; }',
       '.auth-gate.is-landing .auth-gate-inner { align-items: stretch; justify-content: center; height: 100%; min-height: 0; }',
@@ -778,7 +832,7 @@
     return mkBtn(
       text || (primary ? '30일 무료 체험 시작하기' : '이미 계정이 있어요 (로그인)'),
       primary ? 'lp-cta' : 'lp-secondary',
-      function () { lpOpenAuth(primary ? 'signup' : 'login'); },
+      function () { lpTrack(primary ? 'cta_signup' : 'cta_login'); lpOpenAuth(primary ? 'signup' : 'login'); },
       { 'data-action': action }
     );
   }
@@ -971,6 +1025,7 @@
     var guideBottom = mk('a', 'lp-guide-bottom', '? 큰 글씨 쉬운 사용법 보기');
     guideBottom.href = './guide.html';
     guideBottom.setAttribute('data-action', 'guide-top');
+    guideBottom.addEventListener('click', function () { lpTrack('cta_guide'); });
     fin.appendChild(guideBottom);
     var legalMini = mk('p', 'lp-legal-mini');
     legalMini.appendChild(gateLegalLink('이용약관', './legal.html#terms'));
@@ -984,6 +1039,7 @@
   }
 
   function renderLanding() {
+    lpTrack('landing_view');   // 비로그인 랜딩을 열면 1회 (referrer 호스트명과 함께)
     var lp = mk('div', 'lp');
 
     // 상단 고정 헤더 (얇게 56px): 앱 아이콘 + 이름 · 로그인 · ? 사용법
@@ -999,13 +1055,14 @@
     brand.appendChild(mk('div', 'lp-appname', APP_NAME));
     head.appendChild(brand);
     var hact = mk('div', 'lp-head-actions');
-    var loginBtn = mkBtn('로그인', 'lp-head-login', function () { lpOpenAuth('login'); }, { 'data-action': 'head-login' });
+    var loginBtn = mkBtn('로그인', 'lp-head-login', function () { lpTrack('cta_login'); lpOpenAuth('login'); }, { 'data-action': 'head-login' });
     loginBtn.id = 'lpHeadLogin';
     hact.appendChild(loginBtn);
     var guideTop = mk('a', 'lp-head-guide', '사용법');
     guideTop.href = './guide.html';
     guideTop.setAttribute('data-action', 'guide-top');
     guideTop.setAttribute('aria-label', '큰 글씨 쉬운 사용법 보기');
+    guideTop.addEventListener('click', function () { lpTrack('cta_guide'); });
     hact.appendChild(guideTop);
     head.appendChild(hact);
     lp.appendChild(head);
@@ -1054,7 +1111,7 @@
     count.setAttribute('aria-live', 'polite');
     mid.appendChild(count);
     var nextBtn = mkBtn('다음 ›', 'lp-nav-next', function () {
-      if (active >= N - 1) lpOpenAuth('signup');
+      if (active >= N - 1) { lpTrack('cta_signup'); lpOpenAuth('signup'); }
       else goTo(active + 1);
     }, { 'data-action': 'onboard-next' });
     nextBtn.id = 'lpNavNext';
@@ -1087,6 +1144,8 @@
     }
     function setActive(i) {
       active = Math.max(0, Math.min(N - 1, i));
+      // 온보딩 2~7장(인덱스 1~6)에 처음 도달하면 slide_2 ~ slide_7 을 1회 보낸다.
+      if (active >= 1) lpTrack('slide_' + (active + 1));
       for (var k = 0; k < N; k++) {
         if (dots[k]) {
           if (k === active) dots[k].setAttribute('aria-current', 'true');
@@ -2099,6 +2158,62 @@
     }).catch(function () {});
   }
 
+  // ------------------------------------------------------------ 9-1. 익명 방문·온보딩 이탈 카운터
+  //  · 비로그인 랜딩 화면에서만, 화면을 막지 않는 fire-and-forget 으로 record_landing_event() 를 부른다.
+  //  · 개인정보 없음: localStorage 'dobae_vid' 의 랜덤 UUID(실패 시 메모리 임시 ID)와
+  //    document.referrer 의 호스트명만 보낸다. 실패(오프라인·권한·미리보기)는 조용히 무시한다.
+  function makeVisitorId() {
+    try {
+      if (win.crypto && typeof win.crypto.randomUUID === 'function') return String(win.crypto.randomUUID());
+    } catch (e) {}
+    var s = 'vid-';
+    for (var i = 0; i < 4; i++) s += Math.floor((1 + Math.random()) * 0x10000).toString(16).slice(1);
+    return s;
+  }
+
+  function lpVisitorId() {
+    var v = lsGet(VISITOR_KEY);
+    if (v && v.length >= 8 && v.length <= 64) return v;
+    if (!visitorMemId) {
+      visitorMemId = makeVisitorId();
+      lsSet(VISITOR_KEY, visitorMemId);
+    }
+    return visitorMemId;
+  }
+
+  // document.referrer 에서 호스트명만 추출한다(예: band.us, cafe.naver.com). 직접 접속이면 null.
+  function lpReferrerHost() {
+    try {
+      var r = String(doc.referrer || '');
+      if (!r) return null;
+      var h = '';
+      if (typeof win.URL === 'function') {
+        h = new win.URL(r).hostname || '';
+      } else {
+        var m = /^[a-z][a-z0-9+.-]*:\/\/([^\/:?#]+)/i.exec(r);
+        h = m ? m[1] : '';
+      }
+      h = h.toLowerCase().replace(/[^a-z0-9.-]/g, '').slice(0, 100);
+      return h || null;
+    } catch (e) { return null; }
+  }
+
+  function lpTrack(event) {
+    try {
+      if (LP_EVENT_NAMES.indexOf(event) === -1) return;
+      if (app.mode !== 'cloud') return;              // 미리보기(모의) 모드에서는 서버로 보내지 않는다
+      if (app.session || app.user) return;           // 로그인·관리자 세션에서는 보내지 않는다
+      if (!app.client || typeof app.client.rpc !== 'function') return;
+      if (landingSent[event]) return;                // 페이지 로드당 이벤트당 1회
+      landingSent[event] = true;
+      var payload = { p_visitor_id: lpVisitorId(), p_event: event };
+      if (event === 'landing_view') payload.p_referrer_host = lpReferrerHost();
+      var p = app.client.rpc('record_landing_event', payload);
+      if (p && typeof p.then === 'function') p.then(function () {}, function () {});
+      else if (p && typeof p.catch === 'function') p.catch(function () {});
+    } catch (e) {}
+  }
+
   // 접속 기록 전송 — 관리자 [회원 관리] 에서만 보이는 최근 접속·접속 횟수를 위해
   // 로그인 세션이 살아 있는 클라우드 모드에서만, 소리 없이 record_my_activity() 를 부른다.
   // 실패해도(오프라인·권한·일시 오류) 아무 표시도 하지 않고 앱 사용을 막지 않는다.
@@ -2241,13 +2356,19 @@
     var count = mk('span', 'adm-count', '');
     count.id = 'admCount';
     head.appendChild(count);
-    var refresh = mkBtn('새로고침', 'top-btn', function () { loadMembers(false); }, { 'data-action': 'admin-refresh' });
+    var refresh = mkBtn('새로고침', 'top-btn', function () { loadMembers(false); loadLandingStats(); }, { 'data-action': 'admin-refresh' });
     refresh.id = 'btnAdminRefresh';
     head.appendChild(refresh);
     var close = mkBtn('닫기', 'top-btn', closeAdmin, { 'data-action': 'admin-close' });
     close.id = 'btnAdminClose';
     head.appendChild(close);
     wrap.appendChild(head);
+
+    // 방문자·이탈 통계 카드 (관리자 전용 — 일반 회원 화면에는 이 화면 자체가 없다)
+    var stats = mk('section', 'adm-stats');
+    stats.id = 'admStats';
+    stats.setAttribute('aria-label', '방문자·이탈 통계');
+    wrap.appendChild(stats);
 
     var search = mk('input', 'input adm-search');
     search.id = 'admSearch';
@@ -2283,7 +2404,8 @@
 
     root.appendChild(wrap);
 
-    adminEls = { root: root, count: count, search: search, filters: filters, sorts: sorts, msg: msg, list: list };
+    adminEls = { root: root, count: count, search: search, filters: filters, sorts: sorts, msg: msg, list: list, stats: stats };
+    renderAdminStats();
     return root;
   }
 
@@ -2293,6 +2415,7 @@
     adminEls.root.hidden = false;
     if (doc.body.classList) doc.body.classList.add('dobae-modal-open');
     loadMembers(admin.loaded);
+    loadLandingStats();
   }
 
   function closeAdmin() {
@@ -2423,6 +2546,158 @@
     return fmtRelativeKo(a.last_seen_at) + ' · ' + kst + ' (접속 ' + n + '회)';
   }
 
+  // ---- 방문자·이탈 통계 (관리자 화면 전용, get_landing_stats RPC) ----
+  function lpStatsError(err) {
+    if (err && (String(err.code || '') === '42501' || /admin_only|permission denied/i.test(String(err.message || '')))) return '관리자만 볼 수 있어요.';
+    return translateAuthError(err);
+  }
+
+  function lpStatNum(n) {
+    var v = Number(n);
+    return isFinite(v) && v > 0 ? Math.round(v) : 0;
+  }
+
+  function loadLandingStats() {
+    if (!adminEls.stats) return;
+    if (app.mode !== 'cloud' || !app.client || typeof app.client.rpc !== 'function') {
+      admin.statsLoading = false;
+      admin.stats = null;
+      admin.statsError = '미리보기 모드에서는 실제 방문 통계를 불러오지 않아요.';
+      renderAdminStats();
+      return;
+    }
+    var days = admin.statsDays;
+    var seq = ++lpStatsSeq;
+    admin.statsLoading = true;
+    admin.statsError = '';
+    renderAdminStats();
+    Promise.resolve().then(function () {
+      return app.client.rpc('get_landing_stats', { p_days: days });
+    }).then(function (res) {
+      if (seq !== lpStatsSeq) return;   // 기간을 바꿔 다시 불렀으면 늦게 온 응답은 버린다
+      admin.statsLoading = false;
+      if (res && res.error) {
+        admin.stats = null;
+        admin.statsError = '방문 통계를 불러오지 못했어요. ' + lpStatsError(res.error);
+        renderAdminStats();
+        return;
+      }
+      var data = res ? res.data : null;
+      if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { data = null; } }
+      if (Array.isArray(data) && data.length === 1) data = data[0];   // RPC 가 1행 배열로 올 때
+      admin.stats = data && typeof data === 'object' ? data : null;
+      admin.statsError = admin.stats ? '' : '방문 통계를 불러오지 못했어요.';
+      renderAdminStats();
+    }).catch(function (err) {
+      if (seq !== lpStatsSeq) return;
+      admin.statsLoading = false;
+      admin.stats = null;
+      admin.statsError = '방문 통계를 불러오지 못했어요. ' + lpStatsError(err);
+      renderAdminStats();
+    });
+  }
+
+  function renderAdminStats() {
+    var box = adminEls.stats;
+    if (!box) return;
+    clearNode(box);
+
+    var head = mk('div', 'adm-stats-head');
+    var titleWrap = mk('div', 'adm-stats-titlewrap');
+    titleWrap.appendChild(mk('h3', 'adm-stats-title', '방문자·이탈 통계'));
+    if (admin.stats && admin.stats.today_visitors !== undefined) {
+      titleWrap.appendChild(mk('span', 'adm-stats-today', '오늘 ' + lpStatNum(admin.stats.today_visitors) + '명'));
+    }
+    head.appendChild(titleWrap);
+
+    var periods = mk('div', 'adm-stats-periods');
+    periods.setAttribute('role', 'group');
+    periods.setAttribute('aria-label', '통계 기간');
+    for (var i = 0; i < LP_STAT_PERIODS.length; i++) {
+      (function (d) {
+        var b = mkBtn(d.label, 'adm-pchip', function () {
+          if (admin.statsDays === d.key) return;
+          admin.statsDays = d.key;
+          loadLandingStats();
+        }, { 'data-period': String(d.key) });
+        b.setAttribute('aria-pressed', admin.statsDays === d.key ? 'true' : 'false');
+        periods.appendChild(b);
+      })(LP_STAT_PERIODS[i]);
+    }
+    head.appendChild(periods);
+    box.appendChild(head);
+
+    if (admin.statsLoading && !admin.stats) {
+      box.appendChild(mk('p', 'adm-stats-msg', '방문 통계를 불러오는 중...'));
+      return;
+    }
+    if (admin.statsError && !admin.stats) {
+      box.appendChild(mk('p', 'adm-stats-msg err', admin.statsError));
+      return;
+    }
+
+    var s = admin.stats || {};
+    var views = lpStatNum(s.landing_view);
+
+    // 숫자 요약: 방문 N명 · 시작하기 N명 · 로그인 N명 · 사용법 N명
+    var sum = mk('div', 'adm-stats-summary');
+    var defs = [
+      ['방문', views],
+      ['시작하기', lpStatNum(s.cta_signup)],
+      ['로그인', lpStatNum(s.cta_login)],
+      ['사용법', lpStatNum(s.cta_guide)]
+    ];
+    for (var j = 0; j < defs.length; j++) {
+      if (j > 0) sum.appendChild(mk('span', 'adm-sdot', '·'));
+      var item = mk('span', 'adm-sstat');
+      item.appendChild(doc.createTextNode(defs[j][0] + ' '));
+      item.appendChild(mk('b', null, String(defs[j][1])));
+      item.appendChild(doc.createTextNode('명'));
+      sum.appendChild(item);
+    }
+    box.appendChild(sum);
+    if (admin.statsError) box.appendChild(mk('p', 'adm-stats-msg err', admin.statsError));
+
+    // 온보딩 막대 그래프: 1장 → 7장 고유 인원과 비율(%)
+    var funnel = mk('div', 'adm-funnel');
+    funnel.setAttribute('aria-label', '온보딩 장별 도달 인원');
+    for (var k = 0; k < LP_FUNNEL_STEPS.length; k++) {
+      var st = LP_FUNNEL_STEPS[k];
+      var cnt = lpStatNum(s[st.key]);
+      var pct = views > 0 ? Math.max(0, Math.min(100, Math.round(cnt / views * 100))) : 0;
+      var row = mk('div', 'adm-frow' + (k === 0 ? ' is-first' : ''));
+      row.setAttribute('data-step', st.key);
+      row.appendChild(mk('span', 'adm-flabel', st.label));
+      var track = mk('span', 'adm-ftrack');
+      var bar = mk('span', 'adm-fbar');
+      bar.style.width = pct + '%';
+      track.appendChild(bar);
+      row.appendChild(track);
+      var val = mk('span', 'adm-fval', cnt + '명');
+      val.appendChild(mk('small', null, pct + '%'));
+      row.appendChild(val);
+      funnel.appendChild(row);
+    }
+    box.appendChild(funnel);
+
+    // 유입처 상위 5개 (host 가 null 이면 직접/앱)
+    var refs = mk('p', 'adm-refs');
+    refs.appendChild(mk('span', 'adm-refs-label', '유입처'));
+    var list = Array.isArray(s.referrers) ? s.referrers : [];
+    if (!list.length) {
+      refs.appendChild(mk('span', null, '아직 유입 기록이 없어요.'));
+    } else {
+      for (var r = 0; r < list.length && r < 5; r++) {
+        if (r > 0) refs.appendChild(doc.createTextNode(' · '));
+        var it = list[r] || {};
+        var host = it.host ? String(it.host) : '직접/앱';
+        refs.appendChild(mk('b', null, host + ' ' + lpStatNum(it.count) + '명'));
+      }
+    }
+    box.appendChild(refs);
+    box.appendChild(mk('p', 'adm-stats-note', '개인정보 없이 익명 방문 숫자만 모은 통계예요. 같은 사람이 새로고침해도 24시간 안에는 한 번만 세요.'));
+  }
+
   function renderAdmin() {
     if (!adminEls.root) return;
     var counts = adminCounts();
@@ -2479,6 +2754,7 @@
     adminEls.msg.textContent = admin.error || '';
     adminEls.msg.className = 'msg adm-msg' + (admin.error ? ' err' : '');
 
+    renderAdminStats();
     renderAdminList();
   }
 

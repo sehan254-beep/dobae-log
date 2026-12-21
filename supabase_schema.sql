@@ -15,6 +15,7 @@
 --   - public.payment_events   : 그로블(groble.im) 웹훅 결제 이벤트 기록(멱등·감사 로그, service_role·관리자 SELECT 전용)
 --   - public.pending_license_grants : 가입 전 결제한 이메일의 사전 지급 예약(가입 시 365일 자동 지급, service_role 전용)
 --   - public.user_activity    : 회원별 최근 접속 시각·접속 횟수(관리자 SELECT 전용, 갱신은 RPC record_my_activity() 로만)
+--   - public.landing_events   : 익명 랜딩 방문·온보딩 이탈 카운터(관리자 SELECT 전용, 기록은 RPC record_landing_event(), 통계는 RPC get_landing_stats())
 -- ============================================================================
 
 create extension if not exists pgcrypto;
@@ -132,6 +133,33 @@ comment on column public.user_activity.visit_count is '접속 횟수. 마지막 
 create index if not exists user_activity_last_seen_at_idx on public.user_activity (last_seen_at desc);
 
 -- ----------------------------------------------------------------------------
+-- 1-6) 익명 랜딩 방문·온보딩 이탈 카운터 (landing_events)
+--   · 개인정보(IP·이메일·기기 식별자) 없음 — 클라이언트 localStorage(dobae_vid)에 만든 랜덤 UUID,
+--     이벤트 이름, document.referrer 의 호스트명만 저장한다.
+--   · 관리자 [회원 관리] 화면의 '방문자·이탈 통계' 카드에서만 본다.
+--   · SELECT 는 is_admin() 만. INSERT/UPDATE/DELETE 정책 없음 — 쓰기는 SECURITY DEFINER RPC
+--     record_landing_event() 로만, 조회는 SECURITY DEFINER RPC get_landing_stats() 로만 한다.
+-- ----------------------------------------------------------------------------
+
+create table if not exists public.landing_events (
+  id            bigserial primary key,
+  visitor_id    text not null,
+  event         text not null constraint landing_events_event_check check (event in (
+                  'landing_view','slide_2','slide_3','slide_4','slide_5','slide_6','slide_7',
+                  'cta_signup','cta_login','cta_guide')),
+  referrer_host text constraint landing_events_referrer_host_len check (referrer_host is null or char_length(referrer_host) <= 100),
+  created_at    timestamptz not null default now()
+);
+
+comment on table  public.landing_events is '익명 랜딩 방문·온보딩 이탈 카운터(관리자 전용 통계). 개인정보 없음 — 랜덤 visitor_id·이벤트·유입 호스트명만 저장. SELECT 는 is_admin() 만, 쓰기는 SECURITY DEFINER RPC record_landing_event() 로만 한다.';
+comment on column public.landing_events.visitor_id is '클라이언트 localStorage(dobae_vid)에 만든 랜덤 UUID. IP·이메일·기기 식별자 등 개인정보는 저장하지 않는다.';
+comment on column public.landing_events.event is 'landing_view(랜딩 열림) / slide_2~slide_7(온보딩 2~7장 도달) / cta_signup·cta_login·cta_guide(버튼 클릭)';
+comment on column public.landing_events.referrer_host is 'document.referrer 의 호스트명만 추출(예: band.us, cafe.naver.com). 직접 접속이면 null.';
+
+create index if not exists landing_events_created_at_idx on public.landing_events (created_at desc);
+create index if not exists landing_events_visitor_event_idx on public.landing_events (visitor_id, event);
+
+-- ----------------------------------------------------------------------------
 -- 2) 헬퍼 함수 (SECURITY DEFINER + 고정 search_path)
 --    RLS 정책 안에서 profiles 를 다시 조회해야 하므로 SECURITY DEFINER 로 두어
 --    RLS 재귀를 피한다. search_path 를 public 으로 고정해 함수 하이재킹을 막는다.
@@ -210,6 +238,142 @@ $$;
 revoke all on function public.record_my_activity() from public;
 revoke all on function public.record_my_activity() from anon;
 grant execute on function public.record_my_activity() to authenticated, service_role;
+
+-- 2-2) 랜딩 이벤트 기록 RPC — 비로그인(anon)도 부를 수 있다.
+--      · p_visitor_id 길이 8~64, p_event 화이트리스트 검증.
+--      · p_referrer_host 는 영숫자·'.'·'-'만 남기고 100자 이내로 정리(빈 값이면 null).
+--      · 같은 (visitor_id, event) 가 최근 24시간 안에 이미 있으면 INSERT 를 생략하고 조용히 ok:true 를 돌려준다.
+create or replace function public.record_landing_event(
+  p_visitor_id text,
+  p_event text,
+  p_referrer_host text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_vid  text := btrim(coalesce(p_visitor_id, ''));
+  v_ev   text := btrim(coalesce(p_event, ''));
+  v_host text;
+  v_dup  boolean;
+begin
+  if char_length(v_vid) < 8 or char_length(v_vid) > 64 or v_vid ~ '[[:cntrl:]]' then
+    raise exception 'invalid_visitor_id' using errcode = '22023';
+  end if;
+
+  if v_ev not in ('landing_view','slide_2','slide_3','slide_4','slide_5','slide_6','slide_7',
+                  'cta_signup','cta_login','cta_guide') then
+    raise exception 'invalid_event' using errcode = '22023';
+  end if;
+
+  v_host := lower(regexp_replace(coalesce(p_referrer_host, ''), '[^A-Za-z0-9.-]', '', 'g'));
+  if v_host = '' then
+    v_host := null;
+  else
+    v_host := left(v_host, 100);
+  end if;
+
+  -- 같은 방문자의 같은 이벤트가 동시에 들어와도 중복되지 않게 잠근다.
+  perform pg_advisory_xact_lock(hashtext(v_vid || '|' || v_ev));
+
+  select exists (
+    select 1
+      from public.landing_events le
+     where le.visitor_id = v_vid
+       and le.event = v_ev
+       and le.created_at > now() - interval '24 hours'
+  ) into v_dup;
+
+  if v_dup then
+    return jsonb_build_object('ok', true, 'recorded', false);
+  end if;
+
+  insert into public.landing_events (visitor_id, event, referrer_host)
+  values (v_vid, v_ev, v_host);
+
+  return jsonb_build_object('ok', true, 'recorded', true);
+end;
+$$;
+
+revoke all on function public.record_landing_event(text, text, text) from public;
+grant execute on function public.record_landing_event(text, text, text) to anon, authenticated, service_role;
+
+-- 2-3) 랜딩 통계 RPC — 관리자(is_admin()) 전용.
+--      · 맨 처음 관리자 가드(아니면 42501 admin_only).
+--      · p_days: 1~90 (최근 N일), 0 이하 또는 NULL 이면 전체 기간. 90 초과는 90으로 제한.
+--      · 반환: visitors, landing_view~cta_guide 단계별 고유 방문자 수, today_visitors(Asia/Seoul 오늘),
+--              referrers(유입 호스트 상위 5개 [{host, count}], 직접 접속이면 host=null).
+create or replace function public.get_landing_stats(p_days int default 7)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_days        int := p_days;
+  v_since       timestamptz;
+  v_today_start timestamptz;
+  v_res         jsonb;
+begin
+  if not public.is_admin() then
+    raise exception 'admin_only' using errcode = '42501';
+  end if;
+
+  if v_days is null or v_days <= 0 then
+    v_since := null;               -- 전체 기간
+  else
+    if v_days > 90 then v_days := 90; end if;
+    v_since := now() - make_interval(days => v_days);
+  end if;
+
+  v_today_start := (date_trunc('day', now() at time zone 'Asia/Seoul')) at time zone 'Asia/Seoul';
+
+  with ev as (
+    select le.visitor_id, le.event, le.referrer_host
+      from public.landing_events le
+     where v_since is null or le.created_at >= v_since
+  )
+  select jsonb_build_object(
+    'days', case when v_since is null then null else v_days end,
+    'visitors', (select count(distinct visitor_id) from ev),
+    'landing_view', (select count(distinct visitor_id) from ev where event = 'landing_view'),
+    'slide_2', (select count(distinct visitor_id) from ev where event = 'slide_2'),
+    'slide_3', (select count(distinct visitor_id) from ev where event = 'slide_3'),
+    'slide_4', (select count(distinct visitor_id) from ev where event = 'slide_4'),
+    'slide_5', (select count(distinct visitor_id) from ev where event = 'slide_5'),
+    'slide_6', (select count(distinct visitor_id) from ev where event = 'slide_6'),
+    'slide_7', (select count(distinct visitor_id) from ev where event = 'slide_7'),
+    'cta_signup', (select count(distinct visitor_id) from ev where event = 'cta_signup'),
+    'cta_login', (select count(distinct visitor_id) from ev where event = 'cta_login'),
+    'cta_guide', (select count(distinct visitor_id) from ev where event = 'cta_guide'),
+    'today_visitors', (
+      select count(distinct le.visitor_id)
+        from public.landing_events le
+       where le.event = 'landing_view'
+         and le.created_at >= v_today_start
+    ),
+    'referrers', coalesce((
+      select jsonb_agg(jsonb_build_object('host', x.host, 'count', x.cnt) order by x.cnt desc, x.host asc nulls last)
+        from (
+          select ev.referrer_host as host, count(distinct ev.visitor_id)::int as cnt
+            from ev
+           where ev.event = 'landing_view'
+           group by ev.referrer_host
+           order by cnt desc, host asc nulls last
+           limit 5
+        ) x
+    ), '[]'::jsonb)
+  ) into v_res;
+
+  return v_res;
+end;
+$$;
+
+revoke all on function public.get_landing_stats(int) from public;
+revoke all on function public.get_landing_stats(int) from anon;
+grant execute on function public.get_landing_stats(int) to authenticated, service_role;
 
 -- ----------------------------------------------------------------------------
 -- 3) 트리거 함수
@@ -444,6 +608,18 @@ create policy user_activity_select_admin
   to authenticated
   using (public.is_admin());
 
+-- 4-6) landing_events --------------------------------------------------------
+--  · SELECT : 관리자(is_admin())만. 일반 회원은 어떤 행도 못 보고, anon 은 테이블 권한 자체가 없다.
+--  · INSERT/UPDATE/DELETE 정책 없음 — 쓰기는 SECURITY DEFINER RPC record_landing_event() 로만.
+
+alter table public.landing_events enable row level security;
+
+drop policy if exists landing_events_select_admin on public.landing_events;
+create policy landing_events_select_admin
+  on public.landing_events for select
+  to authenticated
+  using (public.is_admin());
+
 -- ----------------------------------------------------------------------------
 -- 5) 권한 정리 (anon 은 아무것도 못 하게, authenticated 는 RLS 범위 안에서만)
 -- ----------------------------------------------------------------------------
@@ -453,6 +629,9 @@ revoke all on public.user_app_state        from anon;
 revoke all on public.payment_events        from anon;
 revoke all on public.pending_license_grants from anon;
 revoke all on public.user_activity         from anon;
+revoke all on public.landing_events        from public;
+revoke all on public.landing_events        from anon;
+revoke all on public.landing_events        from authenticated;
 revoke all on public.payment_events        from authenticated;
 revoke all on public.pending_license_grants from authenticated;
 revoke all on public.user_activity         from authenticated;
@@ -461,7 +640,9 @@ grant select, update                 on public.profiles       to authenticated;
 grant select, insert, update         on public.user_app_state to authenticated;
 grant select                         on public.payment_events to authenticated;  -- RLS 정책(is_admin)으로 관리자만 통과
 grant select                         on public.user_activity  to authenticated;  -- RLS 정책(is_admin)으로 관리자만 통과(쓰기는 RPC 전용)
-grant all on public.profiles, public.user_app_state, public.payment_events, public.pending_license_grants, public.user_activity to service_role;
+grant select                         on public.landing_events to authenticated;  -- RLS 정책(is_admin)으로 관리자만 통과(쓰기는 RPC 전용)
+grant all on public.profiles, public.user_app_state, public.payment_events, public.pending_license_grants, public.user_activity, public.landing_events to service_role;
+grant usage, select on sequence public.landing_events_id_seq to service_role;
 
 -- ----------------------------------------------------------------------------
 -- 6) 기존 auth.users 백필
