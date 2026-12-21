@@ -91,6 +91,16 @@
   var REF_KEY = 'dobae_pending_ref';
   var REF_BONUS_TEXT = '🎉 친구 초대 보너스! 나도 친구도 +30일 무료 연장됐어요!';
   var REF_BADGE_TEXT = '🎁 친구 초대 적용됨! 가입하면 60일 무료로 시작해요';
+
+  // 앱 내 불편·건의함(내 계정 → 💬 불편한 점 · 기능 요청 / 관리자 회원 관리 → 받은 건의)
+  var FEEDBACK_CATEGORIES = [
+    { key: '불편', label: '불편해요' },
+    { key: '기능요청', label: '기능 요청' },
+    { key: '기타', label: '기타' }
+  ];
+  var FEEDBACK_MAX = 1000;
+  var FEEDBACK_PLACEHOLDER = '불편한 점이나 있었으면 하는 기능을 한 줄로 편하게 적어 주세요!';
+  var FEEDBACK_THANKS_TEXT = '보내 주셔서 감사해요! 확인 후 반영할게요.';
   function normalizeRefCode(raw) {
     var s = String(raw === undefined || raw === null ? '' : raw).toUpperCase().replace(/[^A-Z0-9]/g, '');
     return /^[A-Z0-9]{6,8}$/.test(s) ? s : '';
@@ -327,7 +337,14 @@
     stats: null,              // get_landing_stats() 결과 (관리자 [회원 관리] '방문자·이탈 통계' 카드)
     statsLoading: false,
     statsError: '',
-    statsDays: 7              // 1(오늘) | 7 | 30 | 0(전체)
+    statsDays: 7,             // 1(오늘) | 7 | 30 | 0(전체)
+    feedback: [],             // public.feedback 행 (관리자만 SELECT 가능)
+    feedbackLoaded: false,
+    feedbackLoading: false,
+    feedbackError: '',
+    feedbackFilter: 'new',    // new(새 건의) | all(전체)
+    feedbackBusyId: null,
+    feedbackMsg: null         // { id, kind, text }
   };
 
   // 접속 기록 전송 상태 (관리자 표시용 기록은 일반 회원 화면·상태에 절대 쓰지 않는다)
@@ -335,6 +352,9 @@
 
   // 친구 초대 상태 (가입 직후 자동 적용 1회 · 내 계정 초대 카드)
   var referral = { claiming: false, applying: false, accSeq: 0 };
+
+  // 앱 내 불편·건의함 상태 (분류는 '불편' | '기능요청' | '기타')
+  var feedback = { category: '불편', sending: false };
 
   // 익명 방문·온보딩 이탈 카운터 (관리자 [회원 관리] '방문자·이탈 통계' 카드에서만 본다)
   //  · 개인정보 없음: localStorage 'dobae_vid' 에 만든 랜덤 ID, 이벤트 이름, 유입 호스트명만 서버로 보낸다.
@@ -727,6 +747,28 @@
       '.acc-ref-apply { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #0E8A5F; color: #FFFFFF; font-size: 13.5px; font-weight: 800; white-space: nowrap; }',
       '.acc-ref-apply[disabled] { opacity: .55; }',
       '.acc-ref-hint { margin: 6px 2px 0; font-size: 11.5px; color: var(--quiet); line-height: 1.4; }',
+      /* 내 계정 — 💬 불편한 점 · 기능 요청 (앱 내 건의함) */
+      '.acc-fb { margin: 12px 0 4px; padding: 14px 13px 12px; border-radius: 18px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); text-align: left; word-break: keep-all; }',
+      '.acc-fb-head { display: flex; align-items: center; gap: 7px; margin-bottom: 9px; }',
+      '.acc-fb-ic { flex: none; font-size: 18px; line-height: 1; }',
+      '.acc-fb-title { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; color: var(--text); }',
+      '.acc-fb-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }',
+      '.acc-fb-chip { min-height: 38px; padding: 0 13px; border: 0; border-radius: 999px; background: var(--card); color: var(--quiet); font-size: 13px; font-weight: 700; letter-spacing: -0.01em; box-shadow: inset 0 0 0 1px var(--line); }',
+      '.acc-fb-chip[aria-pressed="true"] { background: #1B64DA; color: #FFFFFF; box-shadow: 0 2px 8px rgb(27 100 218 / .24); }',
+      '.acc-fb-chip:active { transform: scale(.98); }',
+      '.acc-fb-input { display: block; width: 100%; box-sizing: border-box; min-height: 88px; padding: 10px 12px; border: 0; border-radius: 13px; background: var(--card); color: var(--text); font-size: 14px; line-height: 1.45; font-family: inherit; resize: vertical; box-shadow: inset 0 0 0 1.5px var(--line); }',
+      '.acc-fb-input:focus { outline: none; box-shadow: inset 0 0 0 2px #1B64DA; }',
+      '.acc-fb-input::placeholder { color: var(--faint); }',
+      '.acc-fb-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }',
+      '.acc-fb-count { font-size: 11.5px; font-weight: 600; color: var(--faint); font-variant-numeric: tabular-nums; }',
+      '.acc-fb-send { flex: none; min-height: 44px; padding: 0 20px; border: 0; border-radius: 12px; background: #1B64DA; color: #FFFFFF; font-size: 14px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; box-shadow: 0 3px 10px rgb(27 100 218 / .24); }',
+      '.acc-fb-send:active { transform: scale(.98); }',
+      '.acc-fb-send[disabled] { opacity: .55; }',
+      '.acc-fb-msg { margin: 8px 2px 0; font-size: 12.5px; font-weight: 700; line-height: 1.45; }',
+      '.acc-fb-msg:empty { display: none; }',
+      '.acc-fb-msg.ok { color: #0B6B47; }',
+      '.acc-fb-msg.err { color: var(--red); }',
+      '@media (prefers-color-scheme: dark) { .acc-fb-msg.ok { color: #6EE7B7; } }',
 
       /* 관리자 화면 */
       '.admin-screen { position: fixed; inset: 0; z-index: 115; overflow-y: auto; background: var(--ground); padding: calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(30px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }',
@@ -794,6 +836,39 @@
       '.adm-refs b { color: var(--text); font-weight: 700; }',
       '.adm-refs-label { font-weight: 700; color: var(--faint); margin-right: 6px; }',
       '.adm-stats-note { margin: 6px 0 0; font-size: 11.5px; color: var(--faint); }',
+
+      /* 관리자 — 받은 건의 카드 (관리자 화면 전용) */
+      '.adm-fb { margin: 2px 0 12px; padding: 14px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }',
+      '.adm-fb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }',
+      '.adm-fb-titlewrap { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }',
+      '.adm-fb-title { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -0.02em; }',
+      '.adm-fb-badge { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 9px; border-radius: 999px; background: rgb(200 40 29 / .13); color: var(--red); font-size: 12px; font-weight: 800; white-space: nowrap; }',
+      '.adm-fb-badge.zero { background: var(--fill); color: var(--quiet); }',
+      '.adm-fb-filters { display: flex; gap: 3px; padding: 3px; border-radius: 11px; background: var(--fill); }',
+      '.adm-fb-msg { margin: 6px 0 0; font-size: 12.5px; font-weight: 600; color: var(--quiet); }',
+      '.adm-fb-msg.ok { color: #0B6B47; }',
+      '.adm-fb-msg.err { color: var(--red); }',
+      '@media (prefers-color-scheme: dark) { .adm-fb-msg.ok { color: #6EE7B7; } }',
+      '.adm-fb-empty { margin: 10px 0 2px; padding: 18px 8px; text-align: center; font-size: 13px; color: var(--quiet); }',
+      '.adm-fb-card { margin-top: 9px; padding: 12px 12px 11px; border-radius: 14px; background: var(--fill); }',
+      '.adm-fb-card.done { opacity: .8; }',
+      '.adm-fb-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 5px; }',
+      '.adm-fb-cat { flex: none; font-size: 11.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px; white-space: nowrap; background: rgb(27 100 218 / .13); color: #174EA6; }',
+      '@media (prefers-color-scheme: dark) { .adm-fb-cat { color: #A9CBFF; } }',
+      '.adm-fb-cat.cat-incon { background: rgb(240 150 60 / .18); color: #9A4A0B; }',
+      '@media (prefers-color-scheme: dark) { .adm-fb-cat.cat-incon { color: #FFD3A3; } }',
+      '.adm-fb-cat.cat-feature { background: rgb(14 138 95 / .14); color: #0B6B47; }',
+      '@media (prefers-color-scheme: dark) { .adm-fb-cat.cat-feature { color: #6EE7B7; } }',
+      '.adm-fb-cat.cat-etc { background: var(--card); color: var(--quiet); }',
+      '.adm-fb-state { flex: none; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; white-space: nowrap; background: rgb(200 40 29 / .13); color: var(--red); }',
+      '.adm-fb-state.done { background: rgb(22 163 74 / .14); color: var(--green); }',
+      '.adm-fb-who { font-size: 12.5px; font-weight: 700; color: var(--text); word-break: break-all; }',
+      '.adm-fb-time { margin-top: 2px; font-size: 11.5px; color: var(--faint); }',
+      '.adm-fb-body { margin: 7px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--text); white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }',
+      '.adm-fb-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 9px; }',
+      '.adm-fb-act { min-height: 40px; padding: 0 14px; border: 0; border-radius: 11px; background: #1B64DA; color: #FFFFFF; font-size: 13px; font-weight: 800; white-space: nowrap; }',
+      '.adm-fb-act.reopen { background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }',
+      '.adm-fb-act[disabled] { opacity: .45; }',
 
       /* 비로그인 첫 화면 — 풀스크린(100dvh) 가로 스와이프 온보딩 7장 */
       '.auth-gate.is-landing { padding: 0; overflow: hidden; }',
@@ -3115,6 +3190,10 @@
     if (renewBox) card.appendChild(renewBox);
     var refCard = buildAccountReferralCard();
     if (refCard) card.appendChild(refCard);
+    feedback.category = '불편';
+    feedback.sending = false;
+    var fbCard = buildAccountFeedbackCard();
+    if (fbCard) card.appendChild(fbCard);
 
     var nameInp = mkInput('accName', 'text', '이름', { maxlength: '30', autocomplete: 'name' });
     nameInp.value = p.display_name || metaDisplayName();
@@ -3362,6 +3441,145 @@
     return card;
   }
 
+  // ---- 내 계정: 💬 불편한 점 · 기능 요청 (앱 내 건의함) ----
+  function feedbackErrorText(err) {
+    if (isNetworkError(err)) return '인터넷 연결을 확인해 주세요.';
+    if (isAuthError(err)) return '로그인이 필요해요. 다시 로그인해 주세요.';
+    var msg = String((err && err.message) || '');
+    if (/invalid_message/i.test(msg)) return '내용을 한 글자 이상 적어 주세요.';
+    if (/message_too_long/i.test(msg)) return '1000자 이내로 적어 주세요.';
+    if (/invalid_category/i.test(msg)) return '분류를 다시 선택해 주세요.';
+    return '보내지 못했어요. 잠시 후 다시 시도해 주세요.';
+  }
+
+  function setFeedbackMsg(text, kind) {
+    var m = $('accFeedbackMsg');
+    if (!m) return;
+    m.textContent = text || '';
+    m.className = 'acc-fb-msg' + (kind ? ' ' + kind : '');
+  }
+
+  function updateFeedbackCount() {
+    var inp = $('accFeedbackInput');
+    var c = $('accFeedbackCount');
+    if (!inp || !c) return;
+    c.textContent = String(inp.value.length) + ' / ' + FEEDBACK_MAX;
+  }
+
+  function selectFeedbackCategory(key) {
+    feedback.category = key || '불편';
+    var box = $('accFeedbackCard');
+    if (!box) return;
+    var chips = box.querySelectorAll('.acc-fb-chip');
+    for (var i = 0; i < chips.length; i++) {
+      chips[i].setAttribute('aria-pressed', chips[i].getAttribute('data-fb-cat') === feedback.category ? 'true' : 'false');
+    }
+  }
+
+  function onSendFeedback() {
+    if (feedback.sending) return;
+    var inp = $('accFeedbackInput');
+    var text = trim(inp ? inp.value : '');
+    if (!text) {
+      setFeedbackMsg('내용을 적어 주세요.', 'err');
+      if (inp) { try { inp.focus(); } catch (e) {} }
+      return;
+    }
+    if (text.length > FEEDBACK_MAX) {
+      setFeedbackMsg('1000자 이내로 적어 주세요.', 'err');
+      return;
+    }
+    var cat = feedback.category || '불편';
+    feedback.sending = true;
+    var btn = $('btnFeedbackSend');
+    setBusy(btn, true, '보내는 중...');
+    setFeedbackMsg('', '');
+    Promise.resolve().then(function () {
+      return app.client.rpc('submit_feedback', { p_category: cat, p_message: text });
+    }).then(function (res) {
+      feedback.sending = false;
+      if (btn && isInDoc(btn)) setBusy(btn, false);
+      if (res && res.error) {
+        setFeedbackMsg(feedbackErrorText(res.error), 'err');
+        return;
+      }
+      var data = res && res.data;
+      if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { data = null; } }
+      if (Array.isArray(data) && data.length === 1) data = data[0];
+      if (data && data.ok) {
+        if (inp) inp.value = '';
+        updateFeedbackCount();
+        selectFeedbackCategory('불편');
+        setFeedbackMsg(FEEDBACK_THANKS_TEXT, 'ok');
+        showToast(FEEDBACK_THANKS_TEXT);
+        return;
+      }
+      if (data && data.reason === 'rate_limited') {
+        var sec = Number(data.retry_after_seconds);
+        if (!isFinite(sec) || sec < 1) sec = 30;
+        setFeedbackMsg('방금 보냈어요. ' + Math.ceil(sec) + '초 뒤에 다시 보내 주세요.', 'err');
+        return;
+      }
+      setFeedbackMsg('보내지 못했어요. 잠시 후 다시 시도해 주세요.', 'err');
+    }).catch(function (err) {
+      feedback.sending = false;
+      if (btn && isInDoc(btn)) setBusy(btn, false);
+      setFeedbackMsg(feedbackErrorText(err), 'err');
+    });
+  }
+
+  function buildAccountFeedbackCard() {
+    if (!app.client || typeof app.client.rpc !== 'function') return null;
+    var card = mk('section', 'acc-fb');
+    card.id = 'accFeedbackCard';
+    card.setAttribute('aria-label', '불편한 점 · 기능 요청');
+
+    var head = mk('div', 'acc-fb-head');
+    var ic = mk('span', 'acc-fb-ic', '💬');
+    ic.setAttribute('aria-hidden', 'true');
+    head.appendChild(ic);
+    head.appendChild(doc.createTextNode(' '));
+    head.appendChild(mk('h4', 'acc-fb-title', '불편한 점 · 기능 요청'));
+    card.appendChild(head);
+
+    var chips = mk('div', 'acc-fb-chips');
+    chips.setAttribute('role', 'group');
+    chips.setAttribute('aria-label', '건의 분류');
+    for (var i = 0; i < FEEDBACK_CATEGORIES.length; i++) {
+      (function (c) {
+        var b = mkBtn(c.label, 'acc-fb-chip', function () { selectFeedbackCategory(c.key); }, { 'data-fb-cat': c.key });
+        b.setAttribute('aria-pressed', feedback.category === c.key ? 'true' : 'false');
+        chips.appendChild(b);
+      })(FEEDBACK_CATEGORIES[i]);
+    }
+    card.appendChild(chips);
+
+    var input = doc.createElement('textarea');
+    input.id = 'accFeedbackInput';
+    input.className = 'input acc-fb-input';
+    input.rows = 3;
+    input.maxLength = FEEDBACK_MAX;
+    input.placeholder = FEEDBACK_PLACEHOLDER;
+    input.setAttribute('aria-label', '불편한 점 · 기능 요청 내용');
+    input.addEventListener('input', updateFeedbackCount);
+    card.appendChild(input);
+
+    var foot = mk('div', 'acc-fb-foot');
+    var count = mk('span', 'acc-fb-count', '0 / ' + FEEDBACK_MAX);
+    count.id = 'accFeedbackCount';
+    foot.appendChild(count);
+    var btn = mkBtn('보내기', 'acc-fb-send', onSendFeedback, { 'data-action': 'feedback-send' });
+    btn.id = 'btnFeedbackSend';
+    foot.appendChild(btn);
+    card.appendChild(foot);
+
+    var msg = mk('p', 'acc-fb-msg', '');
+    msg.id = 'accFeedbackMsg';
+    msg.setAttribute('role', 'status');
+    card.appendChild(msg);
+    return card;
+  }
+
   function saveAccountProfile() {
     if (!app.user || app.busy) return;
     var name = trim(readVal('accName')).slice(0, 30);
@@ -3414,7 +3632,7 @@
     var count = mk('span', 'adm-count', '');
     count.id = 'admCount';
     head.appendChild(count);
-    var refresh = mkBtn('새로고침', 'top-btn', function () { loadMembers(false); loadLandingStats(); }, { 'data-action': 'admin-refresh' });
+    var refresh = mkBtn('새로고침', 'top-btn', function () { loadMembers(false); loadLandingStats(); loadFeedback(false); }, { 'data-action': 'admin-refresh' });
     refresh.id = 'btnAdminRefresh';
     head.appendChild(refresh);
     var close = mkBtn('닫기', 'top-btn', closeAdmin, { 'data-action': 'admin-close' });
@@ -3427,6 +3645,12 @@
     stats.id = 'admStats';
     stats.setAttribute('aria-label', '방문자·이탈 통계');
     wrap.appendChild(stats);
+
+    // 받은 건의 카드 (관리자 전용 — 일반 회원 화면에는 이 화면 자체가 없다)
+    var fbox = mk('section', 'adm-fb');
+    fbox.id = 'admFeedback';
+    fbox.setAttribute('aria-label', '받은 건의');
+    wrap.appendChild(fbox);
 
     var search = mk('input', 'input adm-search');
     search.id = 'admSearch';
@@ -3462,8 +3686,9 @@
 
     root.appendChild(wrap);
 
-    adminEls = { root: root, count: count, search: search, filters: filters, sorts: sorts, msg: msg, list: list, stats: stats };
+    adminEls = { root: root, count: count, search: search, filters: filters, sorts: sorts, msg: msg, list: list, stats: stats, feedback: fbox };
     renderAdminStats();
+    renderAdminFeedback();
     return root;
   }
 
@@ -3474,6 +3699,7 @@
     if (doc.body.classList) doc.body.classList.add('dobae-modal-open');
     loadMembers(admin.loaded);
     loadLandingStats();
+    loadFeedback(admin.feedbackLoaded);
   }
 
   function closeAdmin() {
@@ -3756,6 +3982,192 @@
     box.appendChild(mk('p', 'adm-stats-note', '개인정보 없이 익명 방문 숫자만 모은 통계예요. 같은 사람이 새로고침해도 24시간 안에는 한 번만 세요.'));
   }
 
+  // ---- 받은 건의 (관리자 화면 전용, public.feedback — RLS is_admin) ----
+  function feedbackCatClass(cat) {
+    if (cat === '기능요청') return 'cat-feature';
+    if (cat === '기타') return 'cat-etc';
+    return 'cat-incon';
+  }
+
+  function adminFeedbackNewCount() {
+    var n = 0;
+    for (var i = 0; i < admin.feedback.length; i++) {
+      if (admin.feedback[i] && admin.feedback[i].status === 'new') n++;
+    }
+    return n;
+  }
+
+  function feedbackWhoText(f) {
+    var name = String((f && f.user_name) || '').trim();
+    var email = String((f && f.user_email) || '').trim();
+    if (name && email) return name + ' · ' + email;
+    if (email) return email;
+    if (name) return name;
+    return '(작성자 정보 없음)';
+  }
+
+  function loadFeedback(silent) {
+    if (!adminEls.feedback) return;
+    if (!app.client || typeof app.client.from !== 'function') {
+      admin.feedbackLoading = false;
+      admin.feedbackError = '받은 건의를 불러오지 못했어요.';
+      renderAdminFeedback();
+      return;
+    }
+    admin.feedbackLoading = true;
+    if (!silent && !admin.feedbackLoaded) admin.feedbackError = '';
+    renderAdminFeedback();
+    Promise.resolve().then(function () {
+      return app.client.from('feedback').select('*').order('created_at', { ascending: false });
+    }).then(function (res) {
+      admin.feedbackLoading = false;
+      if (res && res.error) {
+        admin.feedbackError = '받은 건의를 불러오지 못했어요. ' + translateAuthError(res.error);
+        renderAdminFeedback();
+        return;
+      }
+      admin.feedback = Array.isArray(res && res.data) ? res.data : [];
+      admin.feedbackLoaded = true;
+      admin.feedbackError = '';
+      renderAdminFeedback();
+    }).catch(function (err) {
+      admin.feedbackLoading = false;
+      admin.feedbackError = '받은 건의를 불러오지 못했어요. ' + translateAuthError(err);
+      renderAdminFeedback();
+    });
+  }
+
+  function buildFeedbackCard(f) {
+    var done = f.status === 'done';
+    var busy = admin.feedbackBusyId === f.id;
+    var card = mk('div', 'adm-fb-card' + (done ? ' done' : ''));
+    card.setAttribute('data-fb-id', String(f.id));
+    card.setAttribute('data-status', String(f.status || 'new'));
+
+    var top = mk('div', 'adm-fb-top');
+    var cat = String(f.category || '기타');
+    var chip = mk('span', 'adm-fb-cat ' + feedbackCatClass(cat), cat);
+    chip.setAttribute('data-fb-cat', cat);
+    top.appendChild(chip);
+    top.appendChild(mk('span', 'adm-fb-state' + (done ? ' done' : ''), done ? '확인 완료' : '새 건의'));
+    card.appendChild(top);
+
+    card.appendChild(mk('div', 'adm-fb-who', feedbackWhoText(f)));
+    var kst = fmtKstStamp(f.created_at);
+    var rel = fmtRelativeKo(f.created_at);
+    var timeText = kst ? ((rel ? rel + ' · ' : '') + kst) : '';
+    if (timeText) card.appendChild(mk('div', 'adm-fb-time', timeText));
+
+    card.appendChild(mk('p', 'adm-fb-body', String(f.message || '')));
+
+    var foot = mk('div', 'adm-fb-foot');
+    var btn = mkBtn(done ? '다시 열기' : '확인 완료', 'adm-fb-act' + (done ? ' reopen' : ''), function () {
+      setFeedbackStatus(f, done ? 'new' : 'done');
+    }, { 'data-action': done ? 'fb-reopen' : 'fb-done', 'data-fb-id': String(f.id) });
+    if (busy) btn.disabled = true;
+    foot.appendChild(btn);
+    card.appendChild(foot);
+    return card;
+  }
+
+  function setFeedbackStatus(item, nextStatus) {
+    if (!item || admin.feedbackBusyId) return;
+    admin.feedbackBusyId = item.id;
+    admin.feedbackMsg = null;
+    renderAdminFeedback();
+    var id = item.id;
+    Promise.resolve().then(function () {
+      return app.client.from('feedback').update({ status: nextStatus }).eq('id', id).select('*').maybeSingle();
+    }).then(function (res) {
+      admin.feedbackBusyId = null;
+      if (res && res.error) {
+        admin.feedbackMsg = { id: id, kind: 'err', text: translateAuthError(res.error) };
+        renderAdminFeedback();
+        return;
+      }
+      for (var i = 0; i < admin.feedback.length; i++) {
+        if (admin.feedback[i] && admin.feedback[i].id === id) {
+          if (res && res.data) admin.feedback[i] = res.data;
+          else admin.feedback[i].status = nextStatus;
+        }
+      }
+      admin.feedbackMsg = { id: id, kind: 'ok', text: nextStatus === 'done' ? '확인 완료로 표시했어요.' : '새 건의로 다시 열었어요.' };
+      renderAdminFeedback();
+    }).catch(function (err) {
+      admin.feedbackBusyId = null;
+      admin.feedbackMsg = { id: id, kind: 'err', text: translateAuthError(err) };
+      renderAdminFeedback();
+    });
+  }
+
+  function renderAdminFeedback() {
+    var box = adminEls.feedback;
+    if (!box) return;
+    clearNode(box);
+
+    var newN = adminFeedbackNewCount();
+    var head = mk('div', 'adm-fb-head');
+    var titleWrap = mk('div', 'adm-fb-titlewrap');
+    titleWrap.appendChild(mk('h3', 'adm-fb-title', '받은 건의'));
+    var badge = mk('span', 'adm-fb-badge' + (newN > 0 ? '' : ' zero'), '새 건의 ' + newN + '건');
+    badge.id = 'admFbBadge';
+    titleWrap.appendChild(badge);
+    head.appendChild(titleWrap);
+
+    var filters = mk('div', 'adm-fb-filters');
+    filters.setAttribute('role', 'group');
+    filters.setAttribute('aria-label', '건의 필터');
+    var fdefs = [
+      { key: 'new', label: '새 건의' },
+      { key: 'all', label: '전체' }
+    ];
+    for (var i = 0; i < fdefs.length; i++) {
+      (function (d) {
+        var b = mkBtn(d.label, 'adm-pchip', function () {
+          if (admin.feedbackFilter === d.key) return;
+          admin.feedbackFilter = d.key;
+          renderAdminFeedback();
+        }, { 'data-fb-filter': d.key });
+        b.setAttribute('aria-pressed', admin.feedbackFilter === d.key ? 'true' : 'false');
+        filters.appendChild(b);
+      })(fdefs[i]);
+    }
+    head.appendChild(filters);
+    box.appendChild(head);
+
+    if (admin.feedbackMsg && admin.feedbackMsg.text) {
+      var gm = mk('p', 'adm-fb-msg' + (admin.feedbackMsg.kind ? ' ' + admin.feedbackMsg.kind : ''), admin.feedbackMsg.text);
+      gm.id = 'admFbMsg';
+      box.appendChild(gm);
+    }
+
+    if (admin.feedbackLoading && !admin.feedbackLoaded) {
+      box.appendChild(mk('p', 'adm-fb-msg', '받은 건의를 불러오는 중...'));
+      return;
+    }
+    if (admin.feedbackError && !admin.feedbackLoaded) {
+      box.appendChild(mk('p', 'adm-fb-msg err', admin.feedbackError));
+      return;
+    }
+    if (admin.feedbackError) box.appendChild(mk('p', 'adm-fb-msg err', admin.feedbackError));
+
+    var list = [];
+    for (var j = 0; j < admin.feedback.length; j++) {
+      var f = admin.feedback[j];
+      if (!f) continue;
+      if (admin.feedbackFilter === 'new' && f.status !== 'new') continue;
+      list.push(f);
+    }
+    if (!list.length) {
+      box.appendChild(mk('p', 'adm-fb-empty', admin.feedbackFilter === 'new' ? '새 건의가 없어요.' : '아직 받은 건의가 없어요.'));
+      return;
+    }
+    var listEl = mk('div', 'adm-fb-list');
+    listEl.id = 'admFbList';
+    for (var k = 0; k < list.length; k++) listEl.appendChild(buildFeedbackCard(list[k]));
+    box.appendChild(listEl);
+  }
+
   function renderAdmin() {
     if (!adminEls.root) return;
     var counts = adminCounts();
@@ -3813,6 +4225,7 @@
     adminEls.msg.className = 'msg adm-msg' + (admin.error ? ' err' : '');
 
     renderAdminStats();
+    renderAdminFeedback();
     renderAdminList();
   }
 
@@ -4069,7 +4482,7 @@
     }
 
     function freshDb() {
-      var db = { users: {}, profiles: {}, states: {}, activity: {} };
+      var db = { users: {}, profiles: {}, states: {}, activity: {}, feedback: [] };
       seedAccount(db, '11111111-1111-4111-8111-111111111111', 'admin@demo.local', '관리자', 'admin', 'active', null, 50 * DAY);
       seedAccount(db, '22222222-2222-4222-8222-222222222222', 'active@demo.local', '도배공', 'user', 'active', 30 * DAY, 40 * DAY);
       seedAccount(db, '33333333-3333-4333-8333-333333333333', 'pending@demo.local', '승인대기', 'user', 'pending', null, 3 * DAY);
@@ -4085,6 +4498,7 @@
           var d = JSON.parse(raw);
           if (d && d.users && d.profiles && d.states) {
             if (!d.activity) d.activity = {};
+            if (!d.feedback) d.feedback = [];
             return d;
           }
         } catch (e) {}
@@ -4220,6 +4634,31 @@
         }
       }
 
+      if (q.table === 'feedback') {
+        // 실서버와 같은 규칙: SELECT·UPDATE 는 관리자만, 쓰기는 RPC submit_feedback() 전용.
+        if (q.action === 'select') {
+          if (!me) return { data: null, error: { message: 'not authenticated', code: 'PGRST301', status: 401 } };
+          if (!isAdminNow) return { data: [], error: null };
+          var frows = (db.feedback || []).filter(function (r) { return matchesFilters(r, q.filters); });
+          frows.sort(function (a, b) { return String(b.created_at || '').localeCompare(String(a.created_at || '')); });
+          return { data: cloneJson(frows), error: null };
+        }
+        if (q.action === 'update') {
+          if (!me) return { data: null, error: { message: 'not authenticated', code: 'PGRST301', status: 401 } };
+          if (!isAdminNow) return { data: null, error: null };
+          var ftarget = null;
+          for (var fi = 0; fi < (db.feedback || []).length; fi++) {
+            if (matchesFilters(db.feedback[fi], q.filters)) ftarget = db.feedback[fi];
+          }
+          if (!ftarget) return { data: null, error: null };
+          var fpatch = q.payload || {};
+          if (fpatch.status === 'new' || fpatch.status === 'done') ftarget.status = fpatch.status;
+          persist();
+          if (q.returning) return { data: q.single ? cloneJson(ftarget) : [cloneJson(ftarget)], error: null };
+          return { data: null, error: null };
+        }
+      }
+
       return { data: null, error: { message: 'mock: 지원하지 않는 요청 ' + q.table + '/' + q.action, status: 400 } };
     }
 
@@ -4302,6 +4741,46 @@
             return { error: null };
           });
         }
+      },
+      rpc: function (name, args) {
+        return Promise.resolve().then(function () {
+          if (name === 'submit_feedback') {
+            var me = currentUser();
+            if (!me) return { data: null, error: { message: 'not_authenticated', code: '28000', status: 401 } };
+            var cat = trim(args && args.p_category);
+            var msg = trim(args && args.p_message);
+            if (cat !== '불편' && cat !== '기능요청' && cat !== '기타') {
+              return { data: null, error: { message: 'invalid_category', code: '22023', status: 400 } };
+            }
+            if (!msg) return { data: null, error: { message: 'invalid_message', code: '22023', status: 400 } };
+            if (msg.length > 1000) return { data: null, error: { message: 'message_too_long', code: '22023', status: 400 } };
+            if (!db.feedback) db.feedback = [];
+            var now = Date.now();
+            var last = 0;
+            for (var fi = 0; fi < db.feedback.length; fi++) {
+              if (db.feedback[fi].user_id === me.id) {
+                var ft = new Date(db.feedback[fi].created_at).getTime();
+                if (isFinite(ft) && ft > last) last = ft;
+              }
+            }
+            if (last && now - last < 60000) {
+              return { data: { ok: false, reason: 'rate_limited', retry_after_seconds: Math.max(1, Math.ceil((60000 - (now - last)) / 1000)) }, error: null };
+            }
+            var pro = db.profiles[me.id] || {};
+            var nextId = 1;
+            for (var fj = 0; fj < db.feedback.length; fj++) {
+              if (Number(db.feedback[fj].id) >= nextId) nextId = Number(db.feedback[fj].id) + 1;
+            }
+            var row = {
+              id: nextId, user_id: me.id, user_email: pro.email || me.email || '', user_name: pro.display_name || '',
+              category: cat, message: msg, status: 'new', created_at: new Date(now).toISOString()
+            };
+            db.feedback.push(row);
+            persist();
+            return { data: { ok: true, id: row.id, status: 'new', category: cat, created_at: row.created_at }, error: null };
+          }
+          return { data: null, error: { message: 'mock: 지원하지 않는 RPC ' + name, code: 'P0001', status: 400 } };
+        });
       },
       from: from
     };
@@ -4449,7 +4928,10 @@
           count: admin.members.length,
           activityCount: (function () { var n = 0; for (var k in admin.activity) if (hasOwn(admin.activity, k)) n++; return n; })(),
           busyId: admin.busyId,
-          error: admin.error
+          error: admin.error,
+          feedbackCount: admin.feedback.length,
+          feedbackNewCount: adminFeedbackNewCount(),
+          feedbackFilter: admin.feedbackFilter
         }
       };
     }

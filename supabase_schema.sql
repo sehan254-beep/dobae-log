@@ -18,6 +18,7 @@
 --   - public.landing_events   : 익명 랜딩 방문·온보딩 이탈 카운터(관리자 SELECT 전용, 기록은 RPC record_landing_event(), 통계는 RPC get_landing_stats())
 --   - public.referrals        : 친구 초대 보상 기록(한 친구당 평생 1회, 관리자·당사자 SELECT 전용, 쓰기는 RPC claim_referral() 로만)
 --   - 친구 초대 RPC            : claim_referral(p_code) — 양쪽 +30일 원자적 지급, get_my_referral_info() — 내 코드·초대 수·보너스 일수
+--   - public.feedback         : 앱 내 💬 불편·건의함(관리자 SELECT·UPDATE 전용, 쓰기는 RPC submit_feedback() 로만 — 1분 내 도배 방지)
 -- ============================================================================
 
 create extension if not exists pgcrypto;
@@ -212,6 +213,36 @@ comment on column public.referrals.invitee_days_added is '초대받은 친구에
 
 create index if not exists referrals_inviter_created_idx
   on public.referrals (inviter_id, created_at desc);
+
+-- ----------------------------------------------------------------------------
+-- 1-8) 앱 내 불편·건의함 (feedback)
+--   · [내 계정] → 💬 불편한 점 · 기능 요청 에서 보낸 건의 1건 = 1행.
+--   · 쓰기는 SECURITY DEFINER RPC submit_feedback() 로만(프로필 이메일·이름 자동 채움, 1분 내 도배 방지).
+--   · SELECT·UPDATE 는 is_admin() 만(관리자 [회원 관리] 의 '받은 건의').
+-- ----------------------------------------------------------------------------
+create table if not exists public.feedback (
+  id          bigserial primary key,
+  user_id     uuid not null references public.profiles(id) on delete cascade,
+  user_email  text not null default '',
+  user_name   text not null default '',
+  category    text not null default '불편'
+              constraint feedback_category_check check (category in ('불편','기능요청','기타')),
+  message     text not null
+              constraint feedback_message_len_check check (char_length(btrim(message)) between 1 and 1000),
+  status      text not null default 'new'
+              constraint feedback_status_check check (status in ('new','done')),
+  created_at  timestamptz not null default now()
+);
+
+comment on table  public.feedback is '앱 내 [내 계정] → 💬 불편한 점 · 기능 요청 건의함. 쓰기는 SECURITY DEFINER RPC submit_feedback() 로만 하고, SELECT·UPDATE 는 관리자(is_admin())만 할 수 있다.';
+comment on column public.feedback.user_email is '건의를 보낸 회원 이메일(보낸 시점의 profiles.email 스냅샷).';
+comment on column public.feedback.user_name is '건의를 보낸 회원 표시 이름(보낸 시점의 profiles.display_name 스냅샷).';
+comment on column public.feedback.category is '분류: 불편 | 기능요청 | 기타';
+comment on column public.feedback.message is '건의 본문(앞뒤 공백 제거 후 1~1000자).';
+comment on column public.feedback.status is '처리 상태: new(새 건의) | done(관리자가 확인 완료)';
+
+create index if not exists feedback_status_created_idx on public.feedback (status, created_at desc);
+create index if not exists feedback_user_created_idx   on public.feedback (user_id, created_at desc);
 
 -- ----------------------------------------------------------------------------
 -- 2) 헬퍼 함수 (SECURITY DEFINER + 고정 search_path)
@@ -650,6 +681,82 @@ revoke all on function public.get_my_referral_info() from public;
 revoke all on function public.get_my_referral_info() from anon;
 grant execute on function public.get_my_referral_info() to authenticated, service_role;
 
+-- 2-7) RPC submit_feedback(p_category text, p_message text) — 앱 내 불편·건의함
+--      · auth.uid() 없으면 28000 not_authenticated 예외
+--      · category 는 '불편' | '기능요청' | '기타' 만 허용(아니면 22023 invalid_category)
+--      · message 는 btrim 후 1~1000자(비면 invalid_message, 1000자 초과면 message_too_long)
+--      · 같은 회원이 1분 안에 다시 보내면 INSERT 하지 않고 {ok:false, reason:'rate_limited', retry_after_seconds:N}
+--      · user_email · user_name 은 profiles 에서 자동으로 채운다(클라이언트 위조 불가)
+create or replace function public.submit_feedback(
+  p_category text,
+  p_message  text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid   uuid := auth.uid();
+  v_cat   text := btrim(coalesce(p_category, ''));
+  v_msg   text := btrim(coalesce(p_message, ''));
+  v_email text := '';
+  v_name  text := '';
+  v_now   timestamptz := now();
+  v_last  timestamptz;
+  v_wait  int;
+  v_id    bigint;
+begin
+  if v_uid is null then
+    raise exception 'not_authenticated' using errcode = '28000';
+  end if;
+
+  if v_cat not in ('불편','기능요청','기타') then
+    raise exception 'invalid_category' using errcode = '22023';
+  end if;
+
+  if char_length(v_msg) < 1 then
+    raise exception 'invalid_message' using errcode = '22023';
+  end if;
+
+  if char_length(v_msg) > 1000 then
+    raise exception 'message_too_long' using errcode = '22023';
+  end if;
+
+  select coalesce(p.email, ''), coalesce(p.display_name, '')
+    into v_email, v_name
+    from public.profiles p
+   where p.id = v_uid;
+
+  if not found then
+    raise exception 'profile_not_found' using errcode = 'P0002';
+  end if;
+
+  -- 같은 회원의 건의가 동시에 들어와도 1분 제한이 뚫리지 않게 잠근다.
+  perform pg_advisory_xact_lock(hashtext('feedback_submit:' || v_uid::text));
+
+  select max(f.created_at)
+    into v_last
+    from public.feedback f
+   where f.user_id = v_uid;
+
+  if v_last is not null and v_last > v_now - interval '1 minute' then
+    v_wait := greatest(1, ceil(extract(epoch from (v_last + interval '1 minute' - v_now)))::int);
+    return jsonb_build_object('ok', false, 'reason', 'rate_limited', 'retry_after_seconds', v_wait);
+  end if;
+
+  insert into public.feedback (user_id, user_email, user_name, category, message)
+  values (v_uid, v_email, v_name, v_cat, v_msg)
+  returning id into v_id;
+
+  return jsonb_build_object('ok', true, 'id', v_id, 'status', 'new', 'category', v_cat, 'created_at', v_now);
+end;
+$$;
+
+revoke all on function public.submit_feedback(text, text) from public;
+revoke all on function public.submit_feedback(text, text) from anon;
+grant execute on function public.submit_feedback(text, text) to authenticated, service_role;
+
 -- ----------------------------------------------------------------------------
 -- 3) 트리거 함수
 -- ----------------------------------------------------------------------------
@@ -944,6 +1051,25 @@ create policy referrals_select_participants
     or invitee_id = auth.uid()
   );
 
+-- 4-8) feedback -----------------------------------------------------------
+--  · SELECT·UPDATE : 관리자(is_admin())만. 일반 회원은 어떤 행도 조회·변경할 수 없다.
+--  · INSERT/DELETE 정책 없음 — 쓰기는 SECURITY DEFINER RPC submit_feedback() 로만.
+
+alter table public.feedback enable row level security;
+
+drop policy if exists feedback_select_admin on public.feedback;
+create policy feedback_select_admin
+  on public.feedback for select
+  to authenticated
+  using (public.is_admin());
+
+drop policy if exists feedback_update_admin on public.feedback;
+create policy feedback_update_admin
+  on public.feedback for update
+  to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
 -- ----------------------------------------------------------------------------
 -- 5) 권한 정리 (anon 은 아무것도 못 하게, authenticated 는 RLS 범위 안에서만)
 -- ----------------------------------------------------------------------------
@@ -962,6 +1088,9 @@ revoke all on public.user_activity         from authenticated;
 revoke all on public.referrals             from public;
 revoke all on public.referrals             from anon;
 revoke all on public.referrals             from authenticated;
+revoke all on public.feedback              from public;
+revoke all on public.feedback              from anon;
+revoke all on public.feedback              from authenticated;
 
 grant select, update                 on public.profiles       to authenticated;
 grant select, insert, update         on public.user_app_state to authenticated;
@@ -969,9 +1098,11 @@ grant select                         on public.payment_events to authenticated; 
 grant select                         on public.user_activity  to authenticated;  -- RLS 정책(is_admin)으로 관리자만 통과(쓰기는 RPC 전용)
 grant select                         on public.landing_events to authenticated;  -- RLS 정책(is_admin)으로 관리자만 통과(쓰기는 RPC 전용)
 grant select                         on public.referrals      to authenticated;  -- RLS 정책(관리자·당사자)으로만 통과(쓰기는 RPC 전용)
-grant all on public.profiles, public.user_app_state, public.payment_events, public.pending_license_grants, public.user_activity, public.landing_events, public.referrals to service_role;
+grant select, update                 on public.feedback       to authenticated;  -- RLS 정책(is_admin)으로 관리자만 통과(쓰기는 RPC 전용)
+grant all on public.profiles, public.user_app_state, public.payment_events, public.pending_license_grants, public.user_activity, public.landing_events, public.referrals, public.feedback to service_role;
 grant usage, select on sequence public.landing_events_id_seq to service_role;
 grant usage, select on sequence public.referrals_id_seq to service_role;
+grant usage, select on sequence public.feedback_id_seq to service_role;
 
 -- ----------------------------------------------------------------------------
 -- 6) 기존 auth.users 백필
