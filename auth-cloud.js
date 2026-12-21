@@ -40,6 +40,7 @@
   var SAVE_DEBOUNCE = 1000;     // 로컬 변경 → 클라우드 업서트 디바운스(ms)
   var RETRY_DELAY = 15000;      // 오프라인/실패 후 재시도 간격(ms)
   var PROFILE_POLL = 5 * 60 * 1000;
+  var ACTIVITY_GAP = 10 * 60 * 1000;   // 접속 기록 재전송 최소 간격(ms) — 서버 visit_count 증가 기준(10분)과 같다
 
   var LOCAL_PREFIX = 'dobae:';        // 앱 데이터 (동기화 대상)
   var META_PREFIX = 'dobae-cloud:';   // 클라우드 메타 (동기화 대상 아님)
@@ -184,12 +185,17 @@
     loading: false,
     loaded: false,
     members: [],
+    activity: {},             // user_id → { last_seen_at, visit_count } — 관리자 [회원 관리] 에서만 쓴다
+    sort: 'joined',           // joined(가입순) | recent(최근 접속순)
     filter: 'all',
     query: '',
     error: '',
     busyId: null,
     msg: null                 // { uid, kind, text }
   };
+
+  // 접속 기록 전송 상태 (관리자 표시용 기록은 일반 회원 화면·상태에 절대 쓰지 않는다)
+  var activity = { lastSentAt: 0 };
 
   // DOM 참조
   var gateEl = null, gateBody = null, bannerEl = null, accountEl = null, adminEls = {};
@@ -456,6 +462,9 @@
       '.adm-search { margin-bottom: 8px; }',
       '.adm-filters { margin-bottom: 4px; }',
       '.adm-filters .chip { min-height: 40px; font-size: 13.5px; padding: 0 13px; }',
+      '.adm-sorts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 2px; }',
+      '.adm-sorts-label { font-size: 12px; font-weight: 600; color: var(--faint); }',
+      '.adm-sorts .chip { min-height: 34px; padding: 0 12px; font-size: 12.5px; }',
       '.adm-msg { margin: 8px 0 0; }',
       '.adm-card { margin-top: 10px; padding: 14px; border-radius: 18px; background: var(--card); }',
       '.adm-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }',
@@ -469,6 +478,8 @@
       '.adm-line { margin-top: 4px; font-size: 13px; line-height: 1.45; }',
       '.adm-k { display: inline-block; min-width: 48px; margin-right: 6px; color: var(--faint); }',
       '.adm-v { color: var(--text); word-break: break-all; }',
+      '.adm-k-act { min-width: 58px; }',
+      '.adm-none { color: var(--faint); }',
       '.adm-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }',
       '.adm-qbtn { min-height: 40px; padding: 0 12px; border: 0; border-radius: 11px; background: var(--fill); color: var(--text); font-size: 13px; font-weight: 600; white-space: nowrap; }',
       '.adm-qbtn.danger { color: var(--red); }',
@@ -870,6 +881,7 @@
     updateHeaderExtras();
     if (was !== 'app') startSync();
     else if (!sync.started) startSync();
+    recordMyActivity();
   }
 
   // ------------------------------------------------------------ 7. 인증 흐름
@@ -1065,6 +1077,7 @@
     closeAdmin();
     closeAccount();
     pauseSync();
+    activity.lastSentAt = 0;
     app.session = null;
     app.user = null;
     app.profile = null;
@@ -1495,6 +1508,22 @@
     }).catch(function () {});
   }
 
+  // 접속 기록 전송 — 관리자 [회원 관리] 에서만 보이는 최근 접속·접속 횟수를 위해
+  // 로그인 세션이 살아 있는 클라우드 모드에서만, 소리 없이 record_my_activity() 를 부른다.
+  // 실패해도(오프라인·권한·일시 오류) 아무 표시도 하지 않고 앱 사용을 막지 않는다.
+  // 미리보기(데모) 모드에서는 호출하지 않는다.
+  function recordMyActivity() {
+    if (app.mode !== 'cloud') return;
+    if (app.view !== 'app' || !app.session || !app.user || !app.client) return;
+    if ((Date.now() - activity.lastSentAt) < ACTIVITY_GAP) return;
+    activity.lastSentAt = Date.now();
+    try {
+      var p = app.client.rpc('record_my_activity');
+      if (p && typeof p.then === 'function') p.then(function () {}, function () {});
+      else if (p && typeof p.catch === 'function') p.catch(function () {});
+    } catch (e) {}
+  }
+
   // ------------------------------------------------------------ 10. 내 계정 모달
   function openAccount() {
     if (app.view !== 'app' || !app.user) return;
@@ -1647,6 +1676,12 @@
     filters.setAttribute('aria-label', '회원 상태 필터');
     wrap.appendChild(filters);
 
+    var sorts = mk('div', 'adm-sorts');
+    sorts.id = 'admSorts';
+    sorts.setAttribute('role', 'group');
+    sorts.setAttribute('aria-label', '회원 정렬');
+    wrap.appendChild(sorts);
+
     var msg = mk('p', 'msg adm-msg', '');
     msg.id = 'admMsg';
     wrap.appendChild(msg);
@@ -1657,7 +1692,7 @@
 
     root.appendChild(wrap);
 
-    adminEls = { root: root, count: count, search: search, filters: filters, msg: msg, list: list };
+    adminEls = { root: root, count: count, search: search, filters: filters, sorts: sorts, msg: msg, list: list };
     return root;
   }
 
@@ -1675,12 +1710,33 @@
     if (!app.accountOpen && doc.body.classList) doc.body.classList.remove('dobae-modal-open');
   }
 
+  // user_activity 는 관리자만 SELECT 할 수 있다(RLS is_admin()).
+  // 조회가 안 되거나 실패해도(미리보기·일시 오류) 회원 목록은 그대로 보여 준다.
+  function fetchActivityMap() {
+    return Promise.resolve().then(function () {
+      return app.client.from('user_activity').select('user_id, last_seen_at, visit_count');
+    }).then(function (res) {
+      if (res && res.error) return {};
+      var map = {};
+      var rows = Array.isArray(res && res.data) ? res.data : [];
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        if (r && r.user_id) map[r.user_id] = r;
+      }
+      return map;
+    }).catch(function () { return {}; });
+  }
+
   function loadMembers(silent) {
     admin.loading = true;
     if (!silent) { admin.error = ''; renderAdmin(); }
-    Promise.resolve().then(function () {
+    var profilesP = Promise.resolve().then(function () {
       return app.client.from('profiles').select('*').order('created_at', { ascending: false });
-    }).then(function (res) {
+    });
+    var activityP = fetchActivityMap();
+    Promise.all([profilesP, activityP]).then(function (results) {
+      var res = results[0];
+      var activityMap = results[1];
       admin.loading = false;
       if (res && res.error) {
         admin.error = '회원 목록을 불러오지 못했어요. ' + translateAuthError(res.error);
@@ -1688,6 +1744,7 @@
         return;
       }
       admin.members = Array.isArray(res && res.data) ? res.data : [];
+      admin.activity = activityMap || {};
       admin.loaded = true;
       admin.error = '';
       renderAdmin();
@@ -1733,10 +1790,61 @@
     return true;
   }
 
+  // ---- 최근 접속 표시 (관리자 화면 전용) ----
+  function activityTime(uid) {
+    var a = admin.activity && admin.activity[uid];
+    if (!a || !a.last_seen_at) return 0;
+    var t = new Date(a.last_seen_at).getTime();
+    return isFinite(t) ? t : 0;
+  }
+
+  // UTC 시각을 한국 시간(KST, UTC+9) 'YYYY-MM-DD HH:MM' 으로 보여 준다(기기 시간대와 무관).
+  function fmtKstStamp(iso) {
+    var t = new Date(iso).getTime();
+    if (!isFinite(t)) return '';
+    var d = new Date(t + 9 * 60 * 60 * 1000);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()) +
+      ' ' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
+  }
+
+  function fmtRelativeKo(iso) {
+    var t = new Date(iso).getTime();
+    if (!isFinite(t)) return '';
+    var diff = Date.now() - t;
+    if (diff < 60 * 1000) return '방금 전';
+    var min = Math.floor(diff / (60 * 1000));
+    if (min < 60) return min + '분 전';
+    var hr = Math.floor(min / 60);
+    if (hr < 24) return hr + '시간 전';
+    var day = Math.floor(hr / 24);
+    if (day < 30) return day + '일 전';
+    var mon = Math.floor(day / 30);
+    if (mon < 12) return mon + '개월 전';
+    return Math.floor(day / 365) + '년 전';
+  }
+
+  function activityText(a) {
+    if (!a || !a.last_seen_at) return '';
+    var kst = fmtKstStamp(a.last_seen_at);
+    if (!kst) return '';
+    var n = Number(a.visit_count);
+    if (!isFinite(n) || n < 0) n = 0;
+    return fmtRelativeKo(a.last_seen_at) + ' · ' + kst + ' (접속 ' + n + '회)';
+  }
+
   function renderAdmin() {
     if (!adminEls.root) return;
     var counts = adminCounts();
-    adminEls.count.textContent = admin.loaded ? ('회원 ' + admin.members.length + '명') : '';
+    if (admin.loaded) {
+      var since7 = Date.now() - 7 * DAY;
+      var recent7 = 0;
+      for (var ak in admin.activity) {
+        if (hasOwn(admin.activity, ak) && activityTime(ak) >= since7) recent7++;
+      }
+      adminEls.count.textContent = '회원 ' + admin.members.length + '명 · 최근 7일 접속 ' + recent7 + '명';
+    } else {
+      adminEls.count.textContent = '';
+    }
 
     var chips = adminEls.filters;
     clearNode(chips);
@@ -1755,6 +1863,26 @@
         b.setAttribute('aria-pressed', admin.filter === d.key ? 'true' : 'false');
         chips.appendChild(b);
       })(defs[i]);
+    }
+
+    var sorts = adminEls.sorts;
+    if (sorts) {
+      clearNode(sorts);
+      sorts.appendChild(mk('span', 'adm-sorts-label', '정렬'));
+      var sdefs = [
+        { key: 'joined', label: '가입순' },
+        { key: 'recent', label: '최근 접속순' }
+      ];
+      for (var si = 0; si < sdefs.length; si++) {
+        (function (d) {
+          var sb = mkBtn(d.label, 'chip adm-sort', function () {
+            admin.sort = d.key;
+            renderAdmin();
+          }, { 'data-sort': d.key });
+          sb.setAttribute('aria-pressed', admin.sort === d.key ? 'true' : 'false');
+          sorts.appendChild(sb);
+        })(sdefs[si]);
+      }
     }
 
     adminEls.msg.textContent = admin.error || '';
@@ -1790,6 +1918,15 @@
       list.appendChild(mk('p', 'adm-empty', '조건에 맞는 회원이 없어요.'));
       return;
     }
+    if (admin.sort === 'recent') {
+      filtered.sort(function (a, b) {
+        var ta = activityTime(a.id), tb = activityTime(b.id);
+        if (ta === tb) return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+        if (ta === 0) return 1;    // 접속 기록이 없는 회원은 뒤로
+        if (tb === 0) return -1;
+        return tb - ta;
+      });
+    }
     for (var j = 0; j < filtered.length; j++) list.appendChild(buildMemberCard(filtered[j]));
   }
 
@@ -1818,6 +1955,13 @@
     card.appendChild(mkLine('이메일', m.email || '—'));
     card.appendChild(mkLine('연락처', m.phone || '—'));
     card.appendChild(mkLine('가입일', fmtDate(m.created_at) || '—'));
+    // 최근 접속 — 관리자 전용(user_activity 는 관리자만 SELECT 가능). 일반 회원 화면에는 두지 않는다.
+    var act = admin.activity ? admin.activity[m.id] : null;
+    var actText = activityText(act);
+    var actLine = mk('div', 'adm-line');
+    actLine.appendChild(mk('span', 'adm-k adm-k-act', '최근 접속'));
+    actLine.appendChild(actText ? mk('span', 'adm-v', actText) : mk('span', 'adm-v adm-none', '접속 기록 없음'));
+    card.appendChild(actLine);
     var expText = m.expires_at ? (fmtDate(m.expires_at) + (info.label === '만료' ? ' (만료됨)' : '')) : '평생';
     card.appendChild(mkLine('만료일', expText));
 
@@ -1998,7 +2142,7 @@
     }
 
     function freshDb() {
-      var db = { users: {}, profiles: {}, states: {} };
+      var db = { users: {}, profiles: {}, states: {}, activity: {} };
       seedAccount(db, '11111111-1111-4111-8111-111111111111', 'admin@demo.local', '관리자', 'admin', 'active', null, 50 * DAY);
       seedAccount(db, '22222222-2222-4222-8222-222222222222', 'active@demo.local', '도배공', 'user', 'active', 30 * DAY, 40 * DAY);
       seedAccount(db, '33333333-3333-4333-8333-333333333333', 'pending@demo.local', '승인대기', 'user', 'pending', null, 3 * DAY);
@@ -2012,7 +2156,10 @@
       if (raw) {
         try {
           var d = JSON.parse(raw);
-          if (d && d.users && d.profiles && d.states) return d;
+          if (d && d.users && d.profiles && d.states) {
+            if (!d.activity) d.activity = {};
+            return d;
+          }
         } catch (e) {}
       }
       return freshDb();
@@ -2134,6 +2281,18 @@
         }
       }
 
+      if (q.table === 'user_activity') {
+        // 실서버와 같은 규칙: SELECT 는 관리자만, 그 외에는 아무것도 할 수 없다(RPC 전용).
+        if (q.action === 'select') {
+          if (!me) return { data: null, error: { message: 'not authenticated', code: 'PGRST301', status: 401 } };
+          if (!isAdminNow) return { data: [], error: null };
+          var arows = [];
+          for (var auid in db.activity) if (hasOwn(db.activity, auid)) arows.push(db.activity[auid]);
+          arows = arows.filter(function (r) { return matchesFilters(r, q.filters); });
+          return { data: cloneJson(arows), error: null };
+        }
+      }
+
       return { data: null, error: { message: 'mock: 지원하지 않는 요청 ' + q.table + '/' + q.action, status: 400 } };
     }
 
@@ -2226,6 +2385,12 @@
     if (typeof win.addEventListener === 'function') {
       win.addEventListener('online', onOnline);
       win.addEventListener('offline', onOffline);
+    }
+    if (doc && typeof doc.addEventListener === 'function') {
+      // 탭이 다시 보이게 되면 마지막 전송에서 10분 이상 지났을 때만 다시 기록한다.
+      doc.addEventListener('visibilitychange', function () {
+        if (doc.visibilityState === 'visible') recordMyActivity();
+      });
     }
     if (typeof setInterval === 'function') {
       setInterval(function () {
@@ -2320,8 +2485,10 @@
           loading: admin.loading,
           loaded: admin.loaded,
           filter: admin.filter,
+          sort: admin.sort,
           query: admin.query,
           count: admin.members.length,
+          activityCount: (function () { var n = 0; for (var k in admin.activity) if (hasOwn(admin.activity, k)) n++; return n; })(),
           busyId: admin.busyId,
           error: admin.error
         }

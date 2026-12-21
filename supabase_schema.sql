@@ -14,6 +14,7 @@
 --   - RLS 정책                : 본인/관리자 접근 제어
 --   - public.payment_events   : 그로블(groble.im) 웹훅 결제 이벤트 기록(멱등·감사 로그, service_role·관리자 SELECT 전용)
 --   - public.pending_license_grants : 가입 전 결제한 이메일의 사전 지급 예약(가입 시 365일 자동 지급, service_role 전용)
+--   - public.user_activity    : 회원별 최근 접속 시각·접속 횟수(관리자 SELECT 전용, 갱신은 RPC record_my_activity() 로만)
 -- ============================================================================
 
 create extension if not exists pgcrypto;
@@ -111,6 +112,26 @@ comment on column public.pending_license_grants.revoked_at is '환불(payment.re
 create index if not exists pending_license_grants_email_idx on public.pending_license_grants (lower(btrim(email)));
 
 -- ----------------------------------------------------------------------------
+-- 1-5) 회원 접속 기록 (user_activity)
+--   · 관리자 [회원 관리] 화면에서만 보는 '최근 접속 시각'과 '접속 횟수'다.
+--   · 일반 회원은 본인 행도 SELECT 할 수 없다(정책은 is_admin() 만 허용).
+--   · INSERT/UPDATE/DELETE 정책 없음 — 쓰기는 SECURITY DEFINER RPC record_my_activity() 가 본인 행만 한다.
+-- ----------------------------------------------------------------------------
+
+create table if not exists public.user_activity (
+  user_id      uuid primary key references auth.users(id) on delete cascade,
+  last_seen_at timestamptz,
+  visit_count  integer not null default 0,
+  updated_at   timestamptz not null default now()
+);
+
+comment on table  public.user_activity is '회원별 최근 접속 시각·접속 횟수(관리자 전용). SELECT 는 is_admin() 만 허용하고, 쓰기는 SECURITY DEFINER RPC record_my_activity() 가 본인 행만 갱신한다. 일반 회원 화면에는 표시하지 않는다.';
+comment on column public.user_activity.last_seen_at is '마지막으로 앱에 접속한 시각. record_my_activity() 를 부를 때마다 갱신된다.';
+comment on column public.user_activity.visit_count is '접속 횟수. 마지막 접속 뒤 10분 이상 지나 다시 기록했을 때만 1씩 증가한다(첫 기록은 1).';
+
+create index if not exists user_activity_last_seen_at_idx on public.user_activity (last_seen_at desc);
+
+-- ----------------------------------------------------------------------------
 -- 2) 헬퍼 함수 (SECURITY DEFINER + 고정 search_path)
 --    RLS 정책 안에서 profiles 를 다시 조회해야 하므로 SECURITY DEFINER 로 두어
 --    RLS 재귀를 피한다. search_path 를 public 으로 고정해 함수 하이재킹을 막는다.
@@ -152,6 +173,43 @@ revoke all on function public.is_admin()       from public;
 revoke all on function public.is_active_user() from public;
 grant execute on function public.is_admin()       to authenticated, service_role;
 grant execute on function public.is_active_user() to authenticated, service_role;
+
+-- 2-1) 접속 기록 RPC — 로그인한 회원이 자기 접속 기록만 갱신한다.
+--      · auth.uid() 가 null(anon 등)이면 아무것도 하지 않고 종료한다.
+--      · SECURITY DEFINER + search_path = '' 로 고정해 search_path 하이재킹을 막는다.
+--      · 최초 행이면 last_seen_at = now(), visit_count = 1, updated_at = now().
+--      · 기존 행이면 last_seen_at·updated_at 은 매 호출 갱신하고, visit_count 는
+--        마지막 접속이 10분 이상 지났을 때만 1 올린다.
+--      · public.profiles 등 다른 테이블은 건드리지 않는다.
+create or replace function public.record_my_activity()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then
+    return;
+  end if;
+
+  insert into public.user_activity as ua (user_id, last_seen_at, visit_count, updated_at)
+  values (v_uid, now(), 1, now())
+  on conflict (user_id) do update
+     set visit_count = case
+           when ua.last_seen_at is null or ua.last_seen_at < now() - interval '10 minutes'
+             then ua.visit_count + 1
+           else ua.visit_count
+         end,
+         last_seen_at = now(),
+         updated_at   = now();
+end;
+$$;
+
+revoke all on function public.record_my_activity() from public;
+revoke all on function public.record_my_activity() from anon;
+grant execute on function public.record_my_activity() to authenticated, service_role;
 
 -- ----------------------------------------------------------------------------
 -- 3) 트리거 함수
@@ -289,6 +347,11 @@ create trigger user_app_state_touch_updated_at
   before update on public.user_app_state
   for each row execute function public.touch_updated_at();
 
+drop trigger if exists user_activity_touch_updated_at on public.user_activity;
+create trigger user_activity_touch_updated_at
+  before update on public.user_activity
+  for each row execute function public.touch_updated_at();
+
 -- ----------------------------------------------------------------------------
 -- 4) RLS (Row Level Security)
 -- ----------------------------------------------------------------------------
@@ -297,6 +360,7 @@ alter table public.profiles              enable row level security;
 alter table public.user_app_state        enable row level security;
 alter table public.payment_events        enable row level security;
 alter table public.pending_license_grants enable row level security;
+alter table public.user_activity         enable row level security;
 
 -- 4-1) profiles -------------------------------------------------------------
 --  · SELECT : 본인 행 / 관리자는 전체
@@ -369,6 +433,17 @@ create policy payment_events_select_admin
 -- 4-4) pending_license_grants --------------------------------------------------
 --  · 정책 없음 — service_role 전용. handle_new_user()(SECURITY DEFINER)가 가입 시 조회·갱신한다.
 
+-- 4-5) user_activity ----------------------------------------------------------
+--  · SELECT : 관리자(is_admin())만. 일반 회원은 본인 행도 조회할 수 없다.
+--  · INSERT/UPDATE/DELETE 정책 없음 — authenticated 는 직접 쓸 수 없고,
+--    접속 기록 갱신은 SECURITY DEFINER RPC record_my_activity() 로만 한다.
+
+drop policy if exists user_activity_select_admin on public.user_activity;
+create policy user_activity_select_admin
+  on public.user_activity for select
+  to authenticated
+  using (public.is_admin());
+
 -- ----------------------------------------------------------------------------
 -- 5) 권한 정리 (anon 은 아무것도 못 하게, authenticated 는 RLS 범위 안에서만)
 -- ----------------------------------------------------------------------------
@@ -377,13 +452,16 @@ revoke all on public.profiles              from anon;
 revoke all on public.user_app_state        from anon;
 revoke all on public.payment_events        from anon;
 revoke all on public.pending_license_grants from anon;
+revoke all on public.user_activity         from anon;
 revoke all on public.payment_events        from authenticated;
 revoke all on public.pending_license_grants from authenticated;
+revoke all on public.user_activity         from authenticated;
 
 grant select, update                 on public.profiles       to authenticated;
 grant select, insert, update         on public.user_app_state to authenticated;
 grant select                         on public.payment_events to authenticated;  -- RLS 정책(is_admin)으로 관리자만 통과
-grant all on public.profiles, public.user_app_state, public.payment_events, public.pending_license_grants to service_role;
+grant select                         on public.user_activity  to authenticated;  -- RLS 정책(is_admin)으로 관리자만 통과(쓰기는 RPC 전용)
+grant all on public.profiles, public.user_app_state, public.payment_events, public.pending_license_grants, public.user_activity to service_role;
 
 -- ----------------------------------------------------------------------------
 -- 6) 기존 auth.users 백필
@@ -399,6 +477,15 @@ select u.id,
        coalesce(left(btrim(coalesce(u.raw_user_meta_data ->> 'phone', '')), 30), '')
   from auth.users u
 on conflict (id) do nothing;
+
+-- 6-1) 기존 회원 1회 접속 기록 백필
+--      · auth.users.last_sign_in_at 이 있는 회원만, 이미 기록(row)이 있으면 건드리지 않는다.
+--      · 기존 profiles·user_app_state 데이터는 바꾸지 않는다.
+insert into public.user_activity (user_id, last_seen_at, visit_count, updated_at)
+select u.id, u.last_sign_in_at, 1, now()
+  from auth.users u
+ where u.last_sign_in_at is not null
+on conflict (user_id) do nothing;
 
 -- ============================================================================
 -- 초기 관리자 지정 (가입 후 1회, SQL Editor 에서 실행)
