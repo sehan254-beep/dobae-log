@@ -829,6 +829,7 @@ input { font: inherit; }
 }
 .scrim.open { opacity: 1; pointer-events: auto; }
 body.sheet-open { overflow: hidden; }
+body.payslip-open { overflow: hidden; }
 
 /* fields */
 .field { min-width: 0; }
@@ -1184,6 +1185,26 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   font-weight: 800;
   box-shadow: inset 0 0 0 1px var(--line);
   white-space: nowrap;
+}
+.staff-payslip-btn {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 14px;
+  background: #FFF6E5;
+  color: #92400E;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  box-shadow: inset 0 0 0 1px #F3D9A4;
+}
+@media (prefers-color-scheme: dark) {
+  .staff-payslip-btn { background: #2A2418; color: #FCD34D; box-shadow: inset 0 0 0 1px #4A3A1C; }
 }
 .wage-hist {
   display: flex;
@@ -1621,6 +1642,226 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   .panel.has-site { display: block; }
   .scrim { display: none; }
   body.sheet-open { overflow: auto; }
+}
+
+/* 급여명세서 모달 (직원 탭) — 따뜻한 영수증/카드 스타일 */
+.payslip-backdrop {
+  --ps-paper: #FFFBF3;
+  --ps-ink: #2B1F12;
+  --ps-quiet: #8A7458;
+  --ps-line: #EADCC4;
+  --ps-fill: #FBF3E3;
+  --ps-chip: #F3E6CF;
+  --ps-accent: #B45309;
+  --ps-accent-strong: #92400E;
+  --ps-accent-soft: #FDEBCB;
+  --ps-on-accent: #FFFFFF;
+  position: fixed;
+  inset: 0;
+  z-index: 125;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  background: rgb(20 14 4 / .5);
+}
+@media (prefers-color-scheme: dark) {
+  .payslip-backdrop {
+    --ps-paper: #1E1A14;
+    --ps-ink: #F7EFE1;
+    --ps-quiet: #B7A68B;
+    --ps-line: #3D3426;
+    --ps-fill: #29231A;
+    --ps-chip: #2D261B;
+    --ps-accent: #FBBF24;
+    --ps-accent-strong: #FCD34D;
+    --ps-accent-soft: #3B2E12;
+    --ps-on-accent: #1C1508;
+    background: rgb(0 0 0 / .62);
+  }
+}
+.payslip-sheet {
+  width: 100%;
+  max-width: 430px;
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 16px 16px;
+  border-radius: 24px;
+  background: var(--ps-paper);
+  color: var(--ps-ink);
+  box-shadow: 0 18px 48px rgb(0 0 0 / .32), inset 0 0 0 1px rgb(180 83 9 / .10);
+  outline: none;
+  animation: payslipIn 200ms ease-out;
+}
+@keyframes payslipIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.payslip-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.payslip-head-txt { min-width: 0; }
+.payslip-site {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ps-accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.payslip-title {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+  word-break: keep-all;
+}
+.payslip-close {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ps-chip);
+  color: var(--ps-ink);
+}
+.payslip-close .glyph { width: 20px; height: 20px; }
+.payslip-periods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
+.payslip-period {
+  min-height: 46px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ps-chip);
+  color: var(--ps-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.payslip-period[aria-pressed="true"] { background: var(--ps-accent); color: var(--ps-on-accent); font-weight: 800; }
+.payslip-summary {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--ps-fill);
+  box-shadow: inset 0 0 0 1px var(--ps-line);
+}
+.payslip-sum-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.payslip-k { display: block; font-size: 12.5px; font-weight: 700; color: var(--ps-quiet); }
+.payslip-v {
+  display: block;
+  margin-top: 2px;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.payslip-total-line {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--ps-line);
+}
+.payslip-total-label { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.payslip-total-k { font-size: 13.5px; font-weight: 800; color: var(--ps-ink); }
+.payslip-eq { font-size: 11.5px; font-weight: 700; color: var(--ps-quiet); }
+.payslip-total {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--ps-accent-strong);
+  white-space: nowrap;
+}
+.payslip-list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 0 6px;
+}
+.payslip-list-title { font-size: 13px; font-weight: 800; color: var(--ps-ink); }
+.payslip-list-count { font-size: 12px; font-weight: 700; color: var(--ps-quiet); }
+.payslip-cols, .payslip-row {
+  display: grid;
+  grid-template-columns: 68px 42px minmax(0, 1fr) 94px;
+  gap: 4px;
+  align-items: center;
+}
+.payslip-cols {
+  padding: 4px 6px 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ps-quiet);
+}
+.payslip-cols span:nth-child(2) { text-align: center; }
+.payslip-cols span:nth-child(3), .payslip-cols span:nth-child(4) { text-align: right; }
+.payslip-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
+.payslip-row { padding: 8px 6px; border-bottom: 1px dashed var(--ps-line); }
+.payslip-row:last-child { border-bottom: 0; }
+.payslip-date { font-size: 13px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }
+.payslip-gongsu {
+  justify-self: center;
+  min-width: 38px;
+  padding: 3px 2px;
+  border-radius: 999px;
+  background: var(--ps-accent-soft);
+  color: var(--ps-accent-strong);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
+}
+.payslip-wage {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ps-quiet);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.payslip-amt { font-size: 13.5px; font-weight: 800; text-align: right; white-space: nowrap; }
+.payslip-empty {
+  margin: 8px 0 0;
+  padding: 18px 12px;
+  border-radius: 14px;
+  background: var(--ps-fill);
+  color: var(--ps-quiet);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: center;
+}
+.payslip-note { margin: 12px 2px 0; font-size: 11.5px; line-height: 1.5; color: var(--ps-quiet); word-break: keep-all; }
+.payslip-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.payslip-btn {
+  width: 100%;
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 15px;
+  font-size: 15px;
+  font-weight: 800;
+}
+.payslip-btn-copy { background: var(--ps-accent); color: var(--ps-on-accent); box-shadow: 0 6px 14px rgb(180 83 9 / .22); }
+.payslip-btn-share { background: var(--ps-chip); color: var(--ps-ink); box-shadow: inset 0 0 0 1px var(--ps-line); }
+@media (min-width: 880px) {
+  .payslip-backdrop { align-items: center; }
 }
 
 /* 공유 토스트 */
@@ -2353,6 +2594,57 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         <button type="button" class="btn-sub" id="btnCopyUrl" hidden title="이 페이지 주소 복사">주소 복사</button>
         <button type="button" class="btn-primary" id="btnInstallOk">확인</button>
       </div>
+    </div>
+  </div>
+</div>
+<!-- 급여명세서 모달 (직원 탭) -->
+<div class="payslip-backdrop" id="payslipModal" hidden role="dialog" aria-modal="true" aria-labelledby="payslipTitle">
+  <div class="payslip-sheet" id="payslipSheet" tabindex="-1">
+    <div class="payslip-head">
+      <div class="payslip-head-txt">
+        <span class="payslip-site" id="payslipSite"></span>
+        <h2 class="payslip-title" id="payslipTitle">급여명세서</h2>
+      </div>
+      <button type="button" class="payslip-close" id="btnPayslipClose" aria-label="급여명세서 닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <div class="payslip-periods" id="payslipPeriods" role="group" aria-label="기간 선택">
+      <button type="button" class="payslip-period" data-period="all" aria-pressed="true">전체</button>
+      <button type="button" class="payslip-period" data-period="month" aria-pressed="false">이번 달</button>
+      <button type="button" class="payslip-period" data-period="prev" aria-pressed="false">지난 달</button>
+    </div>
+    <div class="payslip-summary" aria-live="polite">
+      <div class="payslip-sum-grid">
+        <div>
+          <span class="payslip-k">총 출근</span>
+          <span class="payslip-v" id="payslipDays">0일</span>
+        </div>
+        <div>
+          <span class="payslip-k">총 공수</span>
+          <span class="payslip-v" id="payslipGongsu">0공</span>
+        </div>
+      </div>
+      <div class="payslip-total-line">
+        <div class="payslip-total-label">
+          <span class="payslip-total-k">총 급여</span>
+          <span class="payslip-eq">= 지급 예정액</span>
+        </div>
+        <span class="payslip-total" id="payslipTotal">0원</span>
+      </div>
+    </div>
+    <div class="payslip-list-head">
+      <span class="payslip-list-title">날짜별 출근 내역</span>
+      <span class="payslip-list-count" id="payslipCount">0일</span>
+    </div>
+    <div class="payslip-cols" aria-hidden="true">
+      <span>날짜</span><span>공수</span><span>일당</span><span>소계</span>
+    </div>
+    <div class="payslip-list" id="payslipList"></div>
+    <p class="payslip-note">※ 현장 기록 기반 정산 참고표입니다. 세무 신고·원천징수는 별도입니다.</p>
+    <div class="payslip-actions">
+      <button type="button" class="payslip-btn payslip-btn-copy" id="btnPayslipCopy">📋 카톡용 텍스트 복사</button>
+      <button type="button" class="payslip-btn payslip-btn-share" id="btnPayslipShare">📤 카톡·문자로 공유</button>
     </div>
   </div>
 </div>
@@ -3491,7 +3783,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     pendingStaffDelete: null,
     staffWageEdit: null,
     dayWageEditSid: null,
-    pendingRestore: null
+    pendingRestore: null,
+    payslip: null
   };
 
   function $(id) { return document.getElementById(id); }
@@ -5104,6 +5397,14 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
           row.appendChild(histRow);
         }
 
+        var psBtn = document.createElement('button');
+        psBtn.type = 'button';
+        psBtn.className = 'staff-payslip-btn';
+        psBtn.setAttribute('data-sid', st.id);
+        psBtn.setAttribute('aria-label', (st.name || '직원') + ' 급여명세서 보기');
+        psBtn.textContent = '📄 급여명세서 보기';
+        row.appendChild(psBtn);
+
         if (state.staffWageEdit && state.staffWageEdit.sid === st.id) {
           var ed = state.staffWageEdit;
           var editor = document.createElement('div');
@@ -5363,6 +5664,212 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     total.appendChild(tk);
     total.appendChild(tv);
     wrap.appendChild(total);
+  }
+
+  // ---- 급여명세서 (직원별 정산 참고표) ----
+  var PAYSLIP_PERIODS = { all: '전체', month: '이번 달', prev: '지난 달' };
+
+  function payslipPeriodLabel(period) {
+    return PAYSLIP_PERIODS[period] || PAYSLIP_PERIODS.all;
+  }
+
+  function payslipMonthRange(period) {
+    if (period !== 'month' && period !== 'prev') return null;
+    var now = new Date();
+    var y = now.getFullYear();
+    var m = now.getMonth() + 1;
+    if (period === 'prev') {
+      m -= 1;
+      if (m < 1) { m = 12; y -= 1; }
+    }
+    return { y: y, m: m };
+  }
+
+  function payslipDateInPeriod(date, period) {
+    if (!isValidDate(date)) return false;
+    var r = payslipMonthRange(period);
+    if (!r) return true;
+    var p = dateParts(date);
+    return p.y === r.y && p.m === r.m;
+  }
+
+  function fmtPayslipDate(date) {
+    if (!isValidDate(date)) return '';
+    var p = dateParts(date);
+    var wd = WEEKDAYS[new Date(p.y, p.m - 1, p.d).getDay()];
+    return pad2(p.m) + '/' + pad2(p.d) + '(' + wd + ')';
+  }
+
+  // 직원 1명의 기간별 급여명세서 데이터.
+  //  · 저장된 출근 공수(rec.att[sid])와 그 날 실제 일당(getStaffWage: 이날만 변경 → 일당 변경 이력 → 기본 일당)만으로 계산한다.
+  //  · 개인별 가불·중간정산 필드는 저장 구조에 없으므로 차감 없이 '총 급여 = 지급 예정액'으로 보여 준다.
+  function buildPayslip(site, st, period) {
+    var rows = [];
+    var gongsu = 0;
+    var total = 0;
+    for (var d in site.daily) {
+      if (!Object.prototype.hasOwnProperty.call(site.daily, d)) continue;
+      if (!payslipDateInPeriod(d, period)) continue;
+      var rec = site.daily[d];
+      if (!rec || !rec.att) continue;
+      var g = Number(rec.att[st.id]) || 0;
+      if (!(g > 0)) continue;
+      g = round2(g);
+      var wage = getStaffWage(site, st, d);
+      var amount = Math.round(wage * g);
+      rows.push({ date: d, gongsu: g, wage: wage, amount: amount });
+      gongsu = round2(gongsu + g);
+      total += amount;
+    }
+    rows.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    return { rows: rows, days: rows.length, gongsu: gongsu, total: total };
+  }
+
+  function buildPayslipText(site, st, period, data) {
+    var name = (st && st.name) ? st.name : '이름 없는 직원';
+    var lines = [];
+    lines.push('[' + displayName(site) + '] ' + name + '님 급여명세서 (' + payslipPeriodLabel(period) + ')');
+    lines.push('─────────────');
+    lines.push('총 출근: ' + data.days + '일 / ' + fmtGongsu(data.gongsu) + '공');
+    lines.push('총 금액: ' + fmtWon(data.total));
+    lines.push('─────────────');
+    if (data.rows.length) {
+      for (var i = 0; i < data.rows.length; i++) {
+        var r = data.rows[i];
+        var line = fmtPayslipDate(r.date) + ' ' + fmtGongsu(r.gongsu) + '공 · ' + fmtWon(r.amount);
+        if (r.gongsu !== 1) line += ' (일당 ' + fmtWon(r.wage) + ')';
+        lines.push(line);
+      }
+    } else {
+      lines.push('출근 기록이 없어요.');
+    }
+    lines.push('─────────────');
+    lines.push('※ 현장 기록 기반 정산 참고표입니다.');
+    return lines.join('\n');
+  }
+
+  function renderPayslip() {
+    var site = getActiveSite();
+    var ps = state.payslip;
+    if (!site || !ps) return;
+    var st = findStaff(site, ps.sid);
+    if (!st) { closePayslip(); return; }
+    var period = ps.period || 'all';
+    var data = buildPayslip(site, st, period);
+
+    $('payslipSite').textContent = displayName(site);
+    $('payslipTitle').textContent = (st.name || '이름 없는 직원') + '님 급여명세서';
+    var chips = $('payslipPeriods') ? $('payslipPeriods').querySelectorAll('.payslip-period') : [];
+    for (var c = 0; c < chips.length; c++) {
+      chips[c].setAttribute('aria-pressed', chips[c].getAttribute('data-period') === period ? 'true' : 'false');
+    }
+    $('payslipDays').textContent = data.days + '일';
+    $('payslipGongsu').textContent = fmtGongsu(data.gongsu) + '공';
+    $('payslipTotal').textContent = fmtWon(data.total);
+    $('payslipCount').textContent = data.days + '일';
+
+    var list = $('payslipList');
+    list.textContent = '';
+    if (!data.rows.length) {
+      var em = document.createElement('p');
+      em.className = 'payslip-empty';
+      em.textContent = payslipPeriodLabel(period) + '에는 출근 기록이 없어요.';
+      list.appendChild(em);
+      return;
+    }
+    for (var i = 0; i < data.rows.length; i++) {
+      var r = data.rows[i];
+      var row = document.createElement('div');
+      row.className = 'payslip-row';
+      var dateEl = document.createElement('span');
+      dateEl.className = 'payslip-date';
+      dateEl.textContent = fmtPayslipDate(r.date);
+      var gEl = document.createElement('span');
+      gEl.className = 'payslip-gongsu';
+      gEl.textContent = fmtGongsu(r.gongsu) + '공';
+      var wEl = document.createElement('span');
+      wEl.className = 'payslip-wage';
+      wEl.textContent = fmtWon(r.wage);
+      var aEl = document.createElement('span');
+      aEl.className = 'payslip-amt';
+      aEl.textContent = fmtWon(r.amount);
+      row.appendChild(dateEl);
+      row.appendChild(gEl);
+      row.appendChild(wEl);
+      row.appendChild(aEl);
+      list.appendChild(row);
+    }
+  }
+
+  function openPayslip(sid) {
+    var site = getActiveSite();
+    if (!site || !findStaff(site, sid)) return;
+    state.payslip = { sid: sid, period: 'all' };
+    renderPayslip();
+    var modal = $('payslipModal');
+    if (modal) modal.hidden = false;
+    if (document.body && document.body.classList) document.body.classList.add('payslip-open');
+    var sheet = $('payslipSheet');
+    if (sheet) focusEl(sheet);
+  }
+
+  function closePayslip() {
+    state.payslip = null;
+    var modal = $('payslipModal');
+    if (modal) modal.hidden = true;
+    if (document.body && document.body.classList) document.body.classList.remove('payslip-open');
+  }
+
+  function payslipCurrentText() {
+    var site = getActiveSite();
+    var ps = state.payslip;
+    if (!site || !ps) return '';
+    var st = findStaff(site, ps.sid);
+    if (!st) return '';
+    var period = ps.period || 'all';
+    return buildPayslipText(site, st, period, buildPayslip(site, st, period));
+  }
+
+  function copyPayslipText() {
+    var text = payslipCurrentText();
+    if (!text) return;
+    function done() { showToast('명세서를 복사했어요! 카톡에 붙여 넣으세요'); }
+    function fallback() {
+      if (copyTextFallback(text)) done();
+      else showToast('복사에 실패했어요. 텍스트를 길게 눌러 복사해 주세요.');
+    }
+    if (typeof navigator !== 'undefined' && navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        var cp = navigator.clipboard.writeText(text);
+        if (cp && typeof cp.then === 'function') {
+          cp.then(done, fallback);
+          return;
+        }
+      } catch (e) {}
+    }
+    fallback();
+  }
+
+  function sharePayslipText() {
+    var text = payslipCurrentText();
+    if (!text) return;
+    var site = getActiveSite();
+    var st = (site && state.payslip) ? findStaff(site, state.payslip.sid) : null;
+    var title = (site ? displayName(site) : '') + ' ' + ((st && st.name) ? st.name : '') + '님 급여명세서';
+    function fallback() { copyPayslipText(); }
+    if (typeof navigator !== 'undefined' && navigator && typeof navigator.share === 'function') {
+      try {
+        var p = navigator.share({ title: title, text: text });
+        if (p && typeof p.then === 'function') {
+          p.then(function () {}, function (err) {
+            if (err && err.name === 'AbortError') return;
+            fallback();
+          });
+        }
+        return;
+      } catch (e) {}
+    }
+    fallback();
   }
 
   // ---- daily record ----
@@ -5974,6 +6481,9 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       if (s2) renderAttList(s2);
     } else if (t === 'settle') {
       if (s2) { updateSettleSummary(s2); renderStaffSummary(s2); }
+    } else if (t === 'staff') {
+      // 매일 탭에서 공수·일당을 바꾼 뒤 직원 탭으로 오면 카드의 누적 공수·급여가 최신으로 보이게 다시 그린다.
+      if (s2) renderStaffList(s2);
     }
   }
 
@@ -6593,6 +7103,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   }
 
   function closePanel() {
+    if (state.payslip) closePayslip();
     state.activeSiteId = null;
     state.newSite = null;
     state.pendingStaffDelete = null;
@@ -6625,6 +7136,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       contractManual: false,
       memo: ''
     };
+    if (state.payslip) closePayslip();
     state.activeSiteId = null;
     state.pendingStaffDelete = null;
     state.staffWageEdit = null;
@@ -6635,6 +7147,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   function openSite(id) {
     var s = state.sites[id];
     if (!s) return;
+    if (state.payslip) closePayslip();
     state.activeSiteId = id;
     state.newSite = null;
     state.pendingStaffDelete = null;
@@ -7059,7 +7572,9 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   $('btnClosePanel').addEventListener('click', function () { closePanel(); });
   $('scrim').addEventListener('click', function () { closePanel(); });
   document.addEventListener('keydown', function (ev) {
-    if (ev && ev.key === 'Escape' && (state.activeSiteId || state.newSite)) closePanel();
+    if (!ev || ev.key !== 'Escape') return;
+    if (state.payslip) { closePayslip(); return; }
+    if (state.activeSiteId || state.newSite) closePanel();
   });
 
   // tabs
@@ -7242,6 +7757,12 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     if (!t || !t.closest) return;
     var site = getActiveSite();
     if (!site) return;
+    var psBtn = t.closest('.staff-payslip-btn');
+    if (psBtn) {
+      var psSid = psBtn.getAttribute('data-sid');
+      if (findStaff(site, psSid)) openPayslip(psSid);
+      return;
+    }
     var chgBtn = t.closest('.staff-wage-btn');
     if (chgBtn) {
       var chgSid = chgBtn.getAttribute('data-sid');
@@ -7295,6 +7816,27 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       renderStaffList(site);
     }
   });
+
+  // ---- 급여명세서 모달 ----
+  if ($('payslipModal')) {
+    $('payslipModal').addEventListener('click', function (ev) {
+      if (ev && ev.target === $('payslipModal')) closePayslip();
+    });
+  }
+  if ($('btnPayslipClose')) $('btnPayslipClose').addEventListener('click', closePayslip);
+  if ($('payslipPeriods')) {
+    $('payslipPeriods').addEventListener('click', function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest('.payslip-period') : null;
+      if (!btn) return;
+      var p = btn.getAttribute('data-period');
+      if (p !== 'all' && p !== 'month' && p !== 'prev') return;
+      if (!state.payslip) return;
+      state.payslip.period = p;
+      renderPayslip();
+    });
+  }
+  if ($('btnPayslipCopy')) $('btnPayslipCopy').addEventListener('click', copyPayslipText);
+  if ($('btnPayslipShare')) $('btnPayslipShare').addEventListener('click', sharePayslipText);
 
   // interim settlements
   $('btnAddSettle').addEventListener('click', onAddSettle);
@@ -7733,6 +8275,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   //  auth-cloud.js 가 서버 데이터를 localStorage 에 반영한 뒤 이 함수로 화면을 다시 그린다.
   window.DobaeApp = {
     reloadFromStorage: function () {
+      if (state.payslip) closePayslip();
       state.sites = loadSites();
       state.presets = loadPresets();
       state.lastRates = loadLastRates();
