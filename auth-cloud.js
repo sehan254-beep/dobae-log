@@ -129,6 +129,63 @@
       }
     } catch (e) {}
   }
+
+  // 통계 제외 플래그 (localStorage 'dobae_exclude_stats' === '1')
+  //  · 관리자(여준모님) 기기 자동 설정 · ?notrack=1 즉시 제외 · ?notrack=0 해제.
+  //  · '1'이면 lpTrack(sendLandingEvent) 이 record_landing_event RPC 를 전혀 부르지 않는다.
+  var EXCLUDE_STATS_KEY = 'dobae_exclude_stats';
+  var excludeStatsMem = null;   // localStorage 를 못 쓰는 환경(차단·시크릿)에서만 쓰는 임시 값
+  function statsExcluded() {
+    var v = lsGet(EXCLUDE_STATS_KEY);
+    if (v !== null) return v === '1';
+    return excludeStatsMem === '1';
+  }
+  function setExcludeStats(on) {
+    if (on) {
+      excludeStatsMem = '1';
+      lsSet(EXCLUDE_STATS_KEY, '1');
+    } else {
+      excludeStatsMem = null;
+      lsRemove(EXCLUDE_STATS_KEY);
+    }
+  }
+  // 주소에 ?notrack=1 / ?notrack=0 이 있으면 플래그를 바꾸고, 주소창에서는 notrack 파라미터만 지운다.
+  // 다른 파라미터(ref·utm 등)는 원형 그대로 남겨 둔다.
+  function captureNotrackFromUrl() {
+    var search = (win.location && win.location.search) ? String(win.location.search) : '';
+    if (!search) return;
+    var s = search.charAt(0) === '?' ? search.slice(1) : search;
+    var parts = s.split('&');
+    var found = false;
+    var value = '';
+    var keep = [];
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i];
+      if (!part) continue;
+      var eq = part.indexOf('=');
+      var rawKey = eq === -1 ? part : part.slice(0, eq);
+      var key = rawKey;
+      try { key = decodeURIComponent(rawKey.replace(/\+/g, ' ')); } catch (e) {}
+      if (key === 'notrack') {
+        found = true;
+        var rawVal = eq === -1 ? '' : part.slice(eq + 1);
+        try { value = decodeURIComponent(rawVal.replace(/\+/g, ' ')); } catch (e) { value = rawVal; }
+        continue;
+      }
+      keep.push(part);
+    }
+    if (!found) return;
+    var v = trim(value).toLowerCase();
+    if (v === '1') setExcludeStats(true);
+    else if (v === '0') setExcludeStats(false);
+    try {
+      if (win.history && typeof win.history.replaceState === 'function') {
+        var u = new win.URL(win.location.href);
+        var qs = keep.length ? ('?' + keep.join('&')) : '';
+        win.history.replaceState(null, '', (u.pathname || '') + qs + (u.hash || ''));
+      }
+    } catch (e) {}
+  }
   function isInDoc(n) {
     if (!n) return false;
     if (typeof n.isConnected === 'boolean') return n.isConnected;
@@ -836,6 +893,10 @@
       '.adm-refs b { color: var(--text); font-weight: 700; }',
       '.adm-refs-label { font-weight: 700; color: var(--faint); margin-right: 6px; }',
       '.adm-stats-note { margin: 6px 0 0; font-size: 11.5px; color: var(--faint); }',
+      '.adm-notrack { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; color: var(--quiet); }',
+      '.adm-notrack-label { font-weight: 700; }',
+      '.adm-notrack-btn { min-height: 32px; min-width: 54px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--fill); color: var(--quiet); font-size: 12px; font-weight: 800; letter-spacing: .02em; }',
+      '.adm-notrack-btn.on { background: var(--key); color: var(--on-key); }',
 
       /* 관리자 — 받은 건의 카드 (관리자 화면 전용) */
       '.adm-fb { margin: 2px 0 12px; padding: 14px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }',
@@ -2138,6 +2199,8 @@
   function applyProfile(profile) {
     app.profile = profile;
     writeCachedProfile(profile);
+    // 관리자(여준모님) 계정으로 로그인하면 이 기기는 방문 통계에서 자동 제외한다(로그아웃 후 온보딩 화면도 포함).
+    if (profile && profile.role === 'admin' && profile.status === 'active') setExcludeStats(true);
     var next = computeView(profile);
     if (next === 'app') {
       enterApp();
@@ -2885,9 +2948,11 @@
     } catch (e) { return null; }
   }
 
+  // sendLandingEvent — record_landing_event RPC 호출부
   function lpTrack(event) {
     try {
       if (LP_EVENT_NAMES.indexOf(event) === -1) return;
+      if (statsExcluded()) return;                   // 관리자 기기·?notrack=1 이면 RPC 를 전혀 부르지 않는다
       if (app.mode !== 'cloud') return;              // 미리보기(모의) 모드에서는 서버로 보내지 않는다
       if (app.session || app.user) return;           // 로그인·관리자 세션에서는 보내지 않는다
       if (!app.client || typeof app.client.rpc !== 'function') return;
@@ -3913,10 +3978,12 @@
 
     if (admin.statsLoading && !admin.stats) {
       box.appendChild(mk('p', 'adm-stats-msg', '방문 통계를 불러오는 중...'));
+      appendNotrackRow(box);
       return;
     }
     if (admin.statsError && !admin.stats) {
       box.appendChild(mk('p', 'adm-stats-msg err', admin.statsError));
+      appendNotrackRow(box);
       return;
     }
 
@@ -3980,6 +4047,24 @@
     }
     box.appendChild(refs);
     box.appendChild(mk('p', 'adm-stats-note', '개인정보 없이 익명 방문 숫자만 모은 통계예요. 같은 사람이 새로고침해도 24시간 안에는 한 번만 세요.'));
+    appendNotrackRow(box);
+  }
+
+  // 관리자 통계 카드 하단 — '이 기기 통계 제외: ON/OFF' 토글 (관리자 화면 전용)
+  function appendNotrackRow(box) {
+    if (!isAdminProfile()) return;   // 일반 회원 화면에는 토글 자체를 만들지 않는다
+    var on = statsExcluded();
+    var row = mk('div', 'adm-notrack');
+    row.appendChild(mk('span', 'adm-notrack-label', '이 기기 통계 제외:'));
+    var btn = mkBtn(on ? 'ON' : 'OFF', 'adm-notrack-btn' + (on ? ' on' : ''), function () {
+      var next = !statsExcluded();
+      setExcludeStats(next);
+      renderAdminStats();
+      showToast(next ? '이 기기 방문은 통계에서 제외돼요.' : '이 기기 방문도 통계에 포함돼요.');
+    }, { 'data-action': 'toggle-notrack', 'aria-pressed': on ? 'true' : 'false', 'aria-label': '이 기기 통계 제외 ' + (on ? '켜짐' : '꺼짐') });
+    btn.id = 'btnNotrackToggle';
+    row.appendChild(btn);
+    box.appendChild(row);
   }
 
   // ---- 받은 건의 (관리자 화면 전용, public.feedback — RLS is_admin) ----
@@ -4808,6 +4893,7 @@
   }
 
   function boot() {
+    captureNotrackFromUrl();
     captureRefFromUrl();
     injectStyle();
     buildShell();
