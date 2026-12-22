@@ -423,15 +423,16 @@
     { key: 30, label: '30일' },
     { key: 0, label: '전체' }
   ];
+  // 온보딩 4장: 1장(landing_view) → 2장(slide_2) → 3장(slide_3) → 4장 시작(slide_7)
+  //  · 4장(시작)은 예전 7장 시작 화면과 같은 이벤트(slide_7)를 써서 도달 이력이 이어진다.
   var LP_FUNNEL_STEPS = [
     { key: 'landing_view', label: '1장' },
-    { key: 'slide_2', label: '2장' },
-    { key: 'slide_3', label: '3장' },
-    { key: 'slide_4', label: '4장' },
-    { key: 'slide_5', label: '5장' },
-    { key: 'slide_6', label: '6장(수익)' },
-    { key: 'slide_7', label: '7장(시작)' }
+    { key: 'slide_2', label: '2장(계산)' },
+    { key: 'slide_3', label: '3장(정리)' },
+    { key: 'slide_7', label: '4장(시작)' }
   ];
+  // 슬라이드 인덱스(0=1장)별 도달 이벤트 — 1장은 landing_view, 4장(시작)은 slide_7
+  var LP_SLIDE_EVENTS = ['landing_view', 'slide_2', 'slide_3', 'slide_7'];
   var visitorMemId = null;      // localStorage 를 못 쓰는 환경(시크릿·차단)에서 쓰는 메모리 임시 ID
   var landingSent = {};         // 페이지 로드당 같은 이벤트를 한 번만 보내기 위한 메모리 Set
   var lpStatsSeq = 0;           // 늦게 도착한 통계 응답을 버리기 위한 요청 번호
@@ -446,7 +447,7 @@
     resizeHandler: null,
     toastTimer: null
   };
-  var pendingLandingSlide = -1;   // 체험 종료 후 랜딩을 특정 장(0=1장, 6=7장)에서 열기 위한 값
+  var pendingLandingSlide = -1;   // 체험 종료 후 랜딩을 특정 장(0=1장, 3=4장 시작)에서 열기 위한 값
 
   // DOM 참조
   var gateEl = null, gateBody = null, gateBackBtn = null, bannerEl = null, refBonusEl = null, accountEl = null, adminEls = {};
@@ -932,7 +933,7 @@
       '.adm-fb-act.reopen { background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }',
       '.adm-fb-act[disabled] { opacity: .45; }',
 
-      /* 비로그인 첫 화면 — 풀스크린(100dvh) 가로 스와이프 온보딩 7장 */
+      /* 비로그인 첫 화면 — 풀스크린(100dvh) 가로 스와이프 온보딩 4장 */
       '.auth-gate.is-landing { padding: 0; overflow: hidden; }',
       '.auth-gate.is-landing .auth-gate-inner { align-items: stretch; justify-content: center; height: 100%; min-height: 0; }',
       '.auth-gate.is-landing .auth-card { width: 100%; max-width: 480px; height: 100%; margin: 0 auto; padding: 0; background: var(--ground); border-radius: 0; box-shadow: none; display: flex; flex-direction: column; overflow: hidden; }',
@@ -983,13 +984,10 @@
       '.lp-cmp-arrow { color: var(--faint); font-weight: 800; padding: 0 2px; }',
       '.lp-cmp-new { color: var(--lp-soft-ink); font-weight: 800; }',
       '.lp-hint { margin: 13px 0 0; text-align: center; font-size: 13.5px; font-weight: 800; letter-spacing: -0.01em; color: var(--lp-soft-ink); }',
-      /* 2~5장 기능 카드 */
+      /* 2장(현장 계산)·3장(돈·사람 정리) 기능 카드 */
       '.lp-slide[data-i="1"] { --lp-acc: #EE7B1A; }',
       '.lp-slide[data-i="2"] { --lp-acc: #2E7CF0; }',
       '.lp-slide[data-i="3"] { --lp-acc: #0E9F6E; }',
-      '.lp-slide[data-i="4"] { --lp-acc: #C2468E; }',
-      '.lp-slide[data-i="5"] { --lp-acc: #6D4AE0; }',
-      '.lp-slide[data-i="5"] .lp-shot { align-items: center; }',
       '.lp-feat { background: var(--card); padding: 15px 15px 8px; }',
       '.lp-f-head { flex: none; display: flex; align-items: center; gap: 9px; }',
       '.lp-num { flex: none; min-width: 42px; height: 32px; padding: 0 7px; border-radius: 12px; background: var(--lp-acc, var(--lp-cta)); color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 14.5px; font-weight: 800; letter-spacing: .02em; line-height: 1; box-shadow: 0 4px 10px rgb(15 23 42 / .14); }',
@@ -1004,7 +1002,45 @@
       '.lp-phone { flex: none; padding: 6px; border-radius: 24px; background: linear-gradient(180deg, var(--lp-phone-a), var(--lp-phone-b)); box-shadow: 0 10px 22px rgb(15 23 42 / .18), inset 0 0 0 1px rgb(255 255 255 / .07); display: flex; align-items: center; justify-content: center; }',
       '.lp-phone img { display: block; width: auto; height: auto; max-width: 100%; border-radius: 18px; background: var(--fill); }',
       '.lp-disclaimer { flex: none; margin: 6px 0 0; text-align: center; font-size: 11.5px; font-weight: 600; color: var(--quiet); line-height: 1.4; }',
-      /* 6장 시작 화면 */
+      /* 2장·3장 — 두 기능을 화면 사진 + 설명 한 줄씩으로 묶은 콤보 카드 */
+      '.lp-combo { padding: 15px 15px 8px; }',
+      '.lp-rows { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }',
+      '.lp-row { flex: 1 1 0; min-height: 0; display: flex; align-items: center; gap: 11px; }',
+      '.lp-row .lp-shot { flex: 0 0 54%; width: 54%; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; background: transparent; box-sizing: border-box; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: zoom-in; -webkit-tap-highlight-color: transparent; }',
+      '.lp-row .lp-shot:active .lp-phone { transform: scale(.98); }',
+      '.lp-item-txt { flex: 1 1 auto; min-width: 0; }',
+      '.lp-item-title { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; color: var(--text); }',
+      '.lp-item-desc { margin: 5px 0 0; font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--lp-ink-2); }',
+      '.lp-item-desc b { color: var(--text); font-weight: 800; }',
+      '.lp-item-extra { display: inline-block; margin: 7px 0 0; padding: 4px 8px; border-radius: 9px; background: var(--fill); color: var(--lp-acc, var(--lp-cta)); font-size: 12.5px; font-weight: 800; line-height: 1.35; }',
+      '.lp-expense { flex: none; display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; padding: 9px 11px; border-radius: 14px; background: var(--lp-free-bg); color: var(--lp-free-ink); box-shadow: inset 0 0 0 1px rgb(14 138 95 / .20); font-size: 13.5px; font-weight: 700; line-height: 1.42; word-break: keep-all; }',
+      '.lp-expense b { font-weight: 800; }',
+      '.lp-exp-ic { flex: none; font-size: 15px; line-height: 1.3; }',
+      '.lp-exp-txt { min-width: 0; }',
+      /* 기능 화면 크게 보기 모달 */
+      '.lp-zoom-modal { position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center; padding: calc(14px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); box-sizing: border-box; background: rgb(6 10 18 / .96); }',
+      '.lp-zoom-inner { width: 100%; max-width: 560px; height: 100%; max-height: 100%; display: flex; flex-direction: column; gap: 8px; }',
+      '.lp-zoom-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #FFFFFF; }',
+      '.lp-zoom-title { margin: 0; min-width: 0; font-size: 15px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; }',
+      '.lp-zoom-close { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: #FFFFFF; color: #111827; font-size: 14px; font-weight: 800; white-space: nowrap; }',
+      '.lp-zoom-close:active { transform: scale(.97); }',
+      '.lp-zoom-body { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }',
+      '.lp-zoom-body img { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 16px; background: #FFFFFF; box-shadow: 0 16px 40px rgb(0 0 0 / .35); }',
+      '.lp-shot:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; border-radius: 24px; }',
+      '.lp-zoom-close:focus-visible { outline: 3px solid #2F7DF6; outline-offset: 2px; }',
+      '@media (max-height: 800px) {',
+      '  .lp-combo { padding: 12px 13px 6px; }',
+      '  .lp-combo .lp-desc { margin-top: 7px; font-size: 14px; }',
+      '  .lp-rows { gap: 6px; margin-top: 6px; }',
+      '  .lp-row { gap: 10px; }',
+      '  .lp-row .lp-shot { flex-basis: 52%; width: 52%; }',
+      '  .lp-item-title { font-size: 15px; }',
+      '  .lp-item-desc { margin-top: 4px; font-size: 13.5px; }',
+      '  .lp-item-extra { margin-top: 5px; padding: 3px 7px; font-size: 12px; }',
+      '  .lp-expense { margin-top: 6px; padding: 7px 10px; font-size: 13px; }',
+      '  .lp-combo .lp-disclaimer { margin-top: 4px; font-size: 11px; }',
+      '}',
+      /* 4장 시작 화면 */
       '.lp-start { background: var(--card); padding: 20px 18px 10px; justify-content: center; text-align: center; }',
       '.lp-final-title { margin: 0 0 12px; font-size: 21px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.3; }',
       '.lp-plan { display: grid; gap: 7px; margin: 0 0 10px; text-align: left; }',
@@ -1057,10 +1093,10 @@
       '  .lp-demo-btn { min-height: 52px; margin-top: 10px; font-size: 17px; }',
       '  .lp-hero .lp-hint { margin-top: 4px; }',
       '}',
-      /* 7장 시작 화면 — 가입 없이 체험해 보기 */
+      /* 4장 시작 화면 — 가입 없이 체험해 보기 */
       '.lp-demo-start { flex: none; width: 100%; min-height: 46px; margin-top: 8px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 14px; background: var(--lp-soft); color: var(--lp-soft-ink); font-size: 15px; font-weight: 800; letter-spacing: -0.015em; line-height: 1.3; text-align: center; box-shadow: inset 0 0 0 1.5px var(--lp-cta); }',
       '.lp-demo-start:active { transform: scale(.98); }',
-      /* 1장·7장 — 친구 초대가 적용된 방문자용 미니 배지 (초록→파랑) */
+      /* 1장·4장(시작) — 친구 초대가 적용된 방문자용 미니 배지 (초록→파랑) */
       '.lp-ref-badge { flex: none; display: inline-flex; align-self: center; align-items: center; justify-content: center; max-width: 100%; margin: 0 0 10px; padding: 5px 12px; border-radius: 999px; background: linear-gradient(120deg, #E3F6EC 0%, #E8F1FE 100%); color: #0B4F35; box-shadow: inset 0 0 0 1px rgb(14 138 95 / .30), 0 2px 8px rgb(16 24 40 / .06); font-size: 12px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; text-align: center; word-break: keep-all; }',
       '@media (prefers-color-scheme: dark) { .lp-ref-badge { background: linear-gradient(120deg, #123326 0%, #1E2B45 100%); color: #A7F3D0; box-shadow: inset 0 0 0 1px rgb(110 231 183 / .28); } }',
       '.lp-hero .lp-ref-badge { margin-top: -3px; }',
@@ -1289,7 +1325,7 @@
     return inp;
   }
 
-  // ---- 비로그인 첫 화면(풀스크린 온보딩 7장) ----
+  // ---- 비로그인 첫 화면(풀스크린 온보딩 4장) ----
   // 문자열은 단순 텍스트, {t:'...', b:true} 는 굵은 글씨로 그린다.
   function lpRichLine(tag, cls, parts) {
     var n = mk(tag, cls);
@@ -1330,77 +1366,65 @@
     return btn;
   }
 
-  // 기능 소개 카드 5장 — 온보딩 2~6장 (100% 가상 샘플 '한빛 아파트')
-  var LP_FEATURES = [
+  // 2장·3장 소개 카드 — 현장 계산 / 돈·사람 정리 (100% 가상 샘플 '한빛 아파트')
+  var LP_PAGES = [
     {
-      title: '퍼센테이지(%) 현장별 조절',
-      desc: ['현장마다 다른 천장·벽 비율을 숫자만 바꾸면 돼요. 한쪽을 고치면 다른 쪽이 ', { t: '100%에 맞춰 저절로', b: true }, ' 바뀝니다.'],
-      points: [
-        ['천장 ', { t: '37%', b: true }, ' / 벽 ', { t: '63%', b: true }],
-        ['방천장 ', { t: '60%', b: true }, ' / 거실천장 ', { t: '40%', b: true }],
-        ['방정배 ', { t: '0%', b: true }, ' / 거실정배 ', { t: '100%', b: true }],
-        ['텍스 기본 ', { t: '10%', b: true }, ' — 전체 원 총공사비 기준, 직접 작업·외주(제외) 자유 조절']
-      ],
-      shot: {
-        src: './landing/feature-rates.webp', w: 708, h: 1136,
-        alt: '현장 탭의 비율·텍스 상세 설정 화면: 천장 37%, 벽 63%, 방천장 60%, 거실천장 40%, 텍스 10%(전체 원 총공사비), 방정배 0%, 거실정배 100%'
-      }
+      no: '02',
+      title: '퍼센트·진행도 자동 계산',
+      desc: ['현장마다 다른 비율과 매일 작업량·지출을 넣으면 ', { t: '오늘 순수익까지 저절로', b: true }, ' 계산돼요.'],
+      rows: [
+        {
+          title: '① 퍼센트(%) 현장별 조절',
+          desc: ['천장·벽·텍스 비율을 숫자만 바꾸면 ', { t: '100%에 맞춰 저절로', b: true }, ' 바뀌어요.'],
+          extra: '천장 37% · 벽 63% · 텍스 10%',
+          shot: {
+            src: './landing/feature-rates.webp', w: 708, h: 1136,
+            alt: '현장 탭의 비율·텍스 상세 설정 화면: 천장 37%, 벽 63%, 방천장 60%, 거실천장 40%, 텍스 10%(전체 원 총공사비), 방정배 0%, 거실정배 100%'
+          }
+        },
+        {
+          title: '② 매일 작업진행도·오늘 순수익',
+          desc: ['오늘 몇 세대 했는지 세대 수만 누르면 ', { t: '진행률(%)과 오늘 순수익', b: true }, '이 바로 나와요.'],
+          extra: '오늘 순수익 = 오늘 작업금액 − 오늘 지출',
+          shot: {
+            src: './landing/feature-daily.webp', w: 756, h: 1052,
+            alt: '매일 탭 화면: 오늘 기성 1,469,600원, 오늘 지출 642,000원, 오늘 순수익 827,600원과 현장 누적 진행도 62.4%'
+          }
+        }
+      ]
     },
     {
-      title: '매일 작업진행도',
-      desc: ['오늘 몇 세대 했는지 ', { t: '세대 수만 누르면', b: true }, ' 진행률(%)과 오늘 순수익이 바로 나와요.'],
-      points: [
-        ['오늘 작업 세대 · 진행률(%) · 오늘 순수익'],
-        ['방천장 · 거실천장 · 정배 · 텍스 공정별로 체크'],
-        ['오늘 순수익 = 오늘 작업금액 − 오늘 지출']
+      no: '03',
+      title: '돈·사람 정리, 저절로 끝',
+      desc: ['직원 공수·중간정산부터 밥값·경비, 전체 수익까지 ', { t: '한 화면에서 정리', b: true }, '돼요.'],
+      rows: [
+        {
+          title: '③ 직원 공수·중간정산',
+          desc: ['기사님마다 출근 공수만 누르면 ', { t: '일당·지급액·남은 잔금', b: true }, '까지 저절로 정리돼요.'],
+          extra: '1공 · 반공(0.5공) · 미출근 한 번에',
+          shot: {
+            src: './landing/feature-staff.webp', w: 756, h: 944,
+            alt: '정산 탭 화면: 김기사 14공 3,920,000원, 박기사 13.5공 3,375,000원, 이기사 11.5공 1,725,000원, 전체 인건비 9,020,000원, 중간정산 내역'
+          }
+        },
+        {
+          title: '④ 전체기간 내 수익 한눈에',
+          desc: ['모든 현장의 공사비·급여·경비를 합산해 ', { t: '내가 진짜 가져간 순수익', b: true }, '을 기간별로 바로 확인해요.'],
+          extra: '전체 기간 · 이번 달 · 지난 달 전환',
+          shot: {
+            src: './landing/feature-summary.webp', w: 756, h: 756,
+            alt: '전체 기간 내 순수익 화면: 전체 기간 내 순수익 10,343,000원, 총공사비 19,910,000원, 총지출 9,567,000원, 미수금·입금완료, 인건비·식대·기타 내역과 전체 기간 선택 버튼'
+          }
+        }
       ],
-      shot: {
-        src: './landing/feature-daily.webp', w: 756, h: 1052,
-        alt: '매일 탭 화면: 오늘 기성 1,469,600원, 오늘 지출 642,000원, 오늘 순수익 827,600원과 현장 누적 진행도 62.4%'
-      }
-    },
-    {
-      title: '직원공수·중간정산',
-      desc: ['기사님마다 출근 공수만 누르면 ', { t: '일당·지급액·중간정산', b: true }, '까지 저절로 정리돼요.'],
-      points: [
-        ['1공 · 반공(0.5공) · 미출근 선택, 공수 직접 입력'],
-        ['기사별 공수 · 일당 · 지급액 자동 계산'],
-        ['중간정산 입금 내역과 남은 잔금까지 한눈에']
-      ],
-      shot: {
-        src: './landing/feature-staff.webp', w: 756, h: 944,
-        alt: '정산 탭 화면: 김기사 14공 3,920,000원, 박기사 13.5공 3,375,000원, 이기사 11.5공 1,725,000원, 전체 인건비 9,020,000원, 중간정산 내역'
-      }
-    },
-    {
-      title: '밥값(식대)·기타경비',
-      desc: ['그날 쓴 밥값과 기타 경비를 적으면 ', { t: '내 순수익에서 저절로 빠져요.', b: true }],
-      points: [
-        ['날짜별 식대 · 기타경비 기록'],
-        ['오늘 지출과 정산서에 자동 반영'],
-        ['순수익 자동 차감 — 남는 돈이 바로 보여요']
-      ],
-      shot: {
-        src: './landing/feature-expense.webp', w: 756, h: 824,
-        alt: '매일 탭 식대·기타 지출 화면: 식대 25,000원 입력, 기타경비 커피·음료 12,000원 목록과 추가 입력 칸'
-      }
-    },
-    {
-      title: '전체기간 내 수익 한눈에',
-      desc: ['모든 현장의 공사비·급여·식대·경비를 합산해 ', { t: '내가 진짜 가져간 순수익', b: true }, '을 기간별로 바로 확인해요.'],
-      points: [
-        ['전체 기간 버튼 한 번으로 모든 현장 합산'],
-        ['총공사비 − 인건비·식대·기타 = 내 순수익'],
-        ['이번 달 · 지난 달 · 전체 기간을 자유롭게 전환']
-      ],
-      shot: {
-        src: './landing/feature-summary.webp', w: 756, h: 756,
-        alt: '전체 기간 내 순수익 화면: 전체 기간 내 순수익 10,343,000원, 총공사비 19,910,000원, 총지출 9,567,000원, 미수금·입금완료, 인건비·식대·기타 내역과 전체 기간 선택 버튼'
+      expense: {
+        ic: '🍚',
+        parts: [{ t: '밥값(식대)·기타경비', b: true }, '도 날짜별로 적으면 순수익에서 저절로 빠져요']
       }
     }
   ];
 
-  var LP_TOTAL = 7;
+  var LP_TOTAL = 4;
 
   function lpSlideShell(i) {
     var sl = mk('section', 'lp-slide');
@@ -1411,7 +1435,7 @@
     return sl;
   }
 
-  // ?ref=CODE 로 들어온 방문자에게만 1장·7장에 보여 주는 친구 초대 적용 배지
+  // ?ref=CODE 로 들어온 방문자에게만 1장·4장(시작)에 보여 주는 친구 초대 적용 배지
   function lpRefBadge() {
     if (!pendingRefCode()) return null;
     var b = mk('div', 'lp-ref-badge', REF_BADGE_TEXT);
@@ -1477,36 +1501,105 @@
     return slide;
   }
 
-  // 2~6장 — 기능 카드 (shots 에 화면 맞춤 계산용 정보를 담는다)
-  function lpFeatureSlide(idx, f, shots) {
-    var slide = lpSlideShell(idx + 1);
-    var art = mk('article', 'lp-card lp-feat');
+  // 2장·3장 — 두 기능을 화면 사진 + 설명으로 묶은 콤보 카드 (shots 에 화면 맞춤 계산용 정보를 담는다)
+  function lpComboSlide(idx, page, shots) {
+    var slide = lpSlideShell(idx);
+    var art = mk('article', 'lp-card lp-feat lp-combo');
     var head = mk('div', 'lp-f-head');
-    head.appendChild(mk('span', 'lp-num', '0' + (idx + 1)));
-    head.appendChild(mk('h2', 'lp-f-title', f.title));
+    head.appendChild(mk('span', 'lp-num', page.no));
+    head.appendChild(mk('h2', 'lp-f-title', page.title));
     art.appendChild(head);
-    art.appendChild(lpRichLine('p', 'lp-desc', f.desc));
-    var ul = mk('ul', 'lp-points');
-    for (var i = 0; i < f.points.length; i++) ul.appendChild(lpRichLine('li', null, f.points[i]));
-    art.appendChild(ul);
-    var fig = mk('figure', 'lp-shot');
-    var phone = mk('div', 'lp-phone');
-    var img = doc.createElement('img');
-    img.src = f.shot.src;
-    img.alt = f.shot.alt;
-    img.width = f.shot.w;
-    img.height = f.shot.h;
-    img.decoding = 'async';
-    phone.appendChild(img);
-    fig.appendChild(phone);
-    art.appendChild(fig);
-    art.appendChild(mk('p', 'lp-disclaimer', "※ 가상 현장 '한빛 아파트' 예시예요"));
+    art.appendChild(lpRichLine('p', 'lp-desc', page.desc));
+    var rows = mk('div', 'lp-rows');
+    for (var i = 0; i < page.rows.length; i++) {
+      (function (row) {
+        var rowEl = mk('div', 'lp-row');
+        var zoom = mkBtn('', 'lp-shot lp-zoom', function () { openLpZoom(row); }, {
+          'data-action': 'onboard-zoom',
+          'aria-label': row.title.replace(/^[①②③④]\s*/, '') + ' 화면 크게 보기'
+        });
+        var phone = mk('div', 'lp-phone');
+        var img = doc.createElement('img');
+        img.src = row.shot.src;
+        img.alt = row.shot.alt;
+        img.width = row.shot.w;
+        img.height = row.shot.h;
+        img.decoding = 'async';
+        phone.appendChild(img);
+        zoom.appendChild(phone);
+        rowEl.appendChild(zoom);
+        var txt = mk('div', 'lp-item-txt');
+        txt.appendChild(mk('h3', 'lp-item-title', row.title));
+        txt.appendChild(lpRichLine('p', 'lp-item-desc', row.desc));
+        if (row.extra) txt.appendChild(mk('p', 'lp-item-extra', row.extra));
+        rowEl.appendChild(txt);
+        rows.appendChild(rowEl);
+        shots.push({ box: zoom, img: img, w: row.shot.w, h: row.shot.h });
+      })(page.rows[i]);
+    }
+    art.appendChild(rows);
+    if (page.expense) {
+      var ex = mk('div', 'lp-expense');
+      var exIc = mk('span', 'lp-exp-ic', page.expense.ic);
+      exIc.setAttribute('aria-hidden', 'true');
+      ex.appendChild(exIc);
+      ex.appendChild(lpRichLine('span', 'lp-exp-txt', page.expense.parts));
+      art.appendChild(ex);
+    }
+    art.appendChild(mk('p', 'lp-disclaimer', "※ '한빛 아파트' 가상 예시 · 사진을 누르면 크게 보여요"));
     slide.appendChild(art);
-    shots.push({ box: fig, img: img, w: f.shot.w, h: f.shot.h });
     return slide;
   }
 
-  // 7장 — 요금·신뢰 + 시작하기
+  // 기능 화면 크게 보기 모달 — 온보딩 2·3장의 화면 사진을 누르면 열린다
+  var lpZoomReturnFocus = null;
+  var lpZoomKeyHandler = null;
+  function closeLpZoom() {
+    var m = doc.getElementById('lpZoomModal');
+    if (m && m.parentNode) m.parentNode.removeChild(m);
+    if (doc.body && doc.body.classList) doc.body.classList.remove('dobae-modal-open');
+    if (lpZoomKeyHandler) {
+      try { doc.removeEventListener('keydown', lpZoomKeyHandler); } catch (e) {}
+      lpZoomKeyHandler = null;
+    }
+    var back = lpZoomReturnFocus;
+    lpZoomReturnFocus = null;
+    try { if (back && back.focus && back.isConnected) back.focus(); } catch (e) {}
+  }
+  function openLpZoom(row) {
+    if (!row || !row.shot) return;
+    closeLpZoom();
+    lpZoomReturnFocus = doc.activeElement;
+    var modal = mk('div', 'lp-zoom-modal');
+    modal.id = 'lpZoomModal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', (row.title || '기능 화면') + ' 크게 보기');
+    var inner = mk('div', 'lp-zoom-inner');
+    var bar = mk('div', 'lp-zoom-bar');
+    bar.appendChild(mk('h3', 'lp-zoom-title', row.title || '기능 화면'));
+    var closeBtn = mkBtn('닫기 ✕', 'lp-zoom-close', closeLpZoom, { 'data-action': 'onboard-zoom-close', 'aria-label': '크게 보기 닫기' });
+    closeBtn.id = 'lpZoomClose';
+    bar.appendChild(closeBtn);
+    inner.appendChild(bar);
+    var body = mk('div', 'lp-zoom-body');
+    var img = doc.createElement('img');
+    img.src = row.shot.src;
+    img.alt = row.shot.alt || '';
+    body.appendChild(img);
+    inner.appendChild(body);
+    modal.appendChild(inner);
+    modal.addEventListener('click', function (ev) { if (ev && ev.target === modal) closeLpZoom(); });
+    doc.body.appendChild(modal);
+    if (doc.body && doc.body.classList) doc.body.classList.add('dobae-modal-open');
+    lpZoomKeyHandler = function (ev) {
+      if (ev && ev.key === 'Escape') { ev.preventDefault(); closeLpZoom(); }
+    };
+    doc.addEventListener('keydown', lpZoomKeyHandler);
+    try { closeBtn.focus(); } catch (e) {}
+  }
+
+  // 4장 — 요금·신뢰 + 시작하기
   function lpStartSlide() {
     var slide = lpSlideShell(LP_TOTAL - 1);
     var fin = mk('div', 'lp-card lp-start');
@@ -1605,7 +1698,7 @@
       lp.appendChild(mk('p', 'lp-notice' + (app.gateNoticeKind ? ' ' + app.gateNoticeKind : ''), app.gateNotice));
     }
 
-    // 가로 스와이프 온보딩 7장 (한 화면에 한 장, 세로 스크롤 없음)
+    // 가로 스와이프 온보딩 4장 (한 화면에 한 장, 세로 스크롤 없음)
     var N = LP_TOTAL;
     var view = mk('div', 'lp-view');
     view.id = 'lpView';
@@ -1617,12 +1710,12 @@
     var slides = [];
     var shots = [];
     slides.push(lpIntroSlide());
-    for (var i = 0; i < LP_FEATURES.length; i++) slides.push(lpFeatureSlide(i, LP_FEATURES[i], shots));
+    for (var i = 0; i < LP_PAGES.length; i++) slides.push(lpComboSlide(i + 1, LP_PAGES[i], shots));
     slides.push(lpStartSlide());
     for (var s = 0; s < slides.length; s++) view.appendChild(slides[s]);
     lp.appendChild(view);
 
-    // 하단 고정 네비게이션: ‹ · 점 7개 + 1 / 7 · 다음 › (마지막 장은 시작하기)
+    // 하단 고정 네비게이션: ‹ · 점 4개 + 1 / 4 · 다음 › (마지막 장은 시작하기)
     var nav = mk('footer', 'lp-nav');
     var prevBtn = mkBtn('‹', 'lp-nav-prev', function () { goTo(active - 1); }, { 'data-action': 'onboard-prev', 'aria-label': '이전 장' });
     prevBtn.id = 'lpNavPrev';
@@ -1678,8 +1771,8 @@
     }
     function setActive(i) {
       active = Math.max(0, Math.min(N - 1, i));
-      // 온보딩 2~7장(인덱스 1~6)에 처음 도달하면 slide_2 ~ slide_7 을 1회 보낸다.
-      if (active >= 1) lpTrack('slide_' + (active + 1));
+      // 온보딩 2~4장: 2장=slide_2, 3장=slide_3, 4장(시작)=slide_7 (예전 7장과 같은 이벤트로 연속성 유지)
+      if (active >= 1) lpTrack(LP_SLIDE_EVENTS[active] || ('slide_' + (active + 1)));
       for (var k = 0; k < N; k++) {
         if (dots[k]) {
           if (k === active) dots[k].setAttribute('aria-current', 'true');
@@ -1809,6 +1902,7 @@
 
   function renderGate() {
     if (!gateBody) return;
+    if (doc.getElementById('lpZoomModal')) closeLpZoom();
     if (lpCarCleanup) { try { lpCarCleanup(); } catch (e) {} lpCarCleanup = null; }
     clearNode(gateBody);
     var v = app.view;
@@ -3205,7 +3299,7 @@
   }
 
   // 체험 종료: 메모리 저장소를 비우고 원래 localStorage 데이터로 화면을 되돌린 뒤
-  //  landingSlide(0=1장, 6=7장 시작 화면) 위치의 랜딩으로 돌아간다.
+  //  landingSlide(0=1장, 3=4장 시작 화면) 위치의 랜딩으로 돌아간다.
   function exitDemo(landingSlide) {
     var wasActive = demo.active;
     demo.active = false;
@@ -4024,7 +4118,7 @@
     box.appendChild(sum);
     if (admin.statsError) box.appendChild(mk('p', 'adm-stats-msg err', admin.statsError));
 
-    // 온보딩 막대 그래프: 1장 → 7장 고유 인원과 비율(%)
+    // 온보딩 막대 그래프: 1장 → 4장(시작) 고유 인원과 비율(%)
     var funnel = mk('div', 'adm-funnel');
     funnel.setAttribute('aria-label', '온보딩 장별 도달 인원');
     for (var k = 0; k < LP_FUNNEL_STEPS.length; k++) {
