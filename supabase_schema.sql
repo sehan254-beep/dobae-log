@@ -387,7 +387,8 @@ grant execute on function public.record_landing_event(text, text, text) to anon,
 
 -- 2-3) 랜딩 통계 RPC — 관리자(is_admin()) 전용.
 --      · 맨 처음 관리자 가드(아니면 42501 admin_only).
---      · p_days: 1~90 (최근 N일), 0 이하 또는 NULL 이면 전체 기간. 90 초과는 90으로 제한.
+--      · p_days: 1 = 오늘(Asia/Seoul 자정 00:00 이후), 2~90 = 최근 N일(롤링 N×24시간), 0 이하 또는 NULL 이면 전체 기간.
+--        90 초과는 90으로 제한.
 --      · 반환: visitors, landing_view~cta_guide 단계별 고유 방문자 수, today_visitors(Asia/Seoul 오늘),
 --              referrers(유입 호스트 상위 5개 [{host, count}], 직접 접속이면 host=null).
 create or replace function public.get_landing_stats(p_days int default 7)
@@ -406,14 +407,16 @@ begin
     raise exception 'admin_only' using errcode = '42501';
   end if;
 
+  v_today_start := (date_trunc('day', now() at time zone 'Asia/Seoul')) at time zone 'Asia/Seoul';
+
   if v_days is null or v_days <= 0 then
     v_since := null;               -- 전체 기간
+  elsif v_days = 1 then
+    v_since := v_today_start;      -- 오늘(Asia/Seoul 자정 00:00 이후)
   else
     if v_days > 90 then v_days := 90; end if;
     v_since := now() - make_interval(days => v_days);
   end if;
-
-  v_today_start := (date_trunc('day', now() at time zone 'Asia/Seoul')) at time zone 'Asia/Seoul';
 
   with ev as (
     select le.visitor_id, le.event, le.referrer_host
