@@ -178,14 +178,21 @@ create table if not exists public.landing_events (
   visitor_id    text not null,
   event         text not null constraint landing_events_event_check check (event in (
                   'landing_view','slide_2','slide_3','slide_4','slide_5','slide_6','slide_7',
-                  'cta_signup','cta_login','cta_guide')),
+                  'cta_signup','cta_login','cta_guide','demo_start')),
   referrer_host text constraint landing_events_referrer_host_len check (referrer_host is null or char_length(referrer_host) <= 100),
   created_at    timestamptz not null default now()
 );
 
+-- 2026-12-22: 'demo_start'(1장·7장 '가입 없이 먼저 써보기' 클릭) 이벤트 추가 —
+-- 이미 만들어진 테이블에도 같은 제약이 적용되도록 제약을 교체한다(멱등).
+alter table public.landing_events drop constraint if exists landing_events_event_check;
+alter table public.landing_events add constraint landing_events_event_check check (event in (
+  'landing_view','slide_2','slide_3','slide_4','slide_5','slide_6','slide_7',
+  'cta_signup','cta_login','cta_guide','demo_start'));
+
 comment on table  public.landing_events is '익명 랜딩 방문·온보딩 이탈 카운터(관리자 전용 통계). 개인정보 없음 — 랜덤 visitor_id·이벤트·유입 호스트명만 저장. SELECT 는 is_admin() 만, 쓰기는 SECURITY DEFINER RPC record_landing_event() 로만 한다.';
 comment on column public.landing_events.visitor_id is '클라이언트 localStorage(dobae_vid)에 만든 랜덤 UUID. IP·이메일·기기 식별자 등 개인정보는 저장하지 않는다.';
-comment on column public.landing_events.event is 'landing_view(랜딩 열림) / slide_2~slide_7(온보딩 2~7장 도달) / cta_signup·cta_login·cta_guide(버튼 클릭)';
+comment on column public.landing_events.event is 'landing_view(랜딩 열림) / slide_2~slide_7(온보딩 2~7장 도달) / cta_signup·cta_login·cta_guide(버튼 클릭) / demo_start(가입 없이 먼저 써보기 클릭)';
 comment on column public.landing_events.referrer_host is 'document.referrer 의 호스트명만 추출(예: band.us, cafe.naver.com). 직접 접속이면 null.';
 
 create index if not exists landing_events_created_at_idx on public.landing_events (created_at desc);
@@ -349,7 +356,7 @@ begin
   end if;
 
   if v_ev not in ('landing_view','slide_2','slide_3','slide_4','slide_5','slide_6','slide_7',
-                  'cta_signup','cta_login','cta_guide') then
+                  'cta_signup','cta_login','cta_guide','demo_start') then
     raise exception 'invalid_event' using errcode = '22023';
   end if;
 
@@ -389,7 +396,8 @@ grant execute on function public.record_landing_event(text, text, text) to anon,
 --      · 맨 처음 관리자 가드(아니면 42501 admin_only).
 --      · p_days: 1 = 오늘(Asia/Seoul 자정 00:00 이후), 2~90 = 최근 N일(롤링 N×24시간), 0 이하 또는 NULL 이면 전체 기간.
 --        90 초과는 90으로 제한.
---      · 반환: visitors, landing_view~cta_guide 단계별 고유 방문자 수, today_visitors(Asia/Seoul 오늘),
+--      · 반환: visitors, landing_view~cta_guide 단계별 고유 방문자 수, demo_start(체험해보기 클릭 고유 방문자 수),
+--              today_visitors(Asia/Seoul 오늘),
 --              referrers(유입 호스트 상위 5개 [{host, count}], 직접 접속이면 host=null).
 create or replace function public.get_landing_stats(p_days int default 7)
 returns jsonb
@@ -436,6 +444,7 @@ begin
     'cta_signup', (select count(distinct visitor_id) from ev where event = 'cta_signup'),
     'cta_login', (select count(distinct visitor_id) from ev where event = 'cta_login'),
     'cta_guide', (select count(distinct visitor_id) from ev where event = 'cta_guide'),
+    'demo_start', (select count(distinct visitor_id) from ev where event = 'demo_start'),
     'today_visitors', (
       select count(distinct le.visitor_id)
         from public.landing_events le

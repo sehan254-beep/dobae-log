@@ -416,7 +416,7 @@
   // 익명 방문·온보딩 이탈 카운터 (관리자 [회원 관리] '방문자·이탈 통계' 카드에서만 본다)
   //  · 개인정보 없음: localStorage 'dobae_vid' 에 만든 랜덤 ID, 이벤트 이름, 유입 호스트명만 서버로 보낸다.
   var VISITOR_KEY = 'dobae_vid';
-  var LP_EVENT_NAMES = ['landing_view', 'slide_2', 'slide_3', 'slide_4', 'slide_5', 'slide_6', 'slide_7', 'cta_signup', 'cta_login', 'cta_guide'];
+  var LP_EVENT_NAMES = ['landing_view', 'slide_2', 'slide_3', 'slide_4', 'slide_5', 'slide_6', 'slide_7', 'cta_signup', 'cta_login', 'cta_guide', 'demo_start'];
   var LP_STAT_PERIODS = [
     { key: 1, label: '오늘' },
     { key: 7, label: '7일' },
@@ -875,8 +875,9 @@
       '.adm-stats-periods { display: flex; gap: 3px; padding: 3px; border-radius: 11px; background: var(--fill); }',
       '.adm-pchip { min-height: 34px; padding: 0 11px; border: 0; border-radius: 8px; background: transparent; color: var(--quiet); font-size: 12.5px; font-weight: 700; }',
       '.adm-pchip[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgb(0 0 0 / .10); }',
-      '.adm-stats-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; font-size: 13px; color: var(--quiet); }',
-      '.adm-sdot { color: var(--faint); font-weight: 700; }',
+      '.adm-stats-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 0; font-size: 13px; color: var(--quiet); }',
+      '.adm-sstat { white-space: nowrap; }',
+      '.adm-sstat:not(:last-child)::after { content: "·"; color: var(--faint); font-weight: 700; margin: 0 6px; }',
       '.adm-stats-summary b { color: var(--text); font-size: 15px; font-weight: 800; margin: 0 1px; }',
       '.adm-stats-msg { margin: 6px 0 0; font-size: 12.5px; color: var(--quiet); }',
       '.adm-stats-msg.err { color: var(--red); }',
@@ -1039,11 +1040,23 @@
       '.lp-legal-mini { margin: 2px 0 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; font-size: 11.5px; font-weight: 600; color: var(--faint); line-height: 1.4; }',
       '.lp-legal-mini a { display: inline-flex; align-items: center; min-height: 30px; color: var(--quiet); text-decoration: none; }',
       '.lp-legal-mini a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }',
-      /* 1장 하단 가입 없이 먼저 써보기 (콤팩트 보조 버튼) */
-      '.lp-demo-btn { flex: none; align-self: stretch; min-height: 44px; margin-top: 10px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 14px; background: var(--lp-soft); color: var(--lp-soft-ink); font-size: 14.5px; font-weight: 800; letter-spacing: -0.015em; line-height: 1.3; text-align: center; box-shadow: inset 0 0 0 1.5px var(--lp-cta), 0 2px 8px rgb(16 24 40 / .06); white-space: nowrap; }',
+      /* 1장 하단 가입 없이 먼저 써보기 — 주요 CTA 버튼 */
+      '.lp-demo-btn { flex: none; align-self: stretch; min-height: 58px; margin-top: 13px; padding: 10px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 17px; background: var(--lp-cta); color: var(--lp-on-cta); font-size: 18.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; text-align: center; box-shadow: 0 8px 20px rgb(27 100 218 / .30); word-break: keep-all; }',
+      '.lp-demo-btn:hover { background: var(--lp-cta-hover); }',
       '.lp-demo-btn:active { transform: scale(.98); }',
-      '.lp-demo-btn .lp-demo-ic, .lp-demo-start .lp-demo-ic { font-size: 16px; line-height: 1; }',
-      '.lp-hero .lp-hint { margin-top: 9px; }',
+      '.lp-demo-btn .lp-demo-ic { font-size: 20px; line-height: 1; }',
+      '.lp-demo-sub { flex: none; margin: 7px 0 0; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: -0.01em; color: var(--lp-ink-2); line-height: 1.4; }',
+      '.lp-demo-start .lp-demo-ic { font-size: 16px; line-height: 1; }',
+      '.lp-hero .lp-hint { margin-top: 6px; }',
+      '@media (max-height: 800px) {',
+      '  .lp-hero { padding: 12px 15px 12px; }',
+      '  .lp-title { margin: 8px 0 5px; }',
+      '  .lp-sub { margin-bottom: 9px; }',
+      '  .lp-chips { margin-bottom: 9px; }',
+      '  .lp-compare { padding: 10px 12px 9px; }',
+      '  .lp-demo-btn { min-height: 52px; margin-top: 10px; font-size: 17px; }',
+      '  .lp-hero .lp-hint { margin-top: 4px; }',
+      '}',
       /* 7장 시작 화면 — 가입 없이 체험해 보기 */
       '.lp-demo-start { flex: none; width: 100%; min-height: 46px; margin-top: 8px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 14px; background: var(--lp-soft); color: var(--lp-soft-ink); font-size: 15px; font-weight: 800; letter-spacing: -0.015em; line-height: 1.3; text-align: center; box-shadow: inset 0 0 0 1.5px var(--lp-cta); }',
       '.lp-demo-start:active { transform: scale(.98); }',
@@ -1450,7 +1463,7 @@
     }
     cmp.appendChild(cmpList);
     hero.appendChild(cmp);
-    //급한 반장님도 가입 없이 바로 눌러 볼 수 있게 1장 하단에 콤팩트 보조 버튼
+    // 가입 없이 바로 체험 — 1장의 주요 CTA 버튼
     var demoBtn = mkBtn('', 'lp-demo-btn', function () { enterDemo(); }, { 'data-action': 'demo-start', 'aria-label': '가입 없이 먼저 써보기 — 가상 현장으로 체험 모드 열기' });
     demoBtn.id = 'lpDemoBtn';
     var demoIc = mk('span', 'lp-demo-ic', '🧪');
@@ -1458,6 +1471,7 @@
     demoBtn.appendChild(demoIc);
     demoBtn.appendChild(mk('span', null, '가입 없이 먼저 써보기'));
     hero.appendChild(demoBtn);
+    hero.appendChild(mk('p', 'lp-demo-sub', '가입·로그인 없이 가상 현장으로 바로 체험해 보세요'));
     hero.appendChild(mk('p', 'lp-hint', '→ 옆으로 넘겨 보세요'));
     slide.appendChild(hero);
     return slide;
@@ -3172,6 +3186,7 @@
   function enterDemo() {
     if (app.busy) return;
     if (app.user || app.session) return;   // 이미 로그인된 세션이 있으면 체험 모드로 덮지 않는다
+    lpTrack('demo_start');                 // '가입 없이 먼저 써보기' 클릭 익명 집계(관리자 기기·?notrack=1 은 제외)
     if (lpCarCleanup) { try { lpCarCleanup(); } catch (e) {} lpCarCleanup = null; }
     demo.active = true;
     demo.data = buildDemoData();           // 매번 깔끔한 가상 데이터로 리셋
@@ -3990,16 +4005,16 @@
     var s = admin.stats || {};
     var views = lpStatNum(s.landing_view);
 
-    // 숫자 요약: 방문 N명 · 시작하기 N명 · 로그인 N명 · 사용법 N명
+    // 숫자 요약: 방문 N명 · 시작하기 N명 · 로그인 N명 · 체험해보기 N명 · 사용법 N명
     var sum = mk('div', 'adm-stats-summary');
     var defs = [
       ['방문', views],
       ['시작하기', lpStatNum(s.cta_signup)],
       ['로그인', lpStatNum(s.cta_login)],
+      ['체험해보기', lpStatNum(s.demo_start)],
       ['사용법', lpStatNum(s.cta_guide)]
     ];
     for (var j = 0; j < defs.length; j++) {
-      if (j > 0) sum.appendChild(mk('span', 'adm-sdot', '·'));
       var item = mk('span', 'adm-sstat');
       item.appendChild(doc.createTextNode(defs[j][0] + ' '));
       item.appendChild(mk('b', null, String(defs[j][1])));
