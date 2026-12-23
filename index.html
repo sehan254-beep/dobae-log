@@ -2142,6 +2142,160 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 .legal-sep { color: var(--faint); }
 .legal-footer-op { margin-top: 2px; font-size: 11.5px; color: var(--faint); }
 .legal-footer-op a { color: var(--faint); text-decoration: none; }
+
+/* ===== 🎮 스포트라이트 코치마크 튜토리얼 (체험 모드 · 신규 가입 직후 1회) ===== */
+.tour-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  pointer-events: none;
+}
+.tour-shade {
+  position: absolute;
+  background: transparent;
+  pointer-events: auto;
+}
+.tour-dim {
+  position: absolute;
+  border-radius: 16px;
+  pointer-events: none;
+  box-shadow: 0 0 0 9999px rgb(7 11 22 / .74);
+}
+.tour-shield {
+  position: absolute;
+  display: none;
+  background: transparent;
+  pointer-events: auto;
+}
+.tour-ring {
+  position: absolute;
+  box-sizing: border-box;
+  border: 3px solid #3182F6;
+  border-radius: 16px;
+  pointer-events: none;
+  animation: tourRingPulse 1.45s ease-in-out infinite;
+}
+@keyframes tourRingPulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgb(49 130 246 / .38), 0 0 0 0 rgb(49 130 246 / .22); }
+  50% { box-shadow: 0 0 0 6px rgb(49 130 246 / .22), 0 0 0 13px rgb(49 130 246 / .06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-ring { animation: none; box-shadow: 0 0 0 4px rgb(49 130 246 / .30); }
+}
+.tour-card {
+  position: absolute;
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 24px));
+  padding: 13px 14px 13px;
+  border-radius: 20px;
+  background: #FFFFFF;
+  color: #0B1220;
+  box-shadow: 0 20px 48px rgb(2 6 23 / .46), 0 0 0 1px rgb(15 23 42 / .07);
+  outline: none;
+}
+.tour-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.tour-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgb(49 130 246 / .13);
+  color: #1B5FD0;
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: .01em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.tour-skip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin: -8px -6px -8px 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #475569;
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+}
+.tour-skip:active { background: #F1F5F9; }
+.tour-text {
+  margin: 0;
+  font-size: 18.5px;
+  font-weight: 800;
+  line-height: 1.38;
+  letter-spacing: -0.03em;
+  color: #0B1220;
+  word-break: keep-all;
+}
+.tour-hint {
+  margin: 6px 0 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.42;
+  letter-spacing: -0.01em;
+  color: #475569;
+  word-break: keep-all;
+}
+.tour-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+}
+.tour-next {
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-radius: 15px;
+  background: #3182F6;
+  color: #FFFFFF;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  box-shadow: 0 10px 22px rgb(49 130 246 / .30);
+  cursor: pointer;
+}
+.tour-next:active { transform: scale(.985); }
+.tour-secondary {
+  width: 100%;
+  min-height: 46px;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: #475569;
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+}
+.tour-secondary:active { background: #F1F5F9; }
+.tour-next:focus-visible, .tour-secondary:focus-visible, .tour-skip:focus-visible {
+  outline: 3px solid #3182F6;
+  outline-offset: 2px;
+}
+.tour-arrow {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: #FFFFFF;
+  transform: rotate(45deg);
+  box-shadow: -1px -1px 0 rgb(15 23 42 / .07);
+  pointer-events: none;
+}
 </style>
 </head>
 <body>
@@ -7303,6 +7457,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     $('scrim').classList.remove('open');
     document.body.classList.remove('sheet-open');
     renderAll();
+    tourOnPanelClosed();
   }
 
   function openNewSite() {
@@ -7344,6 +7499,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     state.tab = 'daily';
     state.day = todayStr();
     openPanel();
+    tourOnSiteReady();
   }
 
   function togglePaid(id) {
@@ -7717,6 +7873,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     state.day = todayStr();
     renderAll();
     renderPanel();
+    tourOnSiteReady();
   }
 
   // ---- events ----
@@ -8410,6 +8567,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   function closeInstallGuide() {
     var g = $('installGuide');
     if (g) g.hidden = true;
+    tourFlushPendingAfterInstall();
   }
   function hideInstallButton() {
     var btn = $('btnInstall');
@@ -8421,7 +8579,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     btn.hidden = isStandaloneMode();
   }
   function onInstallClick() {
-    if (isStandaloneMode()) { hideInstallButton(); return; }
+    if (isStandaloneMode()) { hideInstallButton(); tourFlushPendingAfterInstall(); return; }
     var ev = deferredInstallPrompt;
     if (!ev) { openInstallGuide(); return; }
     deferredInstallPrompt = null;
@@ -8436,10 +8594,12 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
           } else {
             showToast('설치를 취소했어요. 필요할 때 다시 [앱 설치]를 눌러 주세요.');
           }
-        }, function () {});
+          tourFlushPendingAfterInstall();
+        }, function () { tourFlushPendingAfterInstall(); });
       } else {
         hideInstallButton();
         showToast('앱 설치를 시작했어요. 설치가 끝나면 홈 화면에서 열 수 있어요.');
+        tourFlushPendingAfterInstall();
       }
     } catch (e) {
       openInstallGuide();
@@ -8512,6 +8672,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     if (main) main.textContent = canPrompt ? '📲 홈 화면에 앱 설치하기' : '📲 설치 방법 보기';
     if (hint) hint.textContent = postInstallHintText(env, canPrompt);
     postInstallUid = uid || '';
+    // 가입 직후 설치 팝업이 닫히면(어떤 경로로든) 바로 이어서 튜토리얼 1단계를 시작한다.
+    tour.pendingUid = uid || '';
     el.hidden = false;
     if (uid) markPostInstallSeen(uid);
     try { if (main && typeof main.focus === 'function') main.focus(); } catch (e) {}
@@ -8522,6 +8684,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     if (el) el.hidden = true;
     if (postInstallUid) markPostInstallSeen(postInstallUid);
     postInstallUid = '';
+    tourFlushPendingAfterInstall();
   }
   function onPostInstallMainClick() {
     var uid = postInstallUid;
@@ -8531,10 +8694,12 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     postInstallUid = '';
     if (postInstallCanPromptNow(installEnv())) {
       // 안드로이드 크롬: 기존 [앱 설치] 버튼과 같은 기본 설치 팝업 호출
+      //  (설치 요청 결과가 돌아오거나 안내 시트가 닫힐 때 onInstallClick → tourFlushPendingAfterInstall 로 튜토리얼 시작)
       onInstallClick();
     } else {
       // 아이폰 Safari·인앱 브라우저·미지원 환경: 기기별 설치 안내 시트로 이어 준다
       openInstallGuide();
+      tourFlushPendingAfterInstall();
     }
   }
   if ($('btnPostInstallMain')) $('btnPostInstallMain').addEventListener('click', onPostInstallMainClick);
@@ -8546,6 +8711,559 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     var el = $('postSignupInstall');
     if (el && !el.hidden) closePostSignupInstall();
   });
+
+  // ============================================================
+  // 🎮 스포트라이트 코치마크 튜토리얼 (체험 모드 · 신규 가입 직후 1회)
+  //  · 화면을 어둡게 덮고 현재 단계의 실제 DOM 요소만 투명 컷아웃 + 파란 펄스 링으로 강조한다.
+  //  · 말풍선 카드는 대상 위/아래에 자동 배치되어 화면 밖으로 잘리거나 대상을 가리지 않는다.
+  //  · 대상 버튼을 눌러야 하는 단계(체험 +1 · 첫 현장 등록 · 탭)는 컷아웃 클릭을 통과시켜 실제로 눌러 보게 한다.
+  //  · 체험: demo 진입마다 1회(1→2→3→4, +1 실제 클릭 시 자동 진행, 3·4는 탭 자동 전환)
+  //  · 가입 직후: 설치 팝업이 닫힌 뒤 1회 — 완료/건너뛰기 시 localStorage 'dobae_post_signup_tour_seen_<uid>' = '1'
+  // ============================================================
+  var TOUR_POST_SEEN_PREFIX = 'dobae_post_signup_tour_seen_';
+  var tour = {
+    active: false, kind: '', uid: '', step: 0, steps: [],
+    layer: null, shade: {}, dim: null, shield: null, ring: null, card: null, arrow: null,
+    raf: 0, waitingForSite: false, advancing: false, pendingUid: '',
+    cw: 0, ch: 0, missFrames: 0
+  };
+
+  function tourPostSeen(uid) {
+    if (!uid) return false;
+    try { return window.localStorage.getItem(TOUR_POST_SEEN_PREFIX + uid) === '1'; } catch (e) { return false; }
+  }
+  function markTourPostSeen(uid) {
+    if (!uid) return;
+    try { window.localStorage.setItem(TOUR_POST_SEEN_PREFIX + uid, '1'); } catch (e) {}
+  }
+  function tourHasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function tourFirstSiteId() {
+    var ids = [];
+    for (var k in state.sites) if (tourHasOwn(state.sites, k)) ids.push(k);
+    return ids.length ? ids[0] : '';
+  }
+  // 사이트 상세 패널(탭 바)이 화면에 보이게: 활성 현장이 없으면 첫 현장을 열고, 폰에서는 패널을 올린다.
+  function tourEnsureSitePanel(tab) {
+    var site = getActiveSite();
+    if (!site) {
+      var id = tourFirstSiteId();
+      if (!id) return false;
+      openSite(id);
+      site = getActiveSite();
+    }
+    if (!site) return false;
+    var panelEl = $('panel');
+    if (panelEl && !panelEl.classList.contains('open') && !isWide()) openSite(site.id);
+    if (tab) switchTab(tab);
+    return true;
+  }
+
+  // ---- 1) 체험 모드 튜토리얼 (4단계) ----
+  function demoTourSteps() {
+    return [
+      {
+        key: 'demo-1',
+        target: function () { return document.querySelector('#workList .work-step[data-delta="1"]'); },
+        text: '오늘 시공한 거 한 번만 눌러 보세요! (직접 눌러도 돼요)',
+        interactive: true,
+        nextLabel: '다음',
+        onEnter: function () { if (getActiveSite()) switchTab('daily'); else tourEnsureSitePanel('daily'); }
+      },
+      {
+        key: 'demo-2',
+        target: function () { return document.querySelector('.today-card'); },
+        text: '이렇게 바로 내 순수익이 자동 계산돼요!',
+        nextLabel: '다음'
+      },
+      {
+        key: 'demo-3',
+        target: function () { return document.querySelector('#staffList .staff-row'); },
+        text: '직원 공수·출근 기록하고 급여명세서도 카톡으로 바로 보내요.',
+        nextLabel: '다음',
+        onEnter: function () { switchTab('staff'); }
+      },
+      {
+        key: 'demo-4',
+        target: function () { return [document.querySelector('.settle-take'), document.querySelector('.settle-now')]; },
+        text: '이제 실제로 내 현장을 관리해 볼까요?',
+        onEnter: function () { switchTab('settle'); },
+        primaryLabel: '카카오/구글로 시작하기',
+        secondaryLabel: '계속 써보기'
+      }
+    ];
+  }
+
+  // ---- 2) 신규 가입 직후 튜토리얼 (4단계) ----
+  function signupTourSteps() {
+    return [
+      {
+        key: 'signup-1',
+        target: function () { return $('btnAddSite'); },
+        text: '여길 눌러 첫 현장을 등록하세요!',
+        hint: '현장 이름만 적고 [현장 만들기]를 누르면 돼요.',
+        interactive: true,
+        nextLabel: '다음',
+        onEnter: function () {
+          // 패널이 열려 '+' 버튼이 가려지면 닫아 첫 화면이 보이게
+          var panelEl = $('panel');
+          if (panelEl && panelEl.classList.contains('open')) closePanel();
+          try { window.scrollTo(0, 0); } catch (e) {}
+        }
+      },
+      {
+        key: 'signup-2',
+        target: function () { return $('tabBtnDaily'); },
+        text: '시공 끝나고 여기서 +1만 누르면 끝!',
+        interactive: true,
+        nextLabel: '다음',
+        noScroll: true,
+        onEnter: function () { if (tourEnsureSitePanel('daily')) { try { $('panel').scrollTop = 0; } catch (e) {} } }
+      },
+      {
+        key: 'signup-3',
+        target: function () { return $('tabBtnStaff'); },
+        text: '직원 출근·일당·급여명세서를 여기서 관리해요.',
+        interactive: true,
+        nextLabel: '다음',
+        noScroll: true,
+        onEnter: function () { tourEnsureSitePanel(); try { $('panel').scrollTop = 0; } catch (e) {} }
+      },
+      {
+        key: 'signup-4',
+        target: function () { return $('tabBtnSettle'); },
+        text: '내 순수익과 남은 잔금을 한눈에 확인해요!',
+        noScroll: true,
+        onEnter: function () { tourEnsureSitePanel(); try { $('panel').scrollTop = 0; } catch (e) {} },
+        primaryLabel: '시작하기!'
+      }
+    ];
+  }
+
+  // ---- 레이어 DOM ----
+  function tourNode(tag, cls) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    return n;
+  }
+  function tourBuildLayer() {
+    if (tour.layer) return;
+    var layer = tourNode('div', 'tour-layer');
+    layer.id = 'tourLayer';
+    var sides = ['top', 'bottom', 'left', 'right'];
+    for (var i = 0; i < sides.length; i++) {
+      var sh = tourNode('div', 'tour-shade tour-shade-' + sides[i]);
+      sh.setAttribute('aria-hidden', 'true');
+      layer.appendChild(sh);
+      tour.shade[sides[i]] = sh;
+    }    tour.shield = tourNode('div', 'tour-shield');
+    tour.shield.setAttribute('aria-hidden', 'true');
+    layer.appendChild(tour.shield);
+    tour.dim = tourNode('div', 'tour-dim');
+    tour.dim.setAttribute('aria-hidden', 'true');
+    layer.appendChild(tour.dim);
+    tour.ring = tourNode('div', 'tour-ring');
+    tour.ring.setAttribute('aria-hidden', 'true');
+    layer.appendChild(tour.ring);
+    document.body.appendChild(layer);
+    tour.layer = layer;
+  }
+  function tourBuildCard(step, total) {
+    var card = tourNode('div', 'tour-card');
+    card.id = 'tourCard';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'false');
+    card.setAttribute('aria-labelledby', 'tourTitle');
+    card.setAttribute('tabindex', '-1');
+
+    var top = tourNode('div', 'tour-top');
+    var badge = tourNode('span', 'tour-badge');
+    badge.id = 'tourBadge';
+    badge.textContent = (tour.step + 1) + ' / ' + total;
+    var skip = tourNode('button', 'tour-skip');
+    skip.type = 'button';
+    skip.id = 'tourSkip';
+    skip.setAttribute('aria-label', '튜토리얼 건너뛰기');
+    skip.textContent = '건너뛰기';
+    skip.addEventListener('click', function () { tourEnd('skip'); });
+    top.appendChild(badge);
+    top.appendChild(skip);
+    card.appendChild(top);
+
+    var txt = tourNode('p', 'tour-text');
+    txt.id = 'tourTitle';
+    txt.textContent = step.text || '';
+    card.appendChild(txt);
+
+    if (step.hint) {
+      var hint = tourNode('p', 'tour-hint');
+      hint.textContent = step.hint;
+      card.appendChild(hint);
+    }
+
+    var acts = tourNode('div', 'tour-actions');
+    var primary = tourNode('button', 'tour-next');
+    primary.type = 'button';
+    primary.id = 'tourNext';
+    var isLast = (tour.step >= total - 1);
+    primary.textContent = step.primaryLabel || (isLast ? '완료' : (step.nextLabel || '다음'));
+    primary.addEventListener('click', function () { tourPrimaryClick(step, total); });
+    acts.appendChild(primary);
+    if (step.secondaryLabel) {
+      var sec = tourNode('button', 'tour-secondary');
+      sec.type = 'button';
+      sec.id = 'tourSecondary';
+      sec.textContent = step.secondaryLabel;
+      sec.addEventListener('click', function () { tourEnd('finish'); });
+      acts.appendChild(sec);
+    }
+    card.appendChild(acts);
+
+    var arrow = tourNode('span', 'tour-arrow');
+    arrow.setAttribute('aria-hidden', 'true');
+    arrow.id = 'tourArrow';
+    card.appendChild(arrow);
+
+    tour.card = card;
+    tour.arrow = arrow;
+    tour.layer.appendChild(card);
+  }
+
+  // ---- 대상 측정·배치 ----
+  function tourFirstTarget(step) {
+    var t = step.target ? step.target() : null;
+    if (!t) return null;
+    if (t.getBoundingClientRect) return t;
+    for (var i = 0; i < t.length; i++) if (t[i] && t[i].getBoundingClientRect) return t[i];
+    return null;
+  }
+  function tourMeasure(step) {
+    var t = step.target ? step.target() : null;
+    if (!t) return null;
+    var els = (t.getBoundingClientRect) ? [t] : t;
+    var left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity, any = false;
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (!el || !el.getBoundingClientRect) continue;
+      var r = el.getBoundingClientRect();
+      if (!(r.width > 0 && r.height > 0)) continue;
+      any = true;
+      if (r.left < left) left = r.left;
+      if (r.top < top) top = r.top;
+      if (r.right > right) right = r.right;
+      if (r.bottom > bottom) bottom = r.bottom;
+    }
+    if (!any) return null;
+    return { left: left, top: top, right: right, bottom: bottom };
+  }
+  function tourSetBox(el, l, t, w, h) {
+    if (!el) return;
+    w = Math.max(0, w);
+    h = Math.max(0, h);
+    var sig = l + ',' + t + ',' + w + ',' + h;
+    if (el.__tourBox === sig) return;
+    el.__tourBox = sig;
+    el.style.left = l + 'px';
+    el.style.top = t + 'px';
+    el.style.width = w + 'px';
+    el.style.height = h + 'px';
+  }
+  function tourReposition() {
+    if (!tour.active || !tour.layer || !tour.card) return false;
+    var step = tour.steps[tour.step];
+    if (!step) return false;
+    var m = tourMeasure(step);
+    if (!m) return false;
+    var vw = window.innerWidth || document.documentElement.clientWidth || 390;
+    var vh = window.innerHeight || document.documentElement.clientHeight || 844;
+    var pad = 8;
+    var hole = {
+      left: Math.max(0, Math.round(m.left - pad)),
+      top: Math.max(0, Math.round(m.top - pad)),
+      right: Math.min(vw, Math.round(m.right + pad)),
+      bottom: Math.min(vh, Math.round(m.bottom + pad))
+    };
+    if (hole.right <= hole.left) hole.right = Math.min(vw, hole.left + 8);
+    if (hole.bottom <= hole.top) hole.bottom = Math.min(vh, hole.top + 8);
+    var hw = hole.right - hole.left;
+    var hh = hole.bottom - hole.top;
+
+    tourSetBox(tour.shade.top, 0, 0, vw, hole.top);
+    tourSetBox(tour.shade.bottom, 0, hole.bottom, vw, vh - hole.bottom);
+    tourSetBox(tour.shade.left, 0, hole.top, hole.left, hh);
+    tourSetBox(tour.shade.right, hole.right, hole.top, vw - hole.right, hh);
+    tourSetBox(tour.dim, hole.left, hole.top, hw, hh);
+    tourSetBox(tour.ring, hole.left, hole.top, hw, hh);
+    if (step.interactive) {
+      tour.shield.style.display = 'none';
+    } else {
+      tour.shield.style.display = 'block';
+      tourSetBox(tour.shield, hole.left, hole.top, hw, hh);
+    }
+
+    var card = tour.card;
+    if (!tour.cw || !tour.ch) {
+      tour.cw = card.offsetWidth || Math.min(340, vw - 24);
+      tour.ch = card.offsetHeight || 170;
+    }
+    var cw = tour.cw, ch = tour.ch;
+    var margin = 10, gap = 16;
+    var belowTop = hole.bottom + gap;
+    var aboveTop = hole.top - gap - ch;
+    var fitsBelow = (belowTop + ch) <= (vh - margin);
+    var fitsAbove = aboveTop >= margin;
+    var place;
+    if (fitsBelow) place = 'below';
+    else if (fitsAbove) place = 'above';
+    else place = ((vh - hole.bottom) >= hole.top) ? 'below' : 'above';
+    var topY = (place === 'below') ? belowTop : aboveTop;
+    if (topY < margin) topY = margin;
+    if (topY + ch > vh - margin) topY = Math.max(margin, vh - margin - ch);
+    var cx = (m.left + m.right) / 2;
+    var leftX = Math.round(cx - cw / 2);
+    if (leftX < margin) leftX = margin;
+    if (leftX + cw > vw - margin) leftX = Math.max(margin, vw - margin - cw);
+    var cardSig = leftX + ',' + Math.round(topY) + ',' + place + ',' + cx;
+    if (tour.cardSig !== cardSig) {
+      tour.cardSig = cardSig;
+      card.style.left = leftX + 'px';
+      card.style.top = Math.round(topY) + 'px';
+      card.setAttribute('data-place', place);
+      if (tour.arrow) {
+        var ax = Math.round(cx - leftX);
+        if (ax < 22) ax = 22;
+        if (ax > cw - 22) ax = cw - 22;
+        tour.arrow.style.left = (ax - 8) + 'px';
+        if (place === 'below') { tour.arrow.style.top = '-7px'; tour.arrow.style.bottom = 'auto'; }
+        else { tour.arrow.style.bottom = '-7px'; tour.arrow.style.top = 'auto'; }
+      }
+    }
+    return true;
+  }
+
+  function tourTick() {
+    tour.raf = 0;
+    if (!tour.active || tour.waitingForSite) return;
+    var found = tourReposition();
+    if (!found) {
+      tour.missFrames += 1;
+      if (tour.missFrames === 48) tourTargetMissing();
+    } else {
+      tour.missFrames = 0;
+    }
+    if (tour.active && !tour.waitingForSite && typeof requestAnimationFrame === 'function') {
+      tour.raf = requestAnimationFrame(tourTick);
+    }
+  }
+  function tourStartLoop() {
+    if (tour.raf) return;
+    if (typeof requestAnimationFrame !== 'function') return;
+    tour.raf = requestAnimationFrame(tourTick);
+  }
+  function tourStopLoop() {
+    if (tour.raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(tour.raf);
+    tour.raf = 0;
+  }
+  // 대상 요소를 찾지 못한 채 시간이 지나면(예: 현장이 없는 상태로 2단계 도달) 안전하게 되돌리거나 종료한다.
+  function tourTargetMissing() {
+    if (!tour.active) return;
+    if (tour.kind === 'signup' && tour.step > 0) {
+      if (tourEnsureSitePanel()) { tour.missFrames = 0; return; }
+      tourRenderStep(0);
+      return;
+    }
+    tourEnd('skip');
+  }
+
+  // ---- 단계 렌더 ----
+  function tourRenderStep(idx) {
+    if (!tour.active) return;
+    tour.steps = (tour.kind === 'demo') ? demoTourSteps() : signupTourSteps();
+    if (idx < 0 || idx >= tour.steps.length) { tourEnd('finish'); return; }
+    tour.step = idx;
+    tour.advancing = false;
+    tour.missFrames = 0;
+    var step = tour.steps[idx];
+    if (step.onEnter) { try { step.onEnter(); } catch (e) {} }
+    tourBuildLayer();
+    if (tour.card && tour.card.parentNode) tour.card.parentNode.removeChild(tour.card);
+    tour.cw = 0;
+    tour.ch = 0;
+    tour.cardSig = '';
+    tourBuildCard(step, tour.steps.length);
+    tour.layer.style.display = 'block';
+    tour.cw = tour.card.offsetWidth;
+    tour.ch = tour.card.offsetHeight;
+    tourReposition();
+    if (!step.noScroll) {
+      var first = tourFirstTarget(step);
+      if (first && typeof first.scrollIntoView === 'function') {
+        try { first.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }); }
+        catch (e) { try { first.scrollIntoView(); } catch (e2) {} }
+      }
+    }
+    tourStartLoop();
+    try { if (tour.card && typeof tour.card.focus === 'function') tour.card.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  function tourGo(idx) {
+    if (!tour.active) return;
+    tourRenderStep(idx);
+  }
+  function scheduleTourGo(idx, delay) {
+    if (!tour.active || tour.advancing) return;
+    tour.advancing = true;
+    setTimeout(function () {
+      if (!tour.active) return;
+      tour.advancing = false;
+      tourRenderStep(idx);
+    }, delay || 60);
+  }
+  function tourWaitForSite() {
+    if (!tour.active) return;
+    tour.waitingForSite = true;
+    tourStopLoop();
+    if (tour.layer) tour.layer.style.display = 'none';
+  }
+  function tourPrimaryClick(step, total) {
+    if (!tour.active) return;
+    if (step.key === 'demo-4') { tourEnd('finish'); tourExitDemoToSignup(); return; }
+    var isLast = (tour.step >= total - 1);
+    if (isLast) { tourEnd('finish'); return; }
+    if (step.key === 'signup-1' && !getActiveSite() && !tourFirstSiteId()) {
+      // 첫 현장이 없으면 '+' 버튼과 같은 새 현장 등록 폼을 열어 주고, 현장이 만들어지면 2단계로 이어 간다.
+      tourWaitForSite();
+      try { openNewSite(); } catch (e) {}
+      return;
+    }
+    tourGo(tour.step + 1);
+  }
+  function tourEnd(reason) {
+    if (!tour.active) return;
+    var kind = tour.kind, uid = tour.uid;
+    tourStopLoop();
+    tour.active = false;
+    tour.waitingForSite = false;
+    tour.advancing = false;
+    tour.kind = '';
+    tour.uid = '';
+    tour.step = 0;
+    tour.steps = [];
+    tour.missFrames = 0;
+    if (tour.layer && tour.layer.parentNode) tour.layer.parentNode.removeChild(tour.layer);
+    tour.layer = null;
+    tour.shade = {};
+    tour.dim = null;
+    tour.shield = null;
+    tour.ring = null;
+    tour.card = null;
+    tour.arrow = null;
+    tour.cw = 0;
+    tour.ch = 0;
+    tour.cardSig = '';
+    if (kind === 'signup' && uid && reason !== 'external') markTourPostSeen(uid);
+  }
+
+  // ---- 시작 ----
+  function startDemoTour() {
+    if (tour.active) return false;
+    var ds = null;
+    try { ds = (window.DobaeAuthCloud && typeof window.DobaeAuthCloud.demoStore === 'function') ? window.DobaeAuthCloud.demoStore() : null; } catch (e) { ds = null; }
+    if (!ds) return false;
+    if (!getActiveSite() && !tourEnsureSitePanel('daily')) return false;
+    tour.kind = 'demo';
+    tour.uid = '';
+    tour.waitingForSite = false;
+    tour.advancing = false;
+    tour.active = true;
+    tourRenderStep(0);
+    return true;
+  }
+  function startPostSignupTour(uid, force) {
+    if (!uid) return false;
+    if (tour.active) return false;
+    var st = null;
+    try { st = (window.DobaeAuthCloud && typeof window.DobaeAuthCloud._state === 'function') ? window.DobaeAuthCloud._state() : null; } catch (e) { st = null; }
+    if (st && st.demo && st.demo.active) return false;
+    if (st && st.view && st.view !== 'app') return false;
+    if (!force && tourPostSeen(uid)) return false;
+    var panelEl = $('panel');
+    if (panelEl && panelEl.classList.contains('open')) { try { closePanel(); } catch (e) {} }
+    tour.kind = 'signup';
+    tour.uid = uid;
+    tour.waitingForSite = false;
+    tour.advancing = false;
+    tour.active = true;
+    tourRenderStep(0);
+    return true;
+  }
+  function tourExitDemoToSignup() {
+    try {
+      if (window.DobaeAuthCloud && typeof window.DobaeAuthCloud.exitDemoToSignup === 'function') window.DobaeAuthCloud.exitDemoToSignup();
+    } catch (e) {}
+  }
+  // 가입 직후 설치 팝업 → (설치 요청/안내 시트) → 모두 닫히면 튜토리얼 1단계 시작
+  function tourFlushPendingAfterInstall() {
+    var uid = tour.pendingUid;
+    if (!uid) return;
+    var el = $('postSignupInstall');
+    if (el && !el.hidden) return;
+    var g = $('installGuide');
+    if (g && !g.hidden) return;
+    tour.pendingUid = '';
+    setTimeout(function () { startPostSignupTour(uid); }, 140);
+  }
+  // 현장이 만들어지거나 열린 직후(가입 직후 1단계에서 '+ 새 현장' → '현장 만들기' 뒤 2단계로 이어짐)
+  function tourOnSiteReady() {
+    if (!tour.active || tour.kind !== 'signup') return;
+    if (tour.waitingForSite) {
+      tour.waitingForSite = false;
+      setTimeout(function () { if (tour.active) tourRenderStep(1); }, 80);
+      return;
+    }
+    if (tour.step === 0) {
+      setTimeout(function () { if (tour.active && tour.step === 0) tourRenderStep(1); }, 80);
+    }
+  }
+  function tourOnPanelClosed() {
+    if (!tour.active || tour.kind !== 'signup') return;
+    if (tour.waitingForSite) {
+      tour.waitingForSite = false;
+      tourRenderStep(0);
+    }
+  }
+
+  // ---- 전역 이벤트 (Esc·대상 클릭 통과 감지) ----
+  document.addEventListener('keydown', function (ev) {
+    if (!ev || ev.key !== 'Escape' || !tour.active) return;
+    if (ev.preventDefault) ev.preventDefault();
+    if (ev.stopPropagation) ev.stopPropagation();
+    tourEnd('skip');
+  }, true);
+  document.addEventListener('click', function (ev) {
+    if (!tour.active || tour.waitingForSite || !ev || !ev.target || !ev.target.closest) return;
+    var step = tour.steps[tour.step];
+    if (!step) return;
+    var t = ev.target;
+    if (step.key === 'demo-1' && t.closest('#workList .work-step[data-delta="1"]')) {
+      // 실제 +1 버튼을 눌렀으면 → 숫자 반영 뒤 2단계로 자동 진행
+      scheduleTourGo(tour.step + 1, 460);
+      return;
+    }
+    if (step.key === 'signup-1' && t.closest('#btnAddSite')) {
+      // '+ 새 현장 추가'를 눌렀으면 등록 폼이 열리는 동안 잠시 숨고, 현장이 만들어지면 2단계로
+      tourWaitForSite();
+      return;
+    }
+    if (step.key === 'signup-2' && t.closest('#tabBtnDaily')) {
+      scheduleTourGo(tour.step + 1, 140);
+      return;
+    }
+    if (step.key === 'signup-3' && t.closest('#tabBtnStaff')) {
+      scheduleTourGo(tour.step + 1, 140);
+      return;
+    }
+  }, true);
+  window.addEventListener('resize', function () { tour.cw = 0; tour.ch = 0; tour.cardSig = ''; });
 
   // ---- 2단계(로그인·클라우드) 연동 훅 ----
   //  auth-cloud.js 가 서버 데이터를 localStorage 에 반영한 뒤 이 함수로 화면을 다시 그린다.
@@ -8575,7 +9293,11 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       return true;
     },
     // 신규 가입 직후 1회 앱 설치 안내 팝업 표시(표시되면 true). auth-cloud.js 가 호출한다.
-    showPostSignupInstall: function (uid) { return openPostSignupInstall(uid); }
+    showPostSignupInstall: function (uid) { return openPostSignupInstall(uid); },
+    // 🎮 튜토리얼 훅 — 체험 모드 진입 시 / 신규 가입 직후(설치 팝업이 없을 때) auth-cloud.js 가 호출
+    startDemoTour: function () { return startDemoTour(); },
+    startPostSignupTour: function (uid, force) { return startPostSignupTour(uid, force); },
+    stopTour: function () { tourEnd('external'); }
   };
 
   // ---- start (read only, no writes on load) ----

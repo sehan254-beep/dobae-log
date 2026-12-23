@@ -497,7 +497,14 @@
     var trigger = postSignup.trigger || '';
     postSignup.trigger = '';
     if (demo.active) return;
-    if (postSignupSeen(uid)) { clearPendingSignup(); return; }
+    if (postSignupSeen(uid)) {
+      clearPendingSignup();
+      // 설치 팝업은 이미 본 신규 가입자(예: 튜토리얼 도중 새로고침) → 팝업 없이 튜토리얼부터 이어서(미완료일 때만)
+      if (win.DobaeApp && typeof win.DobaeApp.startPostSignupTour === 'function') {
+        try { win.DobaeApp.startPostSignupTour(uid); } catch (e) {}
+      }
+      return;
+    }
     var pending = readPendingSignup();
     var createdMs = accountCreatedMs(profile);
     var age = isFinite(createdMs) ? (Date.now() - createdMs) : NaN;
@@ -510,6 +517,11 @@
     var shown = false;
     try { shown = win.DobaeApp.showPostSignupInstall(uid); } catch (e) { shown = false; }
     if (shown) markPostSignupSeen(uid);
+    // 설치 팝업이 뜨지 않는 신규 가입자(standalone 등)는 앱 진입 직후 바로 튜토리얼 1단계를 시작한다.
+    // (설치 팝업이 뜬 경우에는 index.html 이 팝업이 닫히거나 설치 안내가 끝난 뒤 같은 함수를 부른다.)
+    if (!shown && typeof win.DobaeApp.startPostSignupTour === 'function') {
+      try { win.DobaeApp.startPostSignupTour(uid); } catch (e) {}
+    }
   }
 
   // DOM 참조
@@ -2210,6 +2222,7 @@
 
   function showGate(view, notice, noticeKind) {
     if (app.view === 'app' || sync.started) pauseSync();
+    if (win.DobaeApp && typeof win.DobaeApp.stopTour === 'function') { try { win.DobaeApp.stopTour(); } catch (e) {} }
     hideBanner();
     hideRefBonusBanner();
     hideHeaderExtras();
@@ -3368,13 +3381,30 @@
     ensureDemoBanner();
     updateHeaderExtras();
     try { if (win.DobaeApp && typeof win.DobaeApp.reloadFromStorage === 'function') win.DobaeApp.reloadFromStorage(); } catch (e) {}
-    if (typeof setTimeout === 'function') setTimeout(focusDemoSite, 0);
+    if (typeof setTimeout === 'function') {
+      setTimeout(function () {
+        focusDemoSite();
+        // 가상 현장이 열려 화면이 자리 잡은 뒤 🎮 체험 튜토리얼 1단계 시작 (체험 진입마다 1회)
+        setTimeout(function () {
+          try {
+            if (demo.active && !demoDataPending() && win.DobaeApp && typeof win.DobaeApp.startDemoTour === 'function') win.DobaeApp.startDemoTour();
+          } catch (e) {}
+        }, 480);
+      }, 0);
+    }
+  }
+
+  // 체험 데이터가 아직 비워진 직후(체험이 끝난 뒤)인지 — setTimeout 콜백이 늦게 돌 때의 안전장치
+  function demoDataPending() {
+    if (!demo.active || !demo.data || !demo.data['dobae:site:' + DEMO_SITE_ID]) return true;
+    return false;
   }
 
   // 체험 종료: 메모리 저장소를 비우고 원래 localStorage 데이터로 화면을 되돌린 뒤
   //  landingSlide(0=1장, 3=4장 시작 화면) 위치의 랜딩으로 돌아간다.
   function exitDemo(landingSlide) {
     var wasActive = demo.active;
+    if (win.DobaeApp && typeof win.DobaeApp.stopTour === 'function') { try { win.DobaeApp.stopTour(); } catch (e) {} }
     demo.active = false;
     demo.data = null;
     if (doc.body && doc.body.classList) doc.body.classList.remove('dobae-demo-active');
@@ -3469,6 +3499,16 @@
     var outBtn = mkBtn('로그아웃', 'btn-sub', function () { doLogout('로그아웃됐어요.'); }, { 'data-action': 'logout-account' });
     outBtn.id = 'btnAccLogout';
     actions.appendChild(outBtn);
+    // 🎮 튜토리얼 다시 보기 — 계정 모달 맨 아래 작은 보조 버튼(선택 기능)
+    if (win.DobaeApp && typeof win.DobaeApp.startPostSignupTour === 'function' && app.user && app.user.id) {
+      var replayBtn = mkBtn('🎮 튜토리얼 다시 보기', 'btn-sub', function () {
+        var replayUid = app.user ? app.user.id : '';
+        closeAccount();
+        if (replayUid) { try { win.DobaeApp.startPostSignupTour(replayUid, true); } catch (e) {} }
+      }, { 'data-action': 'replay-tour', 'aria-label': '사용법 튜토리얼 다시 보기' });
+      replayBtn.id = 'btnReplayTour';
+      actions.appendChild(replayBtn);
+    }
     card.appendChild(actions);
 
     accountEl.appendChild(card);
@@ -5160,6 +5200,8 @@
   // 테스트·디버그용 상태 열람 훅 (읽기 전용 스냅샷)
   win.DobaeAuthCloud = {
     onLocalChange: onLocalChange,
+    // 체험 튜토리얼 마지막 단계 '카카오/구글로 시작하기' → 체험 종료 후 온보딩 마지막(4장 시작) 화면으로
+    exitDemoToSignup: function () { exitDemo(LP_TOTAL - 1); },
     // 체험 모드 중에만 index.html 이 dobae:* 저장을 메모리 맵으로 돌리게 하는 어댑터(평소 null)
     demoStore: demoStoreApi,
     _mockBackendFactory: createMockBackend,
