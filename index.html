@@ -5,20 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#14181F">
-<meta name="description" content="반장노트 — 도배 현장별 총공사비·직원 일당·출근·식대·기타경비·중간정산·순수익을 기록하는 정산 앱">
-<title>반장노트 · 도배 현장 정산</title>
+<meta name="description" content="도배통 — 도배 현장별 총공사비·직원 일당·출근·식대·기타경비·중간정산·순수익을 기록하는 정산 앱">
+<title>도배통 · 도배 현장 정산</title>
 
 <!-- 공유 미리보기 (Open Graph / Twitter) — 카카오톡·문자 등으로 링크를 보낼 때 표시 -->
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ko_KR">
-<meta property="og:site_name" content="반장노트">
-<meta property="og:title" content="반장노트 · 도배 현장 정산">
-<meta property="og:description" content="반장노트 — 도배 현장별 총공사비·평형별 진행도·직원 일당·경비·중간정산·순수익을 한눈에 관리하는 정산 웹앱">
+<meta property="og:site_name" content="도배통">
+<meta property="og:title" content="도배통 · 도배 현장 정산">
+<meta property="og:description" content="도배통 — 도배 현장별 총공사비·평형별 진행도·직원 일당·경비·중간정산·순수익을 한눈에 관리하는 정산 웹앱">
 <meta property="og:url" content="https://sehan254-beep.github.io/dobae-log/">
 <meta property="og:image" content="https://sehan254-beep.github.io/dobae-log/icon-512.png">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="반장노트 · 도배 현장 정산">
-<meta name="twitter:description" content="반장노트 — 도배 현장별 총공사비·평형별 진행도·직원 일당·경비·중간정산·순수익을 한눈에 관리하는 정산 웹앱">
+<meta name="twitter:title" content="도배통 · 도배 현장 정산">
+<meta name="twitter:description" content="도배통 — 도배 현장별 총공사비·평형별 진행도·직원 일당·경비·중간정산·순수익을 한눈에 관리하는 정산 웹앱">
 <meta name="twitter:image" content="https://sehan254-beep.github.io/dobae-log/icon-512.png">
 
 <!-- PWA -->
@@ -28,7 +28,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="반장노트">
+<meta name="apple-mobile-web-app-title" content="도배통">
 
 <!-- 웹폰트: Pretendard CDN (오프라인·차단 시 시스템 폰트로 자동 대체) -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -2320,7 +2320,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 </svg>
 <div class="wrap" id="appWrap">
   <header class="topbar">
-    <h1>반장노트</h1>
+    <h1>도배통</h1>
     <div class="top-actions" id="topActions" role="group" aria-label="사용법·앱 설치·공유·데이터 백업·복원·정산서 내보내기">
       <a class="top-btn guide-top-btn" id="btnTopGuide" href="./guide.html" title="큰 글씨 쉬운 사용법 보기" aria-label="큰 글씨 쉬운 사용법 보기">
         <svg class="glyph" aria-hidden="true"><use href="#glyph-help"></use></svg>
@@ -2867,7 +2867,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       <span class="legal-sep" aria-hidden="true">·</span>
       <a href="./legal.html#refund">환불 안내</a>
     </p>
-    <p class="legal-footer-op">반장노트 운영자 · 문의 <a href="mailto:sehan254@naver.com">sehan254@naver.com</a></p>
+    <p class="legal-footer-op">도배통 운영자 · 문의 <a href="mailto:sehan254@naver.com">sehan254@naver.com</a></p>
   </footer>
 </div>
 <div class="scrim" id="scrim"></div>
@@ -4568,7 +4568,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       return;
     }
     var json = JSON.stringify(data, null, 2);
-    var ok = downloadBlob('반장노트_백업_' + fileStamp() + '.json', new Blob([json], { type: 'application/json;charset=utf-8' }));
+    var ok = downloadBlob('도배통_백업_' + fileStamp() + '.json', new Blob([json], { type: 'application/json;charset=utf-8' }));
     if (ok) setMsg('backupMsg', '현장 ' + count + '곳을 백업 파일(JSON)로 저장했어요. 새 폰이나 다른 브라우저에서는 [불러오기]로 복원하세요.', 'ok');
     else setMsg('backupMsg', '백업 파일을 만들지 못했어요. 브라우저 다운로드 설정을 확인해 주세요.', 'err');
   }
@@ -4598,7 +4598,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       return { error: 'JSON 파일을 읽을 수 없어요. [백업]으로 만든 파일인지 확인해 주세요.' };
     }
     if (!raw || typeof raw !== 'object' || !raw.sites || typeof raw.sites !== 'object' || Array.isArray(raw.sites)) {
-      return { error: '반장노트 백업 파일이 아니에요. [백업] 버튼으로 만든 JSON 파일을 선택해 주세요.' };
+      return { error: '도배통 백업 파일이 아니에요. [백업] 버튼으로 만든 JSON 파일을 선택해 주세요.' };
     }
     var sites = {};
     var count = 0;
@@ -4625,7 +4625,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     if (!file) return;
     clearMsg('backupMsg');
     if (file.size > 10 * 1024 * 1024) {
-      setMsg('backupMsg', '파일이 너무 커요(10MB 초과). 반장노트 백업 파일을 선택해 주세요.', 'err');
+      setMsg('backupMsg', '파일이 너무 커요(10MB 초과). 도배통 백업 파일을 선택해 주세요.', 'err');
       return;
     }
     var reader = new FileReader();
@@ -8343,8 +8343,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 
   // ---- 공유 (모바일 공유 시트 / 미지원 시 링크 복사 + 토스트) ----
   var SHARE_URL = 'https://sehan254-beep.github.io/dobae-log/';
-  var SHARE_TITLE = '반장노트';
-  var SHARE_TEXT = '반장노트 — 도배 현장별 총공사비·평형별 진행도·직원 일당·경비·중간정산·순수익을 한눈에 관리하는 정산 웹앱';
+  var SHARE_TITLE = '도배통';
+  var SHARE_TEXT = '도배통 — 도배 현장별 총공사비·평형별 진행도·직원 일당·경비·중간정산·순수익을 한눈에 관리하는 정산 웹앱';
   var toastTimer = null;
   function showToast(text) {
     var el = $('appToast');
@@ -8520,7 +8520,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       items = [
         '화면 아래 가운데의 공유 버튼(네모에서 위로 화살표)을 누릅니다.',
         "목록을 내려 '홈 화면에 추가'를 누릅니다.",
-        "오른쪽 위 '추가'를 누르면 홈 화면에 반장노트 아이콘이 생겨요."
+        "오른쪽 위 '추가'를 누르면 홈 화면에 도배통 아이콘이 생겨요."
       ];
       showCopy = true;
     } else if (env.android) {

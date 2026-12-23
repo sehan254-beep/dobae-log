@@ -1,4 +1,4 @@
-/* 반장노트 (도배 현장 정산) — 오프라인 캐시 Service Worker
+/* 도배통 (도배 현장 정산) — 오프라인 캐시 Service Worker
  * - 앱 껍데기(HTML/CSS/JS/아이콘/배경)를 미리 캐시해 인터넷이 없어도 열린다.
  * - 데이터는 브라우저 localStorage에 저장되며, 파일로는 [백업]/[불러오기]로 옮긴다.
  * - 2단계(로그인·클라우드): config.js / auth-cloud.js 도 같은 껍데기에 포함한다.
@@ -7,7 +7,7 @@
  */
 'use strict';
 
-var VERSION = '2.2.20-draft';
+var VERSION = '2.2.21-draft';
 var CACHE_PREFIX = 'dobae-pwa-';
 var STATIC_CACHE = CACHE_PREFIX + 'static-' + VERSION;
 var RUNTIME_CACHE = CACHE_PREFIX + 'runtime-' + VERSION;

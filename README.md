@@ -1,4 +1,4 @@
-# 반장노트 (도배 현장 정산) — 독립 웹앱 / PWA
+# 도배통 (도배 현장 정산) — 독립 웹앱 / PWA
 
 도배 현장별 총공사비·직원 일당·출근·식대·기타경비·작업 진행도·중간정산·순수익을 기록하는 1페이지 웹앱입니다.
 미니앱 플랫폼 의존성 없이 **정적 파일만으로** 동작하므로 GitHub Pages, Vercel, Netlify, Cloudflare Pages 등
@@ -52,7 +52,7 @@ Supabase 프로젝트의 **Project Settings → API** 에서 값을 복사해 `c
 window.DOBAE_CONFIG = {
   supabaseUrl: "https://<프로젝트>.supabase.co",
   supabaseAnonKey: "<anon public key>",
-  appName: "반장노트",
+  appName: "도배통",
   contactText: "가입 승인·이용권 문의는 관리자에게 연락해 주세요.",
   priceGuide: "이용권 승인 후 모든 기기에서 자동 저장·동기화됩니다."
 };
@@ -133,7 +133,7 @@ UPDATE public.profiles SET role = 'admin', status = 'active', expires_at = null 
 상단 오른쪽 버튼 3개로 실행합니다.
 
 1. **백업** — 모든 현장(직원·일당 변동 이력·매일 기록·작업 진행도·식대·기타경비·중간정산·설정)을
-   `반장노트_백업_YYYY-MM-DD_HHmm.json` 파일로 저장합니다.
+   `도배통_백업_YYYY-MM-DD_HHmm.json` 파일로 저장합니다.
 2. **불러오기** — 백업 JSON 파일을 고르면 내용을 미리 보여주고, [불러오기]를 눌러 복원합니다.
    같은 현장(`id`)은 백업 내용으로 덮어쓰고, 백업에 없는 지금 현장·기록은 그대로 남습니다.
    새 폰·새 브라우저·캐시가 지워진 뒤 복구할 때 쓰세요.
