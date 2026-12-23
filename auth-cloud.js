@@ -1,4 +1,4 @@
-/* 도배 현장 정산장 — 2단계: 로그인 · 승인제 이용권 잠금 · 클라우드 동기화 · 관리자 화면
+/* 반장노트 (도배 현장 정산) — 2단계: 로그인 · 승인제 이용권 잠금 · 클라우드 동기화 · 관리자 화면
  *
  *  · config.js(window.DOBAE_CONFIG)의 supabaseUrl / supabaseAnonKey 가 둘 다 비어 있으면
  *    이 파일은 아무것도 하지 않고 기존 1단계(이 기기 로컬 저장) 모드로 둔다.
@@ -25,7 +25,7 @@
   // 1단계(로컬 저장) 모드: 아무것도 하지 않는다.
   if (!CONFIG_PRESENT && !PREVIEW) return;
 
-  var APP_NAME = String(CFG.appName || '도배 현장 정산장');
+  var APP_NAME = String(CFG.appName || '반장노트');
   var CONTACT_TEXT = String(CFG.contactText || '가입 승인·이용권 문의는 관리자에게 연락해 주세요.');
   var PRICE_GUIDE = String(CFG.priceGuide || '이용권 승인 후 모든 기기에서 자동 저장·동기화됩니다.');
   var CONTACT_EMAIL = String(CFG.contactEmail || 'sehan254@naver.com');
@@ -1303,7 +1303,7 @@
     brand.appendChild(mk('div', 'gate-logo', '도'));
     var t = mk('div', 'gate-brand-text');
     t.appendChild(mk('div', 'gate-appname', APP_NAME));
-    t.appendChild(mk('div', 'gate-sub', '현장 정산을 한눈에'));
+    t.appendChild(mk('div', 'gate-sub', '도배 현장 정산을 한눈에'));
     brand.appendChild(t);
     return brand;
   }
@@ -1326,7 +1326,7 @@
     line.appendChild(mk('span', 'gate-legal-sep', '·'));
     line.appendChild(gateLegalLink('환불 안내', './legal.html#refund'));
     box.appendChild(line);
-    box.appendChild(mk('p', 'gate-legal-op', '도배 현장 정산장 운영자 · 문의 ' + CONTACT_EMAIL));
+    box.appendChild(mk('p', 'gate-legal-op', '반장노트 운영자 · 문의 ' + CONTACT_EMAIL));
     return box;
   }
 
@@ -1523,7 +1523,7 @@
   function lpIntroSlide() {
     var slide = lpSlideShell(0);
     var hero = mk('div', 'lp-card lp-hero');
-    hero.setAttribute('aria-label', '도배 현장 정산장 소개');
+    hero.setAttribute('aria-label', '반장노트 소개');
     var label = mk('span', 'lp-label');
     var lic = mk('span', 'lp-label-ic', '🧱');
     lic.setAttribute('aria-hidden', 'true');
@@ -1780,7 +1780,7 @@
     view.setAttribute('tabindex', '0');
     view.setAttribute('role', 'group');
     view.setAttribute('aria-roledescription', 'carousel');
-    view.setAttribute('aria-label', '도배 현장 정산장 소개 ' + N + '장. 좌우로 넘겨서 볼 수 있어요.');
+    view.setAttribute('aria-label', '반장노트 소개 ' + N + '장. 좌우로 넘겨서 볼 수 있어요.');
 
     var slides = [];
     var shots = [];
@@ -3535,7 +3535,7 @@
     return base + '?ref=' + encodeURIComponent(code);
   }
   function inviteShareTextFor(code) {
-    return '신축현장 도배 정산 앱인데 이거 편해요! 아래 링크로 가입하면 서로 1개월 무료로 쓸 수 있어요 🙌\n' + inviteLinkFor(code);
+    return '신축현장 도배 정산 앱 "반장노트"인데 이거 편해요! 아래 링크로 가입하면 서로 1개월 무료로 쓸 수 있어요 🙌\n' + inviteLinkFor(code);
   }
 
   function accountRefSetMsg(text, kind) {
@@ -3582,7 +3582,7 @@
     };
     if (typeof nav.share === 'function') {
       try {
-        Promise.resolve(nav.share({ title: '도배 현장 정산장', text: text })).then(function () {}, function (err) {
+        Promise.resolve(nav.share({ title: '반장노트', text: text })).then(function () {}, function (err) {
           if (err && err.name === 'AbortError') return;   // 사용자가 공유 창을 닫음
           fallbackCopy();
         });
