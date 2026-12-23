@@ -8717,7 +8717,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   //  · 화면을 어둡게 덮고 현재 단계의 실제 DOM 요소만 투명 컷아웃 + 파란 펄스 링으로 강조한다.
   //  · 말풍선 카드는 대상 위/아래에 자동 배치되어 화면 밖으로 잘리거나 대상을 가리지 않는다.
   //  · 대상 버튼을 눌러야 하는 단계(체험 +1 · 첫 현장 등록 · 탭)는 컷아웃 클릭을 통과시켜 실제로 눌러 보게 한다.
-  //  · 체험: demo 진입마다 1회(1→2→3→4, +1 실제 클릭 시 자동 진행, 3·4는 탭 자동 전환)
+  //  · 체험: demo 진입마다 1회(1→2→3→4→5, +1 실제 클릭 시 자동 진행, 3·4·5는 탭 자동 전환 — 5는 현장 탭 비율(%) 영역)
   //  · 가입 직후: 설치 팝업이 닫힌 뒤 1회 — 완료/건너뛰기 시 localStorage 'dobae_post_signup_tour_seen_<uid>' = '1'
   // ============================================================
   var TOUR_POST_SEEN_PREFIX = 'dobae_post_signup_tour_seen_';
@@ -8758,7 +8758,33 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     return true;
   }
 
-  // ---- 1) 체험 모드 튜토리얼 (4단계) ----
+  // ---- 5단계(현장 탭): 첫 평형 카드의 '비율 · 텍스 상세 설정'을 펼쳐 천장·벽·텍스 비율(%) 입력 칸을 스포트라이트한다. ----
+  function tourOpenRateSection() {
+    var list = $('siteTypeList');
+    if (!list) return null;
+    var card = list.querySelector('.type-card');
+    if (!card) return null;
+    var adv = card.querySelector('.type-adv');
+    var toggle = card.querySelector('.type-adv-toggle');
+    if (adv && adv.hidden && toggle) { try { toggle.click(); } catch (e) {} }
+    return card;
+  }
+  function tourRateTarget() {
+    var card = tourOpenRateSection();
+    if (!card) return null;
+    var adv = card.querySelector('.type-adv');
+    if (!adv || adv.hidden) return null;
+    // 천장%·벽% / 방천장%·거실천장% / 벽정배%·텍스% 세 줄(라벨 포함)을 한 영역으로 비춘다.
+    var grids = adv.querySelectorAll('.field-grid');
+    var fields = [];
+    for (var i = 0; i < grids.length && i < 3; i++) {
+      var fs = grids[i].querySelectorAll('.field');
+      for (var j = 0; j < fs.length; j++) fields.push(fs[j]);
+    }
+    return fields.length ? fields : null;
+  }
+
+  // ---- 1) 체험 모드 튜토리얼 (5단계) ----
   function demoTourSteps() {
     return [
       {
@@ -8785,15 +8811,25 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       {
         key: 'demo-4',
         target: function () { return [document.querySelector('.settle-take'), document.querySelector('.settle-now')]; },
-        text: '이제 실제로 내 현장을 관리해 볼까요?',
-        onEnter: function () { switchTab('settle'); },
+        text: '내가 가져가는 금액과 현재 순수익을 여기서 한눈에 봐요!',
+        nextLabel: '다음',
+        onEnter: function () { switchTab('settle'); }
+      },
+      {
+        key: 'demo-5',
+        target: function () { return tourRateTarget(); },
+        text: '우리 현장에 맞게 천장·벽·텍스 비율(%)을 여기서 마음대로 조절해요!',
+        onEnter: function () {
+          if (getActiveSite()) switchTab('info'); else tourEnsureSitePanel('info');
+          tourOpenRateSection();
+        },
         primaryLabel: '카카오/구글로 시작하기',
         secondaryLabel: '계속 써보기'
       }
     ];
   }
 
-  // ---- 2) 신규 가입 직후 튜토리얼 (4단계) ----
+  // ---- 2) 신규 가입 직후 튜토리얼 (5단계) ----
   function signupTourSteps() {
     return [
       {
@@ -8832,8 +8868,19 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         key: 'signup-4',
         target: function () { return $('tabBtnSettle'); },
         text: '내 순수익과 남은 잔금을 한눈에 확인해요!',
+        nextLabel: '다음',
         noScroll: true,
-        onEnter: function () { tourEnsureSitePanel(); try { $('panel').scrollTop = 0; } catch (e) {} },
+        onEnter: function () { tourEnsureSitePanel(); try { $('panel').scrollTop = 0; } catch (e) {} }
+      },
+      {
+        key: 'signup-5',
+        target: function () { return tourRateTarget(); },
+        text: '천장·벽·텍스 비율(%)도 여기서 현장마다 바꿀 수 있어요!',
+        onEnter: function () {
+          tourEnsureSitePanel('info');
+          try { $('panel').scrollTop = 0; } catch (e) {}
+          tourOpenRateSection();
+        },
         primaryLabel: '시작하기!'
       }
     ];
@@ -9126,7 +9173,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   }
   function tourPrimaryClick(step, total) {
     if (!tour.active) return;
-    if (step.key === 'demo-4') { tourEnd('finish'); tourExitDemoToSignup(); return; }
+    if (step.key === 'demo-5') { tourEnd('finish'); tourExitDemoToSignup(); return; }
     var isLast = (tour.step >= total - 1);
     if (isLast) { tourEnd('finish'); return; }
     if (step.key === 'signup-1' && !getActiveSite() && !tourFirstSiteId()) {
