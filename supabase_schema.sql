@@ -775,6 +775,8 @@ grant execute on function public.submit_feedback(text, text) to authenticated, s
 
 -- 3-1) auth.users 에 새 행이 생기면 profiles 행을 자동 생성한다.
 --      - 표시 이름·휴대폰은 회원가입 시 넘긴 raw_user_meta_data 에서 가져온다.
+--        표시 이름은 display_name → full_name → name → nickname 순서로, 빈 값이 아닌 첫 값을 쓴다.
+--        (카카오 OAuth 는 display_name 키 없이 name·full_name 만 주므로 그대로면 ''가 저장된다.)
 --      - 그로블 사전 결제(pending_license_grants) 예약이 이 이메일에 있으면
 --        30일 무료 체험 대신 예약 일수(기본 365일)를 즉시 지급하고 applied_at = now() 로 표시한다.
 --      - 그 외 신규 가입자는 자동 30일 무료 체험으로 즉시 시작한다:
@@ -817,7 +819,19 @@ begin
   values (
     new.id,
     coalesce(new.email, ''),
-    coalesce(left(btrim(coalesce(new.raw_user_meta_data ->> 'display_name', '')), 60), ''),
+    coalesce(
+      left(
+        coalesce(
+          nullif(btrim(coalesce(new.raw_user_meta_data ->> 'display_name', '')), ''),
+          nullif(btrim(coalesce(new.raw_user_meta_data ->> 'full_name', '')), ''),
+          nullif(btrim(coalesce(new.raw_user_meta_data ->> 'name', '')), ''),
+          nullif(btrim(coalesce(new.raw_user_meta_data ->> 'nickname', '')), ''),
+          ''
+        ),
+        60
+      ),
+      ''
+    ),
     coalesce(left(btrim(coalesce(new.raw_user_meta_data ->> 'phone', '')), 30), ''),
     'user',
     'active',
