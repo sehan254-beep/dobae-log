@@ -449,6 +449,69 @@
   };
   var pendingLandingSlide = -1;   // 체험 종료 후 랜딩을 특정 장(0=1장, 3=4장 시작)에서 열기 위한 값
 
+  // 가입 직후 1회 앱 설치 안내 팝업
+  //  · 이메일 가입 직후(trigger 'signup') · 카카오/구글 OAuth 신규 가입 복귀(trigger 'init')
+  //  · 가입 버튼을 누르는 순간 localStorage 에 표시(pending)를 남겨 OAuth 리다이렉트·이메일 인증을 건너뛰어도 살아남는다.
+  //  · 사용자 ID 기준 완료 플래그(dobae_post_signup_install_seen_<uid>)로 딱 1번만 뜬다.
+  var POST_SIGNUP_SEEN_PREFIX = 'dobae_post_signup_install_seen_';
+  var POST_SIGNUP_PENDING_KEY = META_PREFIX + 'pendingSignup';
+  var SIGNUP_FRESH_MS = 10 * 60 * 1000;               // profiles.created_at 이 이 시간 이내면 '신규 가입 직후'
+  var PENDING_SIGNUP_TTL_MS = 24 * 60 * 60 * 1000;    // 이메일 인증 링크처럼 늦게 돌아와도 같은 가입 건이면 인식
+  var SIGNUP_EVENT_TOLERANCE_MS = 5 * 60 * 1000;      // pending 시각과 profiles.created_at 이 같은 가입 건인지 허용 차이
+  var postSignup = { checkedUid: null, trigger: '' };
+
+  function postSignupSeen(uid) {
+    return uid ? lsGet(POST_SIGNUP_SEEN_PREFIX + uid) === '1' : true;
+  }
+  function markPostSignupSeen(uid) {
+    if (uid) lsSet(POST_SIGNUP_SEEN_PREFIX + uid, '1');
+  }
+  function markPendingSignup(via, provider) {
+    try {
+      lsSet(POST_SIGNUP_PENDING_KEY, JSON.stringify({ via: via || 'email', provider: provider || '', ts: Date.now() }));
+    } catch (e) {}
+  }
+  function readPendingSignup() {
+    var raw = lsGet(POST_SIGNUP_PENDING_KEY);
+    if (!raw) return null;
+    try {
+      var o = JSON.parse(raw);
+      if (!o || typeof o.ts !== 'number') { lsRemove(POST_SIGNUP_PENDING_KEY); return null; }
+      if (Date.now() - o.ts > PENDING_SIGNUP_TTL_MS || o.ts - Date.now() > 60000) { lsRemove(POST_SIGNUP_PENDING_KEY); return null; }
+      return o;
+    } catch (e) { lsRemove(POST_SIGNUP_PENDING_KEY); return null; }
+  }
+  function clearPendingSignup() { lsRemove(POST_SIGNUP_PENDING_KEY); }
+  function accountCreatedMs(profile) {
+    var iso = (profile && profile.created_at) || (app.user && app.user.created_at) || '';
+    var t = iso ? new Date(iso).getTime() : NaN;
+    return isFinite(t) ? t : NaN;
+  }
+  // 신규 가입 직후에만 1회 설치 안내 팝업을 띄운다(체험 모드·standalone·이미 띄운 회원 제외).
+  function maybeOfferPostSignupInstall(profile) {
+    if (!profile || !app.user) return;
+    var uid = profile.id || app.user.id;
+    if (!uid) return;
+    if (postSignup.checkedUid === uid) return;
+    postSignup.checkedUid = uid;
+    var trigger = postSignup.trigger || '';
+    postSignup.trigger = '';
+    if (demo.active) return;
+    if (postSignupSeen(uid)) { clearPendingSignup(); return; }
+    var pending = readPendingSignup();
+    var createdMs = accountCreatedMs(profile);
+    var age = isFinite(createdMs) ? (Date.now() - createdMs) : NaN;
+    var fresh = isFinite(age) && age >= -SIGNUP_EVENT_TOLERANCE_MS && age <= SIGNUP_FRESH_MS;
+    var sameSignupEvent = !!(pending && isFinite(createdMs) && Math.abs(createdMs - pending.ts) <= SIGNUP_EVENT_TOLERANCE_MS);
+    clearPendingSignup();
+    var isNewSignup = trigger === 'signup' || sameSignupEvent || (fresh && trigger === 'init');
+    if (!isNewSignup) return;
+    if (!win.DobaeApp || typeof win.DobaeApp.showPostSignupInstall !== 'function') return;
+    var shown = false;
+    try { shown = win.DobaeApp.showPostSignupInstall(uid); } catch (e) { shown = false; }
+    if (shown) markPostSignupSeen(uid);
+  }
+
   // DOM 참조
   var gateEl = null, gateBody = null, gateBackBtn = null, bannerEl = null, refBonusEl = null, accountEl = null, adminEls = {};
   var lpCarCleanup = null;   // 랜딩 캐러셀(리사이즈 리스너·타이머) 정리 함수
@@ -2267,10 +2330,12 @@
     app.busy = true;
     setOAuthBusy(true);
     rememberOAuthProvider(p);
+    if (mode === 'signup') markPendingSignup('oauth', p);
     Promise.resolve().then(function () {
       return auth.signInWithOAuth({ provider: p, options: { redirectTo: redirectTo } });
     }).then(function (res) {
       if (res && res.error) {
+        if (mode === 'signup') clearPendingSignup();
         app.busy = false;
         setOAuthBusy(false);
         showOAuthFailure(ko + ' 로그인에 실패했어요. ' + translateAuthError(res.error, p));
@@ -2283,6 +2348,7 @@
         }, 4000);
       }
     }).catch(function (err) {
+      if (mode === 'signup') clearPendingSignup();
       app.busy = false;
       setOAuthBusy(false);
       showOAuthFailure(ko + ' 로그인에 실패했어요. ' + translateAuthError(err, p));
@@ -2312,6 +2378,7 @@
     var next = computeView(profile);
     if (next === 'app') {
       enterApp();
+      maybeOfferPostSignupInstall(profile);
     } else {
       showGate(next);
     }
@@ -2328,6 +2395,7 @@
 
   function afterSignedIn(trigger) {
     if (!app.user) return;
+    postSignup.trigger = trigger || '';
     var uid = app.user.id;
     app.profile = null;
     var cached = readCachedProfile(uid);
@@ -2478,6 +2546,7 @@
     var btn = $('gateSubmit');
     setBusy(btn, true, '무료 체험 시작 중...');
     setGateMsg('');
+    markPendingSignup('email', '');
     Promise.resolve().then(function () {
       return app.client.auth.signUp({
         email: email,
@@ -2487,6 +2556,7 @@
     }).then(function (res) {
       app.busy = false;
       if (res && res.error) {
+        clearPendingSignup();
         setBusy(btn, false);
         setGateMsg(translateAuthError(res.error), 'err');
         return;
@@ -2505,6 +2575,7 @@
       }
     }).catch(function (err) {
       app.busy = false;
+      clearPendingSignup();
       setBusy(btn, false);
       setGateMsg(translateAuthError(err), 'err');
     });
@@ -2561,6 +2632,8 @@
     app.session = null;
     app.user = null;
     app.profile = null;
+    postSignup.checkedUid = null;
+    postSignup.trigger = '';
     if (uid) removeCachedProfile(uid);
     hideHeaderExtras();
     var p = null;

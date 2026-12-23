@@ -2009,6 +2009,107 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 @media (min-width: 880px) {
   .install-backdrop { align-items: center; }
 }
+/* 가입 직후 1회 앱 설치(PWA) 안내 팝업 */
+.post-install-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 230;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 14px;
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  background: rgb(6 10 18 / .58);
+}
+.post-install-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+  padding: 22px 18px 14px;
+  border-radius: 26px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 20px 50px rgb(0 0 0 / .34);
+  text-align: center;
+  animation: postInstallIn 220ms ease-out;
+}
+@keyframes postInstallIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.post-install-x {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 44px;
+  height: 44px;
+}
+.post-install-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 4px auto 10px;
+  padding: 7px 15px;
+  border-radius: 999px;
+  background: rgb(49 130 246 / .12);
+  color: var(--key-strong);
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.post-install-title {
+  margin: 0 auto 8px;
+  max-width: 330px;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.36;
+  word-break: keep-all;
+}
+.post-install-desc {
+  margin: 0 auto 12px;
+  max-width: 330px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--quiet);
+  line-height: 1.45;
+  word-break: keep-all;
+}
+.post-install-hint {
+  display: block;
+  margin: 0 0 14px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+.post-install-main {
+  width: 100%;
+  min-height: 58px;
+  border-radius: 18px;
+  font-size: 17.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  box-shadow: 0 10px 22px rgb(49 130 246 / .30);
+}
+.post-install-later {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--quiet);
+  font-size: 15px;
+  font-weight: 700;
+}
+.post-install-later:active { background: var(--fill); }
+@media (min-width: 880px) {
+  .post-install-backdrop { align-items: center; }
+}
 /* 약관·개인정보·환불 안내 푸터 */
 .legal-footer {
   margin: 22px 4px 0;
@@ -2637,6 +2738,20 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         <button type="button" class="btn-primary" id="btnInstallOk">확인</button>
       </div>
     </div>
+  </div>
+</div>
+<!-- 가입 직후 1회 앱 설치(PWA) 안내 팝업 -->
+<div class="post-install-backdrop" id="postSignupInstall" hidden role="dialog" aria-modal="true" aria-labelledby="postInstallTitle" aria-describedby="postInstallDesc">
+  <div class="post-install-sheet" id="postInstallSheet">
+    <button type="button" class="icon-btn post-install-x" id="btnPostInstallClose" aria-label="닫기">
+      <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+    </button>
+    <div class="post-install-badge" id="postInstallBadge">🎉 가입 완료!</div>
+    <h2 class="post-install-title" id="postInstallTitle">홈 화면에 앱으로 깔아 두면 주소 안 잊어버리고 1초 만에 열려요!</h2>
+    <p class="post-install-desc" id="postInstallDesc">정산 기록은 계정에 안전하게 저장됐어요.</p>
+    <p class="post-install-hint" id="postInstallHint"></p>
+    <button type="button" class="btn-primary post-install-main" id="btnPostInstallMain">📲 설치 방법 보기</button>
+    <button type="button" class="post-install-later" id="btnPostInstallLater">나중에 할게요</button>
   </div>
 </div>
 <!-- 급여명세서 모달 (직원 탭) -->
@@ -8334,11 +8449,13 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     try { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); } catch (e) {}
     deferredInstallPrompt = ev;
     updateInstallButtonVisibility();
+    refreshPostSignupInstallIfOpen();
   });
   window.addEventListener('appinstalled', function () {
     deferredInstallPrompt = null;
     hideInstallButton();
     closeInstallGuide();
+    closePostSignupInstall();
     showToast('홈 화면에 앱을 설치했어요!');
   });
   if ($('btnInstall')) $('btnInstall').addEventListener('click', onInstallClick);
@@ -8348,6 +8465,87 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   if ($('btnCopyUrl')) $('btnCopyUrl').addEventListener('click', copyPageUrl);
   if ($('installGuide')) $('installGuide').addEventListener('click', function (ev) { if (ev && ev.target === $('installGuide')) closeInstallGuide(); });
   updateInstallButtonVisibility();
+
+  // ---- 가입 직후 1회 앱 설치(PWA) 안내 팝업 ----
+  //  · auth-cloud.js 가 신규 가입 직후(이메일 가입·카카오/구글 OAuth 복귀) 1회만 호출한다.
+  //  · 사용자 ID 기준 완료 플래그(dobae_post_signup_install_seen_<uid>)를 남겨 다시 뜨지 않는다.
+  //  · standalone(홈 화면 앱) 실행 중에는 뜨지 않는다.
+  var POST_INSTALL_SEEN_PREFIX = 'dobae_post_signup_install_seen_';
+  var postInstallUid = '';
+  function postInstallSeen(uid) {
+    if (!uid) return false;
+    try { return lsGet(POST_INSTALL_SEEN_PREFIX + uid) === '1'; } catch (e) { return false; }
+  }
+  function markPostInstallSeen(uid) {
+    if (!uid) return;
+    try { lsSet(POST_INSTALL_SEEN_PREFIX + uid, '1'); } catch (e) {}
+  }
+  function postInstallCanPromptNow(env) {
+    return !!deferredInstallPrompt && !env.inApp && !env.ios;
+  }
+  function postInstallHintText(env, canPrompt) {
+    if (canPrompt) return '아래 버튼을 누르면 설치 창이 바로 열려요.';
+    if (env.inApp) return '오른쪽 위 메뉴에서 "외부 브라우저로 열기"를 누르거나, 아래 [설치 방법 보기] → [크롬으로 열기]를 눌러 주세요.';
+    if (env.ios) return "아래 공유 버튼(⬆️) → '홈 화면에 추가' → '추가'를 누르면 끝!";
+    if (env.android) return "Chrome 오른쪽 위 ⋮ → '앱 설치' → '설치'를 누르면 끝!";
+    return '브라우저 주소창의 설치 아이콘이나 메뉴의 앱 설치를 눌러 주세요.';
+  }
+  function refreshPostSignupInstallIfOpen() {
+    var el = $('postSignupInstall');
+    if (!el || el.hidden) return;
+    var env = installEnv();
+    var canPrompt = postInstallCanPromptNow(env);
+    var main = $('btnPostInstallMain');
+    var hint = $('postInstallHint');
+    if (main) main.textContent = canPrompt ? '📲 홈 화면에 앱 설치하기' : '📲 설치 방법 보기';
+    if (hint) hint.textContent = postInstallHintText(env, canPrompt);
+  }
+  function openPostSignupInstall(uid) {
+    var el = $('postSignupInstall');
+    if (!el) return false;
+    if (isStandaloneMode()) return false;
+    if (uid && postInstallSeen(uid)) return false;
+    var env = installEnv();
+    var canPrompt = postInstallCanPromptNow(env);
+    var main = $('btnPostInstallMain');
+    var hint = $('postInstallHint');
+    if (main) main.textContent = canPrompt ? '📲 홈 화면에 앱 설치하기' : '📲 설치 방법 보기';
+    if (hint) hint.textContent = postInstallHintText(env, canPrompt);
+    postInstallUid = uid || '';
+    el.hidden = false;
+    if (uid) markPostInstallSeen(uid);
+    try { if (main && typeof main.focus === 'function') main.focus(); } catch (e) {}
+    return true;
+  }
+  function closePostSignupInstall() {
+    var el = $('postSignupInstall');
+    if (el) el.hidden = true;
+    if (postInstallUid) markPostInstallSeen(postInstallUid);
+    postInstallUid = '';
+  }
+  function onPostInstallMainClick() {
+    var uid = postInstallUid;
+    if (uid) markPostInstallSeen(uid);
+    var el = $('postSignupInstall');
+    if (el) el.hidden = true;
+    postInstallUid = '';
+    if (postInstallCanPromptNow(installEnv())) {
+      // 안드로이드 크롬: 기존 [앱 설치] 버튼과 같은 기본 설치 팝업 호출
+      onInstallClick();
+    } else {
+      // 아이폰 Safari·인앱 브라우저·미지원 환경: 기기별 설치 안내 시트로 이어 준다
+      openInstallGuide();
+    }
+  }
+  if ($('btnPostInstallMain')) $('btnPostInstallMain').addEventListener('click', onPostInstallMainClick);
+  if ($('btnPostInstallLater')) $('btnPostInstallLater').addEventListener('click', closePostSignupInstall);
+  if ($('btnPostInstallClose')) $('btnPostInstallClose').addEventListener('click', closePostSignupInstall);
+  if ($('postSignupInstall')) $('postSignupInstall').addEventListener('click', function (ev) { if (ev && ev.target === $('postSignupInstall')) closePostSignupInstall(); });
+  document.addEventListener('keydown', function (ev) {
+    if (!ev || ev.key !== 'Escape') return;
+    var el = $('postSignupInstall');
+    if (el && !el.hidden) closePostSignupInstall();
+  });
 
   // ---- 2단계(로그인·클라우드) 연동 훅 ----
   //  auth-cloud.js 가 서버 데이터를 localStorage 에 반영한 뒤 이 함수로 화면을 다시 그린다.
@@ -8375,7 +8573,9 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       renderAll();
       if (state.activeSiteId || state.newSite) renderPanel();
       return true;
-    }
+    },
+    // 신규 가입 직후 1회 앱 설치 안내 팝업 표시(표시되면 true). auth-cloud.js 가 호출한다.
+    showPostSignupInstall: function (uid) { return openPostSignupInstall(uid); }
   };
 
   // ---- start (read only, no writes on load) ----
