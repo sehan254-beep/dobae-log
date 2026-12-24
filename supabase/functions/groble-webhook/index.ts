@@ -12,17 +12,25 @@
 //      · constant-time 비교, 현재 시크릿 불일치 시 이전 시크릿(PREVIOUS)도 1회 비교
 //      · 시크릿 미설정 → 503 (서명 검증 우회 금지), 서명 불일치 → 401
 //   2) X-Groble-Idempotency-Key 를 public.payment_events.idempotency_key (unique) 로 저장해 중복 배달을 200 duplicate 로 종료
-//   3) payment.completed
-//      · pricing.finalAmount >= 20000 && content.paymentType === 'ONE_TIME' 인 경우에만 처리(아니면 ignored)
+//   3) payment.completed — 결제 완료 → 이용권 기간 자동 판별 후 연장
+//      · 확정 가격표(2026-12-24): 3개월(90일) 9,900원 · 6개월(180일) 18,000원 · 1년(365일) 30,000원
+//      · pricing.finalAmount 로 기간 구간을 정하고(>=30000 → 365일 / >=18000 → 180일 / >=9900 → 90일),
+//        옵션명(object.options[].name)·상품명(content.title)의 기간 표기(3개월·90일 / 6개월·180일 / 1년·12개월·365일)를 참고한다.
+//        · 옵션명 기간이 금액 구간보다 짧으면 오지급하지 않도록 옵션명 기간을 쓴다.
+//        · 옵션명 기간이 금액 구간보다 길면(쿠폰·할인으로 금액이 낮아진 경우) 정가의 70% 이상 결제했을 때만 옵션명 기간을 인정한다.
+//          (예: 1년 30,000원 → 쿠폰 27,000원 결제는 365일, 9,900원 결제에 '1년' 표기는 90일로 처리)
+//        · 9,900원 미만 또는 금액 확인 불가 → ignored (최소 금액 미만, 오지급 방지)
+//      · content.paymentType === 'ONE_TIME' 인 경우에만 처리(아니면 ignored)
 //      · 대상 이메일: questionAnswers 중 질문에 "이메일"이 포함된 답 → 형식 검증 → 없으면 buyer.email
 //      · 소문자·trim 정규화 후 public.profiles 조회
-//          - 기존 회원(role='user', expires_at 유한) : expires_at = max(now, expires_at) + 365일, status='active'
+//          - 기존 회원(role='user', expires_at 유한) : expires_at = max(now, expires_at) + N일, status='active', payment_events.granted_days=N
 //          - 관리자(role='admin')/평생 무료(expires_at IS NULL) : 절대 건드리지 않고 ignored 로 기록 후 200
-//          - 미가입 이메일 : public.pending_license_grants 에 적재(가입 시 handle_new_user 가 365일 즉시 지급)
+//          - 미가입 이메일 : public.pending_license_grants 에 days=N 으로 적재(가입 시 handle_new_user 가 days 일수 즉시 지급)
 //   4) payment.refunded
-//      · merchantUid 로 이전 payment.completed 이벤트를 찾아
+//      · merchantUid 로 이전 payment.completed 이벤트를 찾아 그 이벤트의 granted_days(실제 지급 일수)를 읽어 정확히 같은 일수만 차감
+//        (granted_days 가 없는 과거 기록·예약은 pending_license_grants.days → 그래도 없으면 365일 폴백)
 //          - 가입 전 예약(queued_signup) → pending_license_grants.revoked_at = now() (예약 취소)
-//          - 이미 지급(applied) → expires_at 에서 365일 차감 (과거가 되면 is_active_user() 가 false → 자동 잠금)
+//          - 이미 지급(applied) → expires_at 에서 N일 차감 (과거가 되면 is_active_user() 가 false → 자동 잠금)
 //          - 관리자/평생 무료 → 절대 건드리지 않고 ignored 로 기록
 //   5) 테스트 이벤트(type 에 test 포함) → payment_events 에 status='test' 로 기록 후 200 { ok:true, test:true }
 //
@@ -31,8 +39,23 @@
 //   · 도착 순서 보장 없음 → 상태 변경은 모두 "현재 DB 상태" 기준으로 계산한다.
 // ============================================================================
 
-const LICENSE_DAYS = 365;
-const MIN_AMOUNT = 20000; // 연 20,000원 (원)
+// 확정 가격표 (2026-12-24) — 금액 구간은 내림차순이어야 한다.
+type LicenseTier = {
+  days: number;
+  minAmount: number;
+  price: number;
+  nameRe: RegExp;
+};
+
+const LICENSE_TIERS: readonly LicenseTier[] = [
+  { days: 365, minAmount: 30000, price: 30000, nameRe: /(?:^|[^0-9])(?:1\s*년|12\s*개월|365\s*일)/ },
+  { days: 180, minAmount: 18000, price: 18000, nameRe: /(?:^|[^0-9])(?:6\s*개월|180\s*일)/ },
+  { days: 90, minAmount: 9900, price: 9900, nameRe: /(?:^|[^0-9])(?:3\s*개월|90\s*일)/ },
+];
+
+const MIN_AMOUNT = 9900; // 최소 결제 금액 = 3개월 9,900원 (원)
+const LICENSE_DAYS = 365; // 폴백: 과거 payment.completed 기록에 granted_days 가 없을 때의 환불 차감 일수
+const NAME_OVER_AMOUNT_MIN_RATIO = 0.7; // 옵션명 기간이 금액 구간보다 길 때(쿠폰·할인) 인정하는 최소 결제 비율
 const TIMESTAMP_TOLERANCE_SECONDS = 300; // ±5분
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PAYLOAD_MAX_CHARS = 20000;
@@ -123,6 +146,69 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * DAY_MS);
+}
+
+// ---------------------------------------------------------------------------
+// 이용권 기간(일수) 자동 판별 — 3개월(90일) / 6개월(180일) / 1년(365일)
+// ---------------------------------------------------------------------------
+
+function detectDaysFromName(text: string): number | null {
+  if (text.trim() === "") return null;
+  for (const tier of LICENSE_TIERS) {
+    if (tier.nameRe.test(text)) return tier.days;
+  }
+  return null;
+}
+
+// 옵션명(가장 구체적) → 상품명/제목 순으로 기간 표기를 찾는다.
+function pickNameDays(object: JsonObject): number | null {
+  const options = Array.isArray(object.options) ? (object.options as unknown[]).map(asObject) : [];
+  for (const opt of options) {
+    for (const value of [opt.name, opt.optionName, opt.title]) {
+      const s = asString(value);
+      if (s) {
+        const days = detectDaysFromName(s);
+        if (days !== null) return days;
+      }
+    }
+  }
+
+  const content = asObject(object.content);
+  for (const value of [content.optionName, content.title, content.name, content.productName, object.productName, object.optionName, object.title, object.name]) {
+    const s = asString(value);
+    if (s) {
+      const days = detectDaysFromName(s);
+      if (days !== null) return days;
+    }
+  }
+  return null;
+}
+
+type ResolvedLicense = { days: number; source: "amount" | "amount+name" | "name" | "name_discount" };
+
+// 금액 우선으로 기간을 정하고, 옵션/상품명은 오지급 방향으로만 보정한다.
+function resolveLicenseDays(amount: number | null, nameDays: number | null): ResolvedLicense | null {
+  if (amount === null) return null;
+
+  let amountDays: number | null = null;
+  for (const tier of LICENSE_TIERS) {
+    if (amount >= tier.minAmount) {
+      amountDays = tier.days;
+      break;
+    }
+  }
+  if (amountDays === null) return null; // 최소 금액(9,900원) 미만 → 오지급 방지
+
+  if (nameDays === null) return { days: amountDays, source: "amount" };
+  if (nameDays === amountDays) return { days: amountDays, source: "amount+name" };
+  if (nameDays < amountDays) return { days: nameDays, source: "name" };
+
+  // 옵션명 기간이 금액 구간보다 긴 경우: 쿠폰·할인으로 금액만 낮아졌다면 정가의 70% 이상일 때만 옵션명 기간을 인정한다.
+  const tier = LICENSE_TIERS.find((t) => t.days === nameDays);
+  if (tier && amount >= Math.ceil(tier.price * NAME_OVER_AMOUNT_MIN_RATIO)) {
+    return { days: nameDays, source: "name_discount" };
+  }
+  return { days: amountDays, source: "amount" };
 }
 
 // ---------------------------------------------------------------------------
@@ -375,6 +461,7 @@ type FinalPatch = {
   merchant_uid?: string | null;
   target_email?: string | null;
   amount?: number | null;
+  granted_days?: number | null; // payment.completed 가 지급한 일수 / payment.refunded 가 차감한 일수
   status: string;
   note: string;
   payload?: JsonObject;
@@ -507,7 +594,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     // ------------------------------------------------------------------
-    // 4) payment.completed — 결제 완료 → 이용권 +365일
+    // 4) payment.completed — 결제 완료 → 이용권 +90/180/365일
     // ------------------------------------------------------------------
     if (eventTypeLower === "payment.completed") {
       const merchantUid = asString(object.merchantUid);
@@ -515,6 +602,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const amount = amountRaw === null ? null : Math.round(amountRaw);
       const paymentType = asString(asObject(object.content).paymentType);
       const targetEmail = pickTargetEmail(object);
+      const nameDays = pickNameDays(object);
+      const resolved = resolveLicenseDays(amount, nameDays);
 
       const finish = async (status: string, note: string, extra: JsonObject = {}, responseExtra: JsonObject = {}) => {
         await finalizeEvent(rowId, {
@@ -522,25 +611,27 @@ Deno.serve(async (req: Request): Promise<Response> => {
           merchant_uid: merchantUid,
           target_email: targetEmail,
           amount,
+          ...extra,
           status,
           note,
         });
         return jsonResponse(200, { ok: true, ...responseExtra });
       };
 
-      if (amount === null || amount < MIN_AMOUNT) {
+      if (amount === null || amount < MIN_AMOUNT || resolved === null) {
         return await finish(
           "ignored",
-          `결제 금액 미달/확인 불가 (finalAmount=${amountRaw ?? "없음"}, 최소 ${MIN_AMOUNT}원) — 이용권 변경 없음`,
-          {},
+          `결제 금액 미달/확인 불가 (finalAmount=${amountRaw ?? "없음"}, 최소 ${MIN_AMOUNT}원 · 3개월 9,900원 / 6개월 18,000원 / 1년 30,000원) — 이용권 변경 없음`,
+          { granted_days: null },
           { ignored: true, reason: "amount_below_minimum" },
         );
       }
+      const licenseDays = resolved.days; // 90 | 180 | 365
       if (paymentType !== "ONE_TIME") {
         return await finish(
           "ignored",
           `일반결제(ONE_TIME)가 아님 (paymentType=${paymentType ?? "없음"}) — 이용권 변경 없음`,
-          {},
+          { granted_days: null },
           { ignored: true, reason: "not_one_time_payment" },
         );
       }
@@ -548,7 +639,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return await finish(
           "error",
           "merchantUid 없음 — 수동 확인 필요",
-          {},
+          { granted_days: null },
           { error: "missing_merchant_uid" },
         );
       }
@@ -556,7 +647,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return await finish(
           "error",
           "대상 이메일 없음/형식 오류(questionAnswers·buyer.email 모두 확인 불가) — 수동 확인 필요",
-          {},
+          { granted_days: null },
           { error: "missing_target_email" },
         );
       }
@@ -569,7 +660,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           return await finish(
             "ignored",
             `관리자/평생 무료 계정(${String(profile.email ?? targetEmail)}) — 자동 연장 건너뜀 (수동 확인)`,
-            {},
+            { granted_days: null },
             { ignored: true, reason: "admin_or_lifetime_account", email: targetEmail },
           );
         }
@@ -579,8 +670,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
         const base = currentExpires && !Number.isNaN(currentExpires.getTime()) && currentExpires.getTime() > now.getTime()
           ? currentExpires
           : now;
-        const newExpires = addDays(base, LICENSE_DAYS);
-        const adminNote = `그로블 자동 연장 (${merchantUid})`;
+        const newExpires = addDays(base, licenseDays);
+        const adminNote = `그로블 자동 연장 (${merchantUid}, ${licenseDays}일)`;
 
         await restUpdate("profiles", `id=eq.${encodeURIComponent(String(profile.id))}`, {
           expires_at: newExpires.toISOString(),
@@ -593,13 +684,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
           merchant_uid: merchantUid,
           target_email: targetEmail,
           amount,
+          granted_days: licenseDays,
           status: "applied",
-          note: `+${LICENSE_DAYS}일 연장: ${profile.expires_at ?? "(만료)"} → ${newExpires.toISOString()} (${targetEmail})`,
+          note: `+${licenseDays}일 연장 [${resolved.source}${nameDays !== null && nameDays !== licenseDays ? `, 옵션명 ${nameDays}일` : ""}]: ${profile.expires_at ?? "(만료)"} → ${newExpires.toISOString()} (${targetEmail})`,
         });
         return jsonResponse(200, {
           ok: true,
           applied: true,
           email: targetEmail,
+          days: licenseDays,
           previousExpiresAt: profile.expires_at ?? null,
           expiresAt: newExpires.toISOString(),
         });
@@ -611,8 +704,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
         {
           merchant_uid: merchantUid,
           email: targetEmail,
-          days: LICENSE_DAYS,
-          note: `그로블 결제 완료 (${merchantUid}) — 가입 시 ${LICENSE_DAYS}일 지급 예약`,
+          days: licenseDays,
+          note: `그로블 결제 완료 (${merchantUid}) — 가입 시 ${licenseDays}일 지급 예약`,
         },
         { ignoreDuplicates: true, conflictColumn: "merchant_uid", preferReturn: false },
       );
@@ -622,14 +715,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
         merchant_uid: merchantUid,
         target_email: targetEmail,
         amount,
+        granted_days: licenseDays,
         status: "queued_signup",
-        note: `가입 전 결제 — ${targetEmail} 가입 시 ${LICENSE_DAYS}일 자동 지급 예약`,
+        note: `가입 전 결제 — ${targetEmail} 가입 시 ${licenseDays}일 자동 지급 예약`,
       });
-      return jsonResponse(200, { ok: true, queued: true, email: targetEmail });
+      return jsonResponse(200, { ok: true, queued: true, email: targetEmail, days: licenseDays });
     }
 
     // ------------------------------------------------------------------
-    // 5) payment.refunded — 환불 완료 → +365일 연장 회수
+    // 5) payment.refunded — 환불 완료 → 원 결제에서 지급한 일수만큼 정확히 회수
     // ------------------------------------------------------------------
     if (eventTypeLower === "payment.refunded") {
       const merchantUid = asString(object.merchantUid);
@@ -664,7 +758,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       // 원 결제 완료 이벤트 매칭 (가입 전 예약이었을 수도 있으니 queued_signup 포함)
       const priorRows = await restSelect(
         "payment_events",
-        `select=id,status,target_email,merchant_uid&merchant_uid=eq.${encodeURIComponent(merchantUid)}&event_type=eq.payment.completed&status=in.(applied,queued_signup)&order=created_at.desc&limit=1`,
+        `select=id,status,target_email,merchant_uid,granted_days&merchant_uid=eq.${encodeURIComponent(merchantUid)}&event_type=eq.payment.completed&status=in.(applied,queued_signup)&order=created_at.desc&limit=1`,
       );
 
       // 이미 환불 처리된 주문인지 확인
@@ -704,23 +798,34 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
       const grant = grants.length > 0 ? grants[0] : null;
 
+      // 원 결제 이벤트에 기록된 실제 지급 일수(granted_days)를 우선 사용, 없으면 예약 일수(days), 그래도 없으면 365일 폴백.
+      const priorGrantedDays = asNumber(prior.granted_days);
+      const grantDays = grant ? asNumber(grant.days) : null;
+      const validDays = (value: number | null): number | null => {
+        if (value === null) return null;
+        const rounded = Math.round(value);
+        return rounded >= 1 && rounded <= 3660 ? rounded : null;
+      };
+      const deductDays = validDays(priorGrantedDays) ?? validDays(grantDays) ?? LICENSE_DAYS;
+
       if (String(prior.status) === "queued_signup" && grant && grant.applied_at === null) {
         await restUpdate("pending_license_grants", `id=eq.${encodeURIComponent(String(grant.id))}`, {
           revoked_at: new Date().toISOString(),
-          note: `환불로 예약 취소 (${merchantUid})`,
+          note: `환불로 예약 취소 (${merchantUid}, ${deductDays}일)`,
         });
         await finalizeEvent(rowId, {
           ...baseFields,
           merchant_uid: merchantUid,
           target_email: targetEmail,
           amount: refundAmount,
+          granted_days: deductDays,
           status: "refunded",
-          note: `가입 전 결제 취소 — 사전 지급 예약 취소 (${targetEmail})`,
+          note: `가입 전 결제 취소 — 사전 지급 예약 취소 (${deductDays}일, ${targetEmail})`,
         });
-        return jsonResponse(200, { ok: true, refunded: true, revokedPending: true, email: targetEmail });
+        return jsonResponse(200, { ok: true, refunded: true, revokedPending: true, email: targetEmail, days: deductDays });
       }
 
-      // 5-2) 이미 지급된 회원 → expires_at 에서 365일 차감 (status='suspended' 로 바꾸지 않는다)
+      // 5-2) 이미 지급된 회원 → expires_at 에서 원 결제 지급 일수만큼 차감 (status='suspended' 로 바꾸지 않는다)
       const profile = await findProfileByEmail(targetEmail);
       if (!profile) {
         return await finishRefund(
@@ -749,10 +854,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
         );
       }
 
-      const newExpires = addDays(currentExpires, -LICENSE_DAYS); // 과거가 되면 is_active_user() 가 false → 자동 잠금
+      const newExpires = addDays(currentExpires, -deductDays); // 과거가 되면 is_active_user() 가 false → 자동 잠금
       await restUpdate("profiles", `id=eq.${encodeURIComponent(String(profile.id))}`, {
         expires_at: newExpires.toISOString(),
-        admin_note: `그로블 환불 차감 (${merchantUid})`,
+        admin_note: `그로블 환불 차감 (${merchantUid}, ${deductDays}일)`,
       });
 
       await finalizeEvent(rowId, {
@@ -760,13 +865,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
         merchant_uid: merchantUid,
         target_email: targetEmail,
         amount: refundAmount,
+        granted_days: deductDays,
         status: "refunded",
-        note: `-${LICENSE_DAYS}일 차감: ${currentExpires.toISOString()} → ${newExpires.toISOString()} (${targetEmail})`,
+        note: `-${deductDays}일 차감: ${currentExpires.toISOString()} → ${newExpires.toISOString()} (${targetEmail})`,
       });
       return jsonResponse(200, {
         ok: true,
         refunded: true,
         email: targetEmail,
+        days: deductDays,
         previousExpiresAt: currentExpires.toISOString(),
         expiresAt: newExpires.toISOString(),
       });

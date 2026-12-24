@@ -13,7 +13,7 @@
 --   - 트리거                  : 가입 시 프로필 자동 생성(30일 무료 체험 즉시 시작·초대 코드 자동 발급), 보호 필드 변경 차단, updated_at 갱신
 --   - RLS 정책                : 본인/관리자 접근 제어
 --   - public.payment_events   : 그로블(groble.im) 웹훅 결제 이벤트 기록(멱등·감사 로그, service_role·관리자 SELECT 전용)
---   - public.pending_license_grants : 가입 전 결제한 이메일의 사전 지급 예약(가입 시 365일 자동 지급, service_role 전용)
+--   - public.pending_license_grants : 가입 전 결제한 이메일의 사전 지급 예약(가입 시 예약 일수 90/180/365일 자동 지급, service_role 전용)
 --   - public.user_activity    : 회원별 최근 접속 시각·접속 횟수(관리자 SELECT 전용, 갱신은 RPC record_my_activity() 로만)
 --   - public.landing_events   : 익명 랜딩 방문·온보딩 이탈 카운터(관리자 SELECT 전용, 기록은 RPC record_landing_event(), 통계는 RPC get_landing_stats())
 --   - public.referrals        : 친구 초대 보상 기록(한 친구당 평생 1회, 관리자·당사자 SELECT 전용, 쓰기는 RPC claim_referral() 로만)
@@ -89,8 +89,10 @@ comment on column public.user_app_state.data is '{"schema":1,"app":"dobae-log","
 -- 1-3) 그로블 웹훅 결제 이벤트 (payment_events)
 --   · Edge Function groble-webhook 이 기록한다.
 --   · X-Groble-Idempotency-Key 를 idempotency_key unique 로 저장해 중복 배달을 차단한다.
---   · status: processing(처리 중) | applied(기존 회원 +365일) | queued_signup(가입 전 결제 예약)
+--   · status: processing(처리 중) | applied(기존 회원 +90/180/365일) | queued_signup(가입 전 결제 예약)
 --             | refunded(환불 차감/예약 취소) | ignored(대상 아님·관리자/평생무료 건너뜀) | error | test
+--   · granted_days: 그 이벤트가 실제로 지급(payment.completed) 하거나 차감(payment.refunded) 한 일수.
+--     환불은 원 payment.completed 의 granted_days 를 읽어 같은 일수만 차감한다(과거 기록에 없으면 365일 폴백).
 -- ----------------------------------------------------------------------------
 
 create table if not exists public.payment_events (
@@ -101,6 +103,7 @@ create table if not exists public.payment_events (
   merchant_uid     text,
   target_email     text,
   amount           integer,
+  granted_days     integer,
   status           text not null default 'processing'
                      check (status in ('processing', 'applied', 'queued_signup', 'refunded', 'ignored', 'error', 'test')),
   note             text,
@@ -109,9 +112,13 @@ create table if not exists public.payment_events (
   created_at       timestamptz not null default now()
 );
 
+-- 이미 만들어진 payment_events 테이블에도 granted_days 컬럼을 추가한다(idempotent).
+alter table public.payment_events add column if not exists granted_days integer;
+
 comment on table  public.payment_events is '그로블(groble.im) Pro 기본형 웹훅 결제 이벤트 기록. idempotency_key(X-Groble-Idempotency-Key)로 멱등 처리하며, service_role(Edge Function)만 쓰고 관리자는 SELECT 만 할 수 있다.';
 comment on column public.payment_events.target_email is '결제자가 입력한 앱 가입 이메일(소문자·trim 정규화). questionAnswers 의 이메일 질문 답 → buyer.email 순으로 채택.';
 comment on column public.payment_events.merchant_uid is '그로블 결제 주문 식별자(merchantUid). payment.refunded 와의 매칭 키.';
+comment on column public.payment_events.granted_days is '그 이벤트가 실제로 지급(payment.completed: 90/180/365) 하거나 차감(payment.refunded: 같은 일수) 한 일수. 과거 기록은 null 이며 환불 시 365일 폴백.';
 comment on column public.payment_events.payload is '웹훅 원문에서 전화번호·카드번호 등 민감정보를 마스킹/제외한 감사용 스냅샷.';
 
 create index if not exists payment_events_merchant_uid_idx  on public.payment_events (merchant_uid);
@@ -123,7 +130,7 @@ create index if not exists payment_events_created_at_idx    on public.payment_ev
 -- 1-4) 가입 전 결제 사전 지급 예약 (pending_license_grants)
 --   · 결제 시점에 아직 앱 회원이 아닌 이메일도 결제 내역을 잃지 않도록 저장한다.
 --   · 회원가입(handle_new_user) 시 이메일이 일치하는 미적용 예약이 있으면
---     30일 무료 체험 대신 예약 일수(기본 365일)를 즉시 지급하고 applied_at = now() 로 표시한다.
+--     30일 무료 체험 대신 예약 일수(3개월 90 / 6개월 180 / 1년 365, 기존 행은 기본 365)를 즉시 지급하고 applied_at = now() 로 표시한다.
 --   · 환불로 예약이 취소되면 revoked_at = now() 로 표시해 가입 시 지급하지 않는다.
 -- ----------------------------------------------------------------------------
 
@@ -138,7 +145,7 @@ create table if not exists public.pending_license_grants (
   created_at   timestamptz not null default now()
 );
 
-comment on table  public.pending_license_grants is '그로블 사전 결제 예약. 결제 후 아직 가입하지 않은 이메일도 가입 시 365일 이용권을 자동 지급받는다(service_role 전용).';
+comment on table  public.pending_license_grants is '그로블 사전 결제 예약. 결제 후 아직 가입하지 않은 이메일도 가입 시 예약 일수(days: 90/180/365) 이용권을 자동 지급받는다(service_role 전용).';
 comment on column public.pending_license_grants.applied_at is '회원가입 트리거(handle_new_user)가 지급을 완료한 시각. null 이면 미지급.';
 comment on column public.pending_license_grants.revoked_at is '환불(payment.refunded)로 예약이 취소된 시각.';
 
@@ -778,7 +785,7 @@ grant execute on function public.submit_feedback(text, text) to authenticated, s
 --        표시 이름은 display_name → full_name → name → nickname 순서로, 빈 값이 아닌 첫 값을 쓴다.
 --        (카카오 OAuth 는 display_name 키 없이 name·full_name 만 주므로 그대로면 ''가 저장된다.)
 --      - 그로블 사전 결제(pending_license_grants) 예약이 이 이메일에 있으면
---        30일 무료 체험 대신 예약 일수(기본 365일)를 즉시 지급하고 applied_at = now() 로 표시한다.
+--        30일 무료 체험 대신 예약 일수(90/180/365일)를 즉시 지급하고 applied_at = now() 로 표시한다.
 --      - 그 외 신규 가입자는 자동 30일 무료 체험으로 즉시 시작한다:
 --        role='user', status='active', expires_at = now() + interval '30 days'.
 --        30일이 지나면 is_active_user() 가 false 가 되어 자동으로 잠긴다(자동 결제 없음).
