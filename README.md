@@ -17,7 +17,7 @@
 | `auth-cloud.js` | **2단계 본체** — 로그인/회원가입, 승인대기·만료·중지 잠금 화면, 클라우드 동기화, 관리자 화면, `?previewAuth=1` 미리보기(mock) |
 | `supabase_schema.sql` | Supabase(PostgreSQL) 테이블·트리거·RLS 보안 스키마 (SQL Editor 에 그대로 붙여넣고 Run) |
 | `manifest.json` | PWA 매니페스트 (앱 이름, 테마 색, 아이콘) |
-| `sw.js` | Service Worker — 오프라인 캐시 (`VERSION = 2.1.0-draft`, `config.js`·`auth-cloud.js` 포함, Supabase API 요청은 캐시 안 함) |
+| `sw.js` | Service Worker — 오프라인 캐시 (`VERSION = 2.2.22-draft`, `config.js`·`auth-cloud.js` 포함, Supabase API 요청은 캐시 안 함) |
 | `icon-192.png`, `icon-512.png` | 앱 아이콘 (정배솔(도배솔) 모티프, 마스커블 안전영역 포함) |
 | `hero-bg.svg` | 상단 요약 카드 배경 (다크 그라데이션 + 롤러 붓자국) |
 | `.nojekyll` | GitHub Pages에서 Jekyll 처리 없이 그대로 배포하기 위한 빈 파일 |
@@ -53,10 +53,22 @@ window.DOBAE_CONFIG = {
   supabaseUrl: "https://<프로젝트>.supabase.co",
   supabaseAnonKey: "<anon public key>",
   appName: "도배통",
-  contactText: "가입 승인·이용권 문의는 관리자에게 연락해 주세요.",
-  priceGuide: "이용권 승인 후 모든 기기에서 자동 저장·동기화됩니다."
+  contactText: "결제하시면 입력하신 이메일 계정으로 결제한 기간(90일·180일·365일)만큼 자동으로 연장됩니다. 앱 가입 이메일과 똑같은 이메일을 입력해 주세요.",
+  priceGuide: "3개월 9,900원 · 6개월 18,000원 · 1년 30,000원(24% 할인) · 자동결제 없음",
+  paymentUrl: "https://www.groble.im/products/qgJuSP"
 };
 ```
+
+### 이용권 가격표 (2026-12-24 확정)
+
+| 이용권 | 기간 | 가격 | 월 환산 | 할인 |
+| --- | --- | --- | --- | --- |
+| 3개월 | 90일 | 9,900원 | 월 3,300원 | — |
+| 6개월 | 180일 | 18,000원 | 월 3,000원 | 약 9% |
+| 1년 | 365일 | 30,000원 | 월 2,500원 | 약 24% |
+
+- 공통: 가입 즉시 **30일 무료 체험**, **1회 결제 · 자동 결제(정기결제) 없음**, 카드 등록 없음.
+- 결제: 그로블(`https://www.groble.im/products/qgJuSP`) 카드·카카오페이·네이버페이 → 결제한 기간(90일·180일·365일)만큼 이메일 계정 자동 연장(결제 웹훅). 앱 가입 이메일과 결제 이메일이 같아야 합니다.
 
 - `anon public key` 는 브라우저에 노출되는 공개 키입니다. **`service_role` 키는 절대 넣지 마세요.**
 - 두 값을 비워 두면 앱은 1단계(이 기기 로컬 저장) 모드로 그대로 동작합니다.
@@ -181,6 +193,6 @@ UPDATE public.profiles SET role = 'admin', status = 'active', expires_at = null 
 
 ## 배포 후 업데이트할 때
 
-`index.html`·`sw.js` 등을 고친 뒤 `sw.js`의 `VERSION`을 올리세요(현재 `2.1.0-draft`).
+`index.html`·`sw.js` 등을 고친 뒤 `sw.js`의 `VERSION`을 올리세요(현재 `2.2.22-draft`).
 앱을 다시 열면 새 Service Worker가 설치되고 이전 캐시는 자동으로 삭제됩니다.
 (2단계에서 Supabase SDK 스크립트는 런타임 캐시에 들어가며, Supabase API 요청은 캐시하지 않고 항상 네트워크로 보냅니다.)

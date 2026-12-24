@@ -26,13 +26,19 @@
   if (!CONFIG_PRESENT && !PREVIEW) return;
 
   var APP_NAME = String(CFG.appName || '도배통');
-  var CONTACT_TEXT = String(CFG.contactText || '가입 승인·이용권 문의는 관리자에게 연락해 주세요.');
-  var PRICE_GUIDE = String(CFG.priceGuide || '이용권 승인 후 모든 기기에서 자동 저장·동기화됩니다.');
+  var CONTACT_TEXT = String(CFG.contactText || '결제하시면 입력하신 이메일 계정으로 결제한 기간(90일·180일·365일)만큼 자동으로 연장됩니다. 앱 가입 이메일과 똑같은 이메일을 입력해 주세요.');
+  var PRICE_GUIDE = String(CFG.priceGuide || '3개월 9,900원 · 6개월 18,000원 · 1년 30,000원(24% 할인) · 자동결제 없음');
   var CONTACT_EMAIL = String(CFG.contactEmail || 'sehan254@naver.com');
   // 그로블 결제 페이지(config.paymentUrl)가 있을 때만 연장 버튼을 보여 준다.
   var PAYMENT_URL = String(CFG.paymentUrl || '').trim();
-  var PAY_BUTTON_TEXT = '💳 카드·카카오·네이버페이로 1년 연장하기 (연 30,000원)';
+  var PAY_BUTTON_TEXT = '💳 카드·카카오·네이버페이로 이용권 결제하기';
   var PAY_HINT_TEXT = '앱 가입 이메일과 결제 이메일이 같아야 자동 연장돼요!';
+  // 확정 가격표 — 3개월(90일) / 6개월(180일) / 1년(365일, 24% 할인). 30일 무료 체험 뒤 1회 결제 · 자동 결제 없음.
+  var PRICE_TIERS = [
+    { term: '3개월', price: '9,900원', monthly: '월 3,300원', badge: '' },
+    { term: '6개월', price: '18,000원', monthly: '월 3,000원', badge: '' },
+    { term: '1년', price: '30,000원', monthly: '월 2,500원', badge: '24% 할인' }
+  ];
 
   var CLIENT_MISSING = CONFIG_PRESENT && !(win.supabase && typeof win.supabase.createClient === 'function');
 
@@ -849,6 +855,7 @@
       '.acc-renew:hover { background: #1552B8; }',
       '.acc-renew:active { transform: scale(.98); }',
       '.acc-renew-hint { margin: 6px 0 0; font-size: 12px; color: var(--quiet); line-height: 1.45; }',
+      '.acc-renew-price { margin: 4px 0 0; font-size: 12px; font-weight: 700; color: var(--text); line-height: 1.45; }',
       /* 내 계정 — 🎁 친구 초대 카드 */
       '.acc-ref { margin: 12px 0 4px; padding: 14px 13px 12px; border-radius: 18px; background: linear-gradient(150deg, #E3F6EC 0%, #E8F1FE 100%); box-shadow: inset 0 0 0 1px rgb(14 138 95 / .22), 0 2px 10px rgb(16 24 40 / .05); text-align: left; word-break: keep-all; }',
       '@media (prefers-color-scheme: dark) { .acc-ref { background: linear-gradient(150deg, #123326 0%, #1E2B45 100%); box-shadow: inset 0 0 0 1px rgb(110 231 183 / .22); } }',
@@ -1127,6 +1134,15 @@
       '.lp-plan-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 7px; min-width: 0; }',
       '.lp-plan-main b { font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.35; }',
       '.lp-plan-main span { font-size: 12.5px; font-weight: 700; color: var(--lp-ink-2); }',
+      '.lp-tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }',
+      '.lp-tier { min-width: 0; padding: 6px 4px 5px; border-radius: 13px; background: var(--lp-soft); text-align: center; line-height: 1.2; }',
+      '.lp-tier.best { background: var(--lp-soft); box-shadow: inset 0 0 0 1.6px var(--lp-cta); }',
+      '.lp-tier-top { display: flex; align-items: center; justify-content: center; gap: 3px; min-height: 17px; }',
+      '.lp-tier-term { font-size: 12px; font-weight: 800; letter-spacing: -0.02em; color: var(--lp-soft-ink); }',
+      '.lp-tier-badge { flex: none; padding: 1px 4px; border-radius: 999px; background: #1B64DA; color: #FFFFFF; font-size: 9.5px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }',
+      '.lp-tier-price { margin-top: 1px; font-size: 14px; font-weight: 800; letter-spacing: -0.03em; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }',
+      '.lp-tier-month { margin-top: 1px; font-size: 10px; font-weight: 700; letter-spacing: -0.01em; color: var(--lp-ink-2); white-space: nowrap; }',
+      '.lp-tier-note { margin: -4px 0 7px; font-size: 11.5px; font-weight: 700; color: var(--lp-ink-2); line-height: 1.35; }',
       '.lp-assure { margin: 0 0 12px; padding: 9px 10px; border-radius: 12px; background: var(--fill); font-size: 12.5px; font-weight: 600; color: var(--lp-ink-2); line-height: 1.45; }',
       '.lp-cta { flex: none; width: 100%; min-height: 58px; padding: 11px 14px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 17px; background: var(--lp-cta); color: var(--lp-on-cta); font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; text-align: center; box-shadow: 0 8px 20px rgb(27 100 218 / .28); }',
       '.lp-cta:hover { background: var(--lp-cta-hover); }',
@@ -1178,12 +1194,15 @@
       '.lp-start .lp-ref-badge { margin-bottom: 8px; }',
       '@media (max-height: 800px) { .lp-start .lp-ref-badge { margin-bottom: 4px; padding: 3px 9px; font-size: 11.5px; } }',
       '@media (max-height: 800px) {',
-      '  .lp-start { padding: 12px 16px 6px; }',
-      '  .lp-final-title { margin-bottom: 8px; }',
-      '  .lp-plan { gap: 5px; margin-bottom: 8px; }',
-      '  .lp-assure { margin-bottom: 8px; padding: 7px 10px; }',
-      '  .lp-login-link { min-height: 36px; }',
-      '  .lp-guide-bottom { min-height: 38px; }',
+      '  .lp-start { padding: 8px 16px 4px; }',
+      '  .lp-final-title { margin-bottom: 6px; }',
+      '  .lp-plan { gap: 5px; margin-bottom: 6px; }',
+      '  .lp-tiers { gap: 5px; }',
+      '  .lp-tier { padding: 4px 3px 4px; }',
+      '  .lp-tier-note { margin: -2px 0 6px; font-size: 11px; }',
+      '  .lp-assure { margin-bottom: 6px; padding: 6px 10px; }',
+      '  .lp-login-link { min-height: 34px; }',
+      '  .lp-guide-bottom { min-height: 36px; }',
       '}',
       /* 체험 모드 상단 고정 배너 + 앱 헤더 가림 방지 보정 */
       '.demo-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 100; box-sizing: border-box; padding: calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 6px calc(10px + env(safe-area-inset-left)); display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: calc(44px + env(safe-area-inset-top)); background: linear-gradient(90deg, #FFF7E0 0%, #EAF3FF 100%); color: #1F2A44; border-bottom: 1px solid rgb(15 23 42 / .12); box-shadow: 0 2px 10px rgb(15 23 42 / .10); font-size: 12.5px; line-height: 1.3; word-break: keep-all; }',
@@ -1694,14 +1713,25 @@
     row1Main.appendChild(mk('span', null, '(카드 등록 없음)'));
     row1.appendChild(row1Main);
     plan.appendChild(row1);
-    var row2 = mk('div', 'lp-plan-row paid');
-    row2.appendChild(mk('span', 'lp-plan-tag', '이후'));
-    var row2Main = mk('span', 'lp-plan-main');
-    row2Main.appendChild(mk('b', null, '연 30,000원'));
-    row2Main.appendChild(mk('span', null, '(월 2,500원 · 자동 결제 없음)'));
-    row2.appendChild(row2Main);
-    plan.appendChild(row2);
+    var tierWrap = mk('div', 'lp-tiers');
+    tierWrap.setAttribute('role', 'list');
+    tierWrap.setAttribute('aria-label', '유료 이용권 가격: 3개월 9,900원, 6개월 18,000원, 1년 30,000원 24% 할인');
+    for (var ti = 0; ti < PRICE_TIERS.length; ti++) {
+      (function (t) {
+        var cell = mk('div', 'lp-tier' + (t.badge ? ' best' : ''));
+        cell.setAttribute('role', 'listitem');
+        var topLine = mk('div', 'lp-tier-top');
+        topLine.appendChild(mk('b', 'lp-tier-term', t.term));
+        if (t.badge) topLine.appendChild(mk('span', 'lp-tier-badge', t.badge));
+        cell.appendChild(topLine);
+        cell.appendChild(mk('div', 'lp-tier-price', t.price));
+        cell.appendChild(mk('div', 'lp-tier-month', t.monthly));
+        tierWrap.appendChild(cell);
+      })(PRICE_TIERS[ti]);
+    }
+    plan.appendChild(tierWrap);
     fin.appendChild(plan);
+    fin.appendChild(mk('p', 'lp-tier-note', '30일 체험 뒤 원하는 기간을 1회 결제 · 자동 결제 없음'));
     fin.appendChild(mk('p', 'lp-assure', '가입 이메일로 기기 바꿔도 이어 쓰기 · 클라우드 자동 저장'));
     // 1순위: 노란 카카오 1초 시작하기 → 2순위: 흰색 Google로 계속하기 → 그 아래 이메일 시작·로그인
     var kakaoStart = kakaoBtn(mkBtn('', 'lp-kakao', function () { startOAuth('kakao', 'signup'); }, { 'data-action': 'kakao-start' }), '카카오로 1초 시작하기');
@@ -2043,6 +2073,7 @@
       suActions.appendChild(suBtn);
       gateBody.appendChild(suActions);
       gateBody.appendChild(mk('p', 'hint', '가입 즉시 30일 무료 체험이 시작됩니다. 30일 뒤 자동으로 종료되며, 자동 결제는 없습니다.'));
+      gateBody.appendChild(mk('p', 'hint', PRICE_GUIDE));
       var pv2 = gatePreviewBox();
       if (pv2) gateBody.appendChild(pv2);
       return;
@@ -2088,8 +2119,8 @@
       var expNoEmail = !userEmailOf();
       gateBody.appendChild(mk('p', 'gate-desc', PAYMENT_URL
         ? (expNoEmail
-          ? '이용권 기간이 끝나 계정이 잠겼어요. 아래 버튼으로 결제하시면 1년(365일) 연장돼요. ' + EMAIL_MISSING_PAY_HINT + '.'
-          : '이용권 기간이 끝나 계정이 잠겼어요. 아래 버튼으로 결제하시면 가입 이메일로 자동으로 1년(365일) 연장돼요.')
+          ? '이용권 기간이 끝나 계정이 잠겼어요. 아래 버튼으로 결제하시면 결제한 기간(3개월·6개월·1년)만큼 연장돼요. ' + EMAIL_MISSING_PAY_HINT + '.'
+          : '이용권 기간이 끝나 계정이 잠겼어요. 아래 버튼으로 결제하시면 가입 이메일로 결제한 기간(3개월·6개월·1년)만큼 자동으로 연장돼요.')
         : '이용권 기간이 끝나 계정이 잠겼어요. 갱신은 관리자에게 문의해 주세요.'));
       var ei1 = mk('div', 'gate-info');
       ei1.appendChild(mk('span', 'gate-info-k', '내 이메일'));
@@ -2103,7 +2134,7 @@
       if (payBox) gateBody.appendChild(payBox);
       var ei3 = mk('div', 'gate-info');
       ei3.appendChild(mk('p', 'gate-info-p', expNoEmail
-        ? '결제하시면 입력하신 이메일 계정으로 자동으로 1년(365일) 연장됩니다. ' + EMAIL_MISSING_PAY_HINT + '.'
+        ? '결제하시면 입력하신 이메일 계정으로 결제한 기간(90일·180일·365일)만큼 자동으로 연장됩니다. ' + EMAIL_MISSING_PAY_HINT + '.'
         : CONTACT_TEXT));
       ei3.appendChild(mk('p', 'gate-info-p', PRICE_GUIDE));
       gateBody.appendChild(ei3);
@@ -2208,8 +2239,9 @@
   function accountRenewBlock(p) {
     if (!PAYMENT_URL || !p || p.role === 'admin' || !p.expires_at) return null;
     var box = mk('div', 'acc-renew-box');
-    box.appendChild(payLinkEl('acc-renew', '💳 1년 연장하기 (연 30,000원)', 'renew'));
+    box.appendChild(payLinkEl('acc-renew', '💳 이용권 결제·연장하기', 'renew'));
     box.appendChild(mk('p', 'acc-renew-hint', userEmailOf() ? PAY_HINT_TEXT : EMAIL_MISSING_PAY_HINT));
+    box.appendChild(mk('p', 'acc-renew-price', '30일 무료 체험 · ' + PRICE_GUIDE));
     return box;
   }
 

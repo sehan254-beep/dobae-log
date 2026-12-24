@@ -12,8 +12,8 @@ window.DOBAE_CONFIG = {
   supabaseUrl: "https://nvuebnabckukxrjgkyrl.supabase.co",
   supabaseAnonKey: "sb_publishable_gw3p5zCIM00v8VKpCewhtw_jYDl0IYh",
   appName: "도배통",
-  contactText: "결제하시면 입력하신 이메일 계정으로 자동으로 1년(365일) 연장됩니다. 앱 가입 이메일과 똑같은 이메일을 입력해 주세요.",
-  priceGuide: "1개월 무료 체험 · 연 30,000원 (월 2,500원 · 자동결제 없음)",
-  // 그로블(groble.im) 공개 판매 페이지 — 카드·카카오·네이버페이 결제 후 이메일로 자동 365일 연장(웹훅)
+  contactText: "결제하시면 입력하신 이메일 계정으로 결제한 기간(90일·180일·365일)만큼 자동으로 연장됩니다. 앱 가입 이메일과 똑같은 이메일을 입력해 주세요.",
+  priceGuide: "3개월 9,900원 · 6개월 18,000원 · 1년 30,000원(24% 할인) · 자동결제 없음",
+  // 그로블(groble.im) 공개 판매 페이지 — 카드·카카오·네이버페이 결제 후 결제한 기간(90일·180일·365일)만큼 이메일로 자동 연장(웹훅)
   paymentUrl: "https://www.groble.im/products/qgJuSP"
 };
