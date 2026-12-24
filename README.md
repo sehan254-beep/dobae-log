@@ -17,7 +17,7 @@
 | `auth-cloud.js` | **2단계 본체** — 로그인/회원가입, 승인대기·만료·중지 잠금 화면, 클라우드 동기화, 관리자 화면, `?previewAuth=1` 미리보기(mock) |
 | `supabase_schema.sql` | Supabase(PostgreSQL) 테이블·트리거·RLS 보안 스키마 (SQL Editor 에 그대로 붙여넣고 Run) |
 | `manifest.json` | PWA 매니페스트 (앱 이름, 테마 색, 아이콘) |
-| `sw.js` | Service Worker — 오프라인 캐시 (`VERSION = 2.2.22-draft`, `config.js`·`auth-cloud.js` 포함, Supabase API 요청은 캐시 안 함) |
+| `sw.js` | Service Worker — 오프라인 캐시 (`VERSION = 2.2.23-draft`, `config.js`·`auth-cloud.js` 포함, Supabase API 요청은 캐시 안 함) |
 | `icon-192.png`, `icon-512.png` | 앱 아이콘 (정배솔(도배솔) 모티프, 마스커블 안전영역 포함) |
 | `hero-bg.svg` | 상단 요약 카드 배경 (다크 그라데이션 + 롤러 붓자국) |
 | `.nojekyll` | GitHub Pages에서 Jekyll 처리 없이 그대로 배포하기 위한 빈 파일 |
@@ -193,6 +193,6 @@ UPDATE public.profiles SET role = 'admin', status = 'active', expires_at = null 
 
 ## 배포 후 업데이트할 때
 
-`index.html`·`sw.js` 등을 고친 뒤 `sw.js`의 `VERSION`을 올리세요(현재 `2.2.22-draft`).
+`index.html`·`sw.js` 등을 고친 뒤 `sw.js`의 `VERSION`을 올리세요(현재 `2.2.23-draft`).
 앱을 다시 열면 새 Service Worker가 설치되고 이전 캐시는 자동으로 삭제됩니다.
 (2단계에서 Supabase SDK 스크립트는 런타임 캐시에 들어가며, Supabase API 요청은 캐시하지 않고 항상 네트워크로 보냅니다.)

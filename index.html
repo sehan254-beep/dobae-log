@@ -4929,22 +4929,20 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   // ---- renders: main ----
   function renderSummary() {
     var list = scopedSites();
-    var contract = 0, labor = 0, meal = 0, etc = 0, unpaid = 0, paid = 0;
+    var contract = 0, siteExpense = 0, unpaid = 0, paid = 0;
     for (var i = 0; i < list.length; i++) {
       var t = siteTotals(list[i]);
       contract += t.contract;
-      labor += t.labor;
-      meal += t.meal;
-      etc += t.etc;
+      siteExpense += t.expense;
       paid += t.paidAmount;
       unpaid += t.remaining;
     }
-    var expense = labor + meal + etc;
-    // 큰 '내 순수익'은 매일 탭 '현재 순수익'(누적 작업금액 − 지출)과 같은 기준으로 집계한다.
+    // 인건비·식대·기타·총지출도 큰 '내 순수익'과 같은 기록 날짜 기준(periodDailyTotals)으로 집계한다.
     var period = periodDailyTotals(state.scope === 'all' ? null : monthPrefix());
+    var labor = period.labor, meal = period.meal, etc = period.etc, expense = period.expense;
     var net = period.net;
     // 기존 총공사비 기준 예상 순수익은 정보 손실이 없도록 작은 한 줄로 함께 남긴다.
-    var expectNet = contract - expense;
+    var expectNet = contract - siteExpense;
     var scopeText = state.scope === 'all' ? '전체 기간' : state.viewYear + '년 ' + (state.viewMonth + 1) + '월';
     $('heroLabel').textContent = scopeText + ' 내 순수익';
     $('sumNet').textContent = fmtNum(net);
