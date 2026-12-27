@@ -2296,9 +2296,194 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   box-shadow: -1px -1px 0 rgb(15 23 42 / .07);
   pointer-events: none;
 }
+/* ===== 첫 현장 시작 카드 (등록된 현장이 0개인 회원에게만 보임) ===== */
+.first-run-card {
+  position: relative;
+  padding: 24px 18px 20px;
+  border-radius: 24px;
+  text-align: center;
+  background: linear-gradient(160deg, #FFFFFF 0%, #EEF5FF 100%);
+  box-shadow: 0 1px 2px rgb(16 24 40 / .04), 0 14px 34px rgb(49 130 246 / .14);
+  overflow: hidden;
+}
+@media (prefers-color-scheme: dark) {
+  .first-run-card {
+    background: linear-gradient(160deg, #161C28 0%, #16233A 100%);
+    box-shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 14px 34px rgb(0 0 0 / .30);
+  }
+}
+.first-run-emoji {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20px;
+  background: var(--card);
+  font-size: 34px;
+  line-height: 1;
+  box-shadow: 0 6px 16px rgb(15 23 42 / .08);
+}
+.first-run-title {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+  color: var(--text);
+  word-break: keep-all;
+}
+.first-run-desc {
+  margin: 0 auto 18px;
+  max-width: 320px;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--quiet);
+  word-break: keep-all;
+}
+.first-run-desc strong { color: var(--text); font-weight: 800; }
+.first-run-main {
+  width: 100%;
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--key);
+  color: var(--on-key);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  box-shadow: 0 10px 22px rgb(49 130 246 / .30);
+}
+.first-run-main:active { transform: scale(.985); }
+.first-run-main .glyph { width: 22px; height: 22px; }
+.first-run-sample {
+  width: 100%;
+  min-height: 54px;
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  box-shadow: inset 0 0 0 1.5px var(--key);
+  word-break: keep-all;
+}
+.first-run-sample:active { transform: scale(.985); background: var(--fill); }
+.first-run-sample-ic { font-size: 17px; line-height: 1; }
+.first-run-sample-note {
+  margin: 8px 2px 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--quiet);
+}
+.first-run-steps {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 16px 0 0;
+  padding: 14px 2px 0;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--text);
+}
+.first-run-steps li { display: inline-flex; align-items: center; white-space: nowrap; }
+.first-run-steps li + li::before { content: "→"; margin-right: 4px; color: var(--faint); font-weight: 600; }
+.first-run-step-n { margin-right: 3px; color: var(--key-strong); font-weight: 800; }
+.first-run-price {
+  margin: 10px 2px 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--quiet);
+  word-break: keep-all;
+}
+.first-run-main:focus-visible, .first-run-sample:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }
+
+/* ===== 샘플 연습 모드 상단 배너 (로그인 회원이 한빛 아파트 샘플을 연습할 때만) ===== */
+.sample-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 110;
+  box-sizing: border-box;
+  padding: calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 6px calc(10px + env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: calc(48px + env(safe-area-inset-top));
+  background: linear-gradient(90deg, #FFF7E0 0%, #EAF3FF 100%);
+  color: #1F2A44;
+  border-bottom: 1px solid rgb(15 23 42 / .12);
+  box-shadow: 0 2px 10px rgb(15 23 42 / .10);
+  font-size: 13px;
+  line-height: 1.3;
+  word-break: keep-all;
+}
+@media (prefers-color-scheme: dark) {
+  .sample-banner {
+    background: linear-gradient(90deg, #2A2415 0%, #16253D 100%);
+    color: #F3F6FB;
+    border-bottom-color: rgb(255 255 255 / .14);
+  }
+}
+.sample-banner-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.sample-banner-ic { flex: none; font-size: 15px; line-height: 1; }
+.sample-banner-exit {
+  flex: none;
+  min-height: 40px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: #1B64DA;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(27 100 218 / .28);
+}
+.sample-banner-exit:active { transform: scale(.96); }
+.sample-banner-exit:focus-visible { outline: 3px solid #1B64DA; outline-offset: 2px; }
+body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 48px) + 14px) !important; }
 </style>
 </head>
 <body>
+<!-- 샘플 연습 모드 안내 배너 (로그인 회원이 한빛 아파트 샘플을 연습할 때만 표시) -->
+<div class="sample-banner" id="sampleBanner" role="region" aria-label="샘플 연습 안내" hidden>
+  <div class="sample-banner-label"><span class="sample-banner-ic" aria-hidden="true">🧪</span><span>샘플 연습 중 · 가상의 한빛 아파트예요</span></div>
+  <button type="button" class="sample-banner-exit" id="btnSampleExit" aria-label="샘플 연습을 마치고 내 현장으로 돌아가기">내 현장으로</button>
+</div>
 <!-- 인라인 SVG 아이콘 (외부 아이콘 스프라이트 없이 자체 포함) -->
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
   <defs>
@@ -2365,8 +2550,30 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   </div>
 
   <div class="layout">
-    <div class="main-col">
-      <section class="hero" aria-label="정산 요약">
+        <div class="main-col">
+      <!-- 첫 현장 시작 카드 — 등록된 현장이 0개인 실제 회원에게만 보여 준다(체험·샘플 연습 중·현장 1개 이상이면 숨김) -->
+      <section class="card first-run-card" id="firstRunCard" aria-labelledby="firstRunTitle" hidden>
+        <div class="first-run-emoji" aria-hidden="true">🖌️</div>
+        <h2 class="first-run-title" id="firstRunTitle">첫 현장을 등록해 볼까요?</h2>
+        <p class="first-run-desc">아직 등록된 현장이 없어요.<br><strong>30초 만에 첫 현장을 만들어 보세요!</strong></p>
+        <button type="button" class="first-run-main" id="btnFirstRunAdd">
+          <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>
+          <span>내 첫 현장 만들기</span>
+        </button>
+        <button type="button" class="first-run-sample" id="btnFirstRunSample">
+          <span class="first-run-sample-ic" aria-hidden="true">🧪</span>
+          <span>한빛 아파트 샘플로 먼저 연습해 보기</span>
+        </button>
+        <p class="first-run-sample-note">한빛 아파트는 가상의 샘플이에요. 연습해 봐도 내 저장값은 바뀌지 않아요.</p>
+        <ol class="first-run-steps" aria-label="첫 현장 시작 3단계">
+          <li><span class="first-run-step-n">①</span> 현장명·평형 입력</li>
+          <li><span class="first-run-step-n">②</span> 직원 출근·식대 체크</li>
+          <li><span class="first-run-step-n">③</span> 오늘 순수익 자동 계산</li>
+        </ol>
+        <p class="first-run-price">이용권 안내 · 3개월 9,900원 · 6개월 18,000원 · 1년 30,000원(24% 할인)</p>
+      </section>
+
+      <section class="hero" id="heroCard" aria-label="정산 요약">
         <div class="hero-label" id="heroLabel">이번 달 내 순수익</div>
         <div class="hero-total"><span id="sumNet">0</span><span class="hero-unit">원</span></div>
         <div class="hero-sub" id="sumNetSub">이 달 작업금액 − 이 달 지출</div>
@@ -2396,7 +2603,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         <div class="hero-expect" id="sumExpect">예상 순수익 (총공사비 − 총지출) <span class="hero-expect-v" id="sumExpectV">0원</span></div>
       </section>
 
-      <section class="card month-card" aria-label="기간 선택">
+      <section class="card month-card" id="monthCard" aria-label="기간 선택">
         <div class="month-row">
           <button type="button" class="icon-btn" id="btnPrev" aria-label="이전 달">
             <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-left"></use></svg>
@@ -2409,14 +2616,14 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
         </div>
       </section>
 
-      <div class="add-row">
+      <div class="add-row" id="addRow">
         <button type="button" class="btn-add" id="btnAddSite">
           <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>
           <span>새 현장 추가</span>
         </button>
       </div>
 
-      <section class="card list-card" aria-label="현장 목록">
+      <section class="card list-card" id="listCard" aria-label="현장 목록">
         <div class="card-head">
           <h2>현장</h2>
           <span class="card-count" id="listCount"></span>
@@ -2971,6 +3178,145 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   var SITE_PREFIX = 'dobae:site:';
   var PRESET_KEY = 'dobae:setting:staffPresets';
   var LAST_RATES_KEY = 'dobae:setting:lastRates';
+  // ---- 첫 현장 시작(빈 상태) · 샘플 연습 모드 ----
+  //  · 등록된 현장이 0개인 실제 회원에게만 첫 현장 시작 카드를 보여 준다(체험 모드·샘플 연습 중에는 숨김).
+  //  · [한빛 아파트 샘플로 먼저 연습해 보기]는 메모리(sample.data)에만 샘플 데이터를 올린다.
+  //    → 샘플 연습 중 lsGet/lsSet 은 sample.data 로만 오가고, localStorage·클라우드 자동 저장은 전혀 건드리지 않는다.
+  //    → [내 현장으로] 를 누르면 sample 을 비우고 원래 저장값으로 화면을 되돌린다.
+  var SAMPLE_SITE_ID = 'sample_hanbit';
+  var SAMPLE_RATES = { ceiling: 37, roomCeil: 60, livingCeil: 40, wall: 63, wallBase: 90, tex: 10, roomJeongbae: 0, livingJeongbae: 100 };
+  var SAMPLE_STAFF = [
+    { id: 'st_kim', name: '김기사', wage: 280000, wageHistory: [] },
+    { id: 'st_park', name: '박기사', wage: 250000, wageHistory: [] },
+    { id: 'st_lee', name: '이기사', wage: 150000, wageHistory: [] }
+  ];
+  var SAMPLE_TYPES = [
+    { id: 'ty34', name: '34평', pyeongs: 34, unitPrice: 11000, units: 40, scope: 'all', texOutsourced: false },
+    { id: 'ty25', name: '25평', pyeongs: 25, unitPrice: 11000, units: 20, scope: 'all', texOutsourced: true }
+  ];
+  var sample = { active: false, data: null };
+
+  function sampleActive() { return !!(sample.active && sample.data); }
+  function sampleCopyRates() {
+    return {
+      ceiling: SAMPLE_RATES.ceiling, roomCeil: SAMPLE_RATES.roomCeil, livingCeil: SAMPLE_RATES.livingCeil,
+      wall: SAMPLE_RATES.wall, wallBase: SAMPLE_RATES.wallBase, tex: SAMPLE_RATES.tex,
+      roomJeongbae: SAMPLE_RATES.roomJeongbae, livingJeongbae: SAMPLE_RATES.livingJeongbae
+    };
+  }
+  function sampleKeys() {
+    var out = [];
+    if (!sample.active || !sample.data) return out;
+    for (var k in sample.data) {
+      if (Object.prototype.hasOwnProperty.call(sample.data, k)) out.push(k);
+    }
+    return out;
+  }
+  // 가입 없이 먼저 써보기(체험 모드)와 같은 100% 가상 '한빛 아파트' 샘플. 일일 기록은 비워 0원에서 시작한다.
+  function buildSampleData() {
+    var types = [];
+    for (var t = 0; t < SAMPLE_TYPES.length; t++) {
+      var dt = SAMPLE_TYPES[t];
+      types.push({ id: dt.id, name: dt.name, pyeongs: dt.pyeongs, unitPrice: dt.unitPrice, units: dt.units, scope: dt.scope, texOutsourced: dt.texOutsourced, rates: sampleCopyRates() });
+    }
+    var staff = [];
+    for (var s = 0; s < SAMPLE_STAFF.length; s++) {
+      staff.push({ id: SAMPLE_STAFF[s].id, name: SAMPLE_STAFF[s].name, wage: SAMPLE_STAFF[s].wage, wageHistory: [] });
+    }
+    var site = {
+      name: '한빛 아파트',
+      date: todayStr(),
+      types: types,
+      pyeongs: 34,
+      unitPrice: 11000,
+      units: 40,
+      contract: 0,
+      contractManual: false,
+      scope: 'all',
+      rates: sampleCopyRates(),
+      paid: false,
+      done: false,
+      memo: '신축 전체 도배 · 34평 40세대 / 25평 20세대 (가상 샘플)',
+      settlements: [],
+      staff: staff,
+      daily: {}
+    };
+    var presets = [];
+    for (var p = 0; p < SAMPLE_STAFF.length; p++) presets.push({ name: SAMPLE_STAFF[p].name, dailyWage: SAMPLE_STAFF[p].wage });
+    var data = {};
+    data[SITE_PREFIX + SAMPLE_SITE_ID] = JSON.stringify(site);
+    data[PRESET_KEY] = JSON.stringify(presets);
+    data[LAST_RATES_KEY] = JSON.stringify(sampleCopyRates());
+    return data;
+  }
+  function applySampleBannerPad() {
+    var b = $('sampleBanner');
+    if (!b || b.hidden) return;
+    var h = 48;
+    try { var r = b.getBoundingClientRect(); if (r && r.height) h = Math.max(1, Math.round(r.height)); } catch (e) {}
+    try { document.documentElement.style.setProperty('--dobae-sample-banner-h', h + 'px'); } catch (e) {}
+  }
+  function enterSamplePreview() {
+    if (sample.active) return true;
+    sample.data = buildSampleData();
+    sample.active = true;
+    if (document.body && document.body.classList) document.body.classList.add('dobae-sample-active');
+    var b = $('sampleBanner');
+    if (b) { b.hidden = false; applySampleBannerPad(); }
+    // 샘플 현장이 이번 달 목록에 보이도록 기간을 '이번 달'로 맞춘다.
+    var now = new Date();
+    state.scope = 'month';
+    state.viewYear = now.getFullYear();
+    state.viewMonth = now.getMonth();
+    state.day = todayStr();
+    reloadFromStorage();
+    try { window.scrollTo(0, 0); } catch (e) {}
+    return true;
+  }
+  function exitSamplePreview() {
+    if (!sample.active) return false;
+    sample.active = false;
+    sample.data = null;
+    if (document.body && document.body.classList) document.body.classList.remove('dobae-sample-active');
+    var b = $('sampleBanner');
+    if (b) b.hidden = true;
+    try { if (document.documentElement && document.documentElement.style && document.documentElement.style.removeProperty) document.documentElement.style.removeProperty('--dobae-sample-banner-h'); } catch (e) {}
+    var panelEl = $('panel');
+    if (panelEl) { panelEl.classList.remove('has-site'); panelEl.classList.remove('open'); }
+    var scrimEl = $('scrim');
+    if (scrimEl) scrimEl.classList.remove('open');
+    if (document.body && document.body.classList) document.body.classList.remove('sheet-open');
+    state.activeSiteId = null;
+    state.newSite = null;
+    reloadFromStorage();
+    try { window.scrollTo(0, 0); } catch (e) {}
+    return true;
+  }
+  // 저장소(또는 샘플)에서 현장·설정을 다시 읽어 화면을 새로 그린다. (로드 시에는 부르지 않는다 — 읽기만 한다)
+  function reloadFromStorage() {
+    if (state.payslip) closePayslip();
+    state.sites = loadSites();
+    state.presets = loadPresets();
+    state.lastRates = loadLastRates();
+    if (state.activeSiteId && !state.sites[state.activeSiteId]) {
+      state.activeSiteId = null;
+      state.newSite = null;
+      state.pendingStaffDelete = null;
+      state.staffWageEdit = null;
+      state.dayWageEditSid = null;
+      var panelEl = $('panel');
+      if (panelEl) {
+        panelEl.classList.remove('has-site');
+        panelEl.classList.remove('open');
+      }
+      var scrimEl = $('scrim');
+      if (scrimEl) scrimEl.classList.remove('open');
+      if (document.body && document.body.classList) document.body.classList.remove('sheet-open');
+    }
+    renderAll();
+    if (state.activeSiteId || state.newSite) renderPanel();
+    return true;
+  }
   var MAX_PRESETS = 20;
   var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
   var DEFAULT_RATES = { ceiling: 37, roomCeil: 60, livingCeil: 40, wall: 63, wallBase: 90, tex: 10, roomJeongbae: 0, livingJeongbae: 100 };
@@ -3062,12 +3408,18 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   function lsGet(key) {
     var ds = demoStore();
     if (ds && isDemoKey(key)) return ds.getItem(key);
+    if (sampleActive() && isDemoKey(key)) return Object.prototype.hasOwnProperty.call(sample.data, key) ? sample.data[key] : null;
     try { return window.localStorage.getItem(key); } catch (e) { return null; }
   }
   function lsSet(key, value) {
     var ds = demoStore();
     if (ds && isDemoKey(key)) {
       ds.setItem(key, value);
+      return true;
+    }
+    // 샘플 연습 중에는 메모리(sample.data)에만 쓴다 — localStorage·클라우드 자동 저장을 건드리지 않는다.
+    if (sampleActive() && isDemoKey(key)) {
+      sample.data[key] = String(value);
       return true;
     }
     try { window.localStorage.setItem(key, value); } catch (e) { return false; }
@@ -3078,6 +3430,10 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     var ds = demoStore();
     if (ds && isDemoKey(key)) {
       ds.removeItem(key);
+      return;
+    }
+    if (sampleActive() && isDemoKey(key)) {
+      if (Object.prototype.hasOwnProperty.call(sample.data, key)) delete sample.data[key];
       return;
     }
     try { window.localStorage.removeItem(key); } catch (e) {}
@@ -4024,15 +4380,16 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     var map = {};
     try {
       var ds = demoStore();
-      if (ds) {
-        var dkeys = ds.keys();
+      if (ds || sampleActive()) {
+        var dkeys = ds ? ds.keys() : sampleKeys();
         for (var di = 0; di < dkeys.length; di++) {
           var dk = dkeys[di];
           if (!dk || dk.indexOf(SITE_PREFIX) !== 0) continue;
           var did = dk.slice(SITE_PREFIX.length);
           if (!did) continue;
           try {
-            var dobj = JSON.parse(ds.getItem(dk));
+            var draw = ds ? ds.getItem(dk) : sample.data[dk];
+            var dobj = JSON.parse(draw);
             var dsite = normalizeSite(did, dobj);
             if (dsite) map[did] = dsite;
           } catch (derr) {}
@@ -5119,11 +5476,34 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     }
   }
 
+  // 첫 현장 시작 카드: 등록된 현장이 0개인 실제 회원에게만 보여 주고, 그동안 빈 요약·목록은 숨긴다.
+  function isExternalDemoActive() {
+    try { return !!(document.body && document.body.classList && document.body.classList.contains('dobae-demo-active')); } catch (e) { return false; }
+  }
+  function shouldShowFirstRun() {
+    if (sampleActive()) return false;
+    if (isExternalDemoActive()) return false;
+    return totalSiteCount() === 0;
+  }
+  function renderFirstRun() {
+    var show = shouldShowFirstRun();
+    var card = $('firstRunCard');
+    if (card) card.hidden = !show;
+    var ids = ['heroCard', 'monthCard', 'listCard'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = $(ids[i]);
+      if (el) el.hidden = show;
+    }
+    var addRow = $('addRow');
+    if (addRow) addRow.hidden = show || sampleActive();
+  }
+
   function renderAll() {
     renderSummary();
     renderNav();
     renderFilterChips();
     renderList();
+    renderFirstRun();
   }
 
   // ---- messages ----
@@ -7901,6 +8281,21 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   });
 
   $('btnAddSite').addEventListener('click', function () { openNewSite(); });
+  if ($('btnFirstRunAdd')) $('btnFirstRunAdd').addEventListener('click', function () { openNewSite(); });
+  if ($('btnFirstRunSample')) $('btnFirstRunSample').addEventListener('click', function () { enterSamplePreview(); });
+  if ($('btnSampleExit')) $('btnSampleExit').addEventListener('click', function () { exitSamplePreview(); });
+  // 샘플 연습 중에는 백업·불러오기·정산서 내보내기를 막는다(샘플 데이터가 실제 파일·저장값으로 나가지 않게).
+  document.addEventListener('click', function (ev) {
+    if (!sampleActive() || !ev || !ev.target || !ev.target.closest) return;
+    var hit = null;
+    try { hit = ev.target.closest('#btnBackup, #btnRestore, #btnCsv, #btnCsvSettle, #btnRestoreApply'); } catch (e) {}
+    if (!hit) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+    if (typeof showToast === 'function') showToast('샘플 연습 중에는 백업·불러오기·내보내기를 쓸 수 없어요. 내 현장으로 돌아간 뒤 사용해 주세요.');
+  }, true);
+  if (window.addEventListener) window.addEventListener('resize', function () { applySampleBannerPad(); });
 
   $('siteList').addEventListener('click', function (ev) {
     var t = ev.target;
@@ -8832,7 +9227,10 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
     return [
       {
         key: 'signup-1',
-        target: function () { return $('btnAddSite'); },
+        target: function () {
+          var fr = $('firstRunCard');
+          return (fr && !fr.hidden && $('btnFirstRunAdd')) ? $('btnFirstRunAdd') : $('btnAddSite');
+        },
         text: '여길 눌러 첫 현장을 등록하세요!',
         hint: '현장 이름만 적고 [현장 만들기]를 누르면 돼요.',
         interactive: true,
@@ -9294,7 +9692,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
       scheduleTourGo(tour.step + 1, 460);
       return;
     }
-    if (step.key === 'signup-1' && t.closest('#btnAddSite')) {
+    if (step.key === 'signup-1' && (t.closest('#btnAddSite') || t.closest('#btnFirstRunAdd'))) {
       // '+ 새 현장 추가'를 눌렀으면 등록 폼이 열리는 동안 잠시 숨고, 현장이 만들어지면 2단계로
       tourWaitForSite();
       return;
@@ -9313,30 +9711,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   // ---- 2단계(로그인·클라우드) 연동 훅 ----
   //  auth-cloud.js 가 서버 데이터를 localStorage 에 반영한 뒤 이 함수로 화면을 다시 그린다.
   window.DobaeApp = {
-    reloadFromStorage: function () {
-      if (state.payslip) closePayslip();
-      state.sites = loadSites();
-      state.presets = loadPresets();
-      state.lastRates = loadLastRates();
-      if (state.activeSiteId && !state.sites[state.activeSiteId]) {
-        state.activeSiteId = null;
-        state.newSite = null;
-        state.pendingStaffDelete = null;
-        state.staffWageEdit = null;
-        state.dayWageEditSid = null;
-        var panelEl = $('panel');
-        if (panelEl) {
-          panelEl.classList.remove('has-site');
-          panelEl.classList.remove('open');
-        }
-        var scrimEl = $('scrim');
-        if (scrimEl) scrimEl.classList.remove('open');
-        if (document.body && document.body.classList) document.body.classList.remove('sheet-open');
-      }
-      renderAll();
-      if (state.activeSiteId || state.newSite) renderPanel();
-      return true;
-    },
+    reloadFromStorage: reloadFromStorage,
     // 신규 가입 직후 1회 앱 설치 안내 팝업 표시(표시되면 true). auth-cloud.js 가 호출한다.
     showPostSignupInstall: function (uid) { return openPostSignupInstall(uid); },
     // 🎮 튜토리얼 훅 — 체험 모드 진입 시 / 신규 가입 직후(설치 팝업이 없을 때) auth-cloud.js 가 호출
