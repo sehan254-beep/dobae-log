@@ -1032,6 +1032,8 @@
       '.lp-logo { width: 30px; height: 30px; flex: none; border-radius: 9px; display: block; box-shadow: 0 2px 6px rgb(0 0 0 / .16); }',
       '.lp-appname { font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
       '.lp-head-actions { flex: none; display: flex; align-items: center; gap: 2px; }',
+      '.lp-head-start { min-height: 40px; padding: 0 11px; border: 0; border-radius: 999px; background: #0E8A5F; color: #FFFFFF; font-size: 13px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; box-shadow: 0 4px 12px rgb(14 138 95 / .24); }',
+      '.lp-head-start:active { transform: scale(.97); }',
       '.lp-head-login { min-height: 40px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--lp-soft); color: var(--lp-soft-ink); font-size: 13.5px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }',
       '.lp-head-login:active { transform: scale(.97); }',
       '.lp-head-guide { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 6px; border-radius: 10px; color: var(--lp-ink-2); font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }',
@@ -1124,7 +1126,8 @@
       '}',
       /* 4장 시작 화면 */
       '.lp-start { background: var(--card); padding: 20px 18px 10px; justify-content: center; text-align: center; }',
-      '.lp-final-title { margin: 0 0 12px; font-size: 21px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.3; }',
+      '.lp-final-title { margin: 0 0 6px; font-size: 22px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.3; }',
+      '.lp-start-lead { flex: none; margin: 0 0 11px; font-size: 13px; font-weight: 800; letter-spacing: -0.01em; color: var(--lp-free-ink); line-height: 1.4; }',
       '.lp-plan { display: grid; gap: 7px; margin: 0 0 10px; text-align: left; }',
       '.lp-plan-row { display: flex; align-items: center; gap: 10px; padding: 10px 11px; border-radius: 14px; background: var(--fill); }',
       '.lp-plan-row.free { background: var(--lp-free-bg); }',
@@ -1167,12 +1170,16 @@
       '.lp-legal-mini { margin: 2px 0 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; font-size: 11.5px; font-weight: 600; color: var(--faint); line-height: 1.4; }',
       '.lp-legal-mini a { display: inline-flex; align-items: center; min-height: 30px; color: var(--quiet); text-decoration: none; }',
       '.lp-legal-mini a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }',
-      /* 1장 하단 가입 없이 먼저 써보기 — 주요 CTA 버튼 */
-      '.lp-demo-btn { flex: none; align-self: stretch; min-height: 58px; margin-top: 13px; padding: 10px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 17px; background: var(--lp-cta); color: var(--lp-on-cta); font-size: 18.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; text-align: center; box-shadow: 0 8px 20px rgb(27 100 218 / .30); word-break: keep-all; }',
-      '.lp-demo-btn:hover { background: var(--lp-cta-hover); }',
+      /* 1장 하단 — 1순위 카카오 1초 시작(노란색) + 카드 등록 없이 30일 무료 안내 + 보조 체험 버튼 */
+      '.lp-intro-kakao { flex: none; align-self: stretch; min-height: 56px; margin-top: 12px; padding: 10px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 17px; background: #FEE500; color: #191919; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; text-align: center; box-shadow: 0 8px 20px rgb(180 140 0 / .24); word-break: keep-all; }',
+      '.lp-intro-kakao:hover { background: #F6DC00; }',
+      '.lp-intro-kakao:active { transform: scale(.98); }',
+      '.lp-intro-kakao .kakao-ic { width: 24px; height: 24px; }',
+      '.lp-offer-line { flex: none; margin: 7px 0 0; text-align: center; font-size: 12px; font-weight: 800; letter-spacing: -0.01em; color: var(--lp-free-ink); line-height: 1.4; }',
+      '.lp-demo-btn { flex: none; align-self: stretch; min-height: 50px; margin-top: 9px; padding: 9px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 15px; background: var(--lp-soft); color: var(--lp-soft-ink); font-size: 16.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; text-align: center; box-shadow: inset 0 0 0 1.5px var(--lp-cta); word-break: keep-all; }',
       '.lp-demo-btn:active { transform: scale(.98); }',
-      '.lp-demo-btn .lp-demo-ic { font-size: 20px; line-height: 1; }',
-      '.lp-demo-sub { flex: none; margin: 7px 0 0; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: -0.01em; color: var(--lp-ink-2); line-height: 1.4; }',
+      '.lp-demo-btn .lp-demo-ic { font-size: 18px; line-height: 1; }',
+      '.lp-demo-sub { flex: none; margin: 6px 0 0; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: -0.01em; color: var(--lp-ink-2); line-height: 1.4; }',
       '.lp-demo-start .lp-demo-ic { font-size: 16px; line-height: 1; }',
       '.lp-hero .lp-hint { margin-top: 6px; }',
       '@media (max-height: 800px) {',
@@ -1181,8 +1188,11 @@
       '  .lp-sub { margin-bottom: 9px; }',
       '  .lp-chips { margin-bottom: 9px; }',
       '  .lp-compare { padding: 10px 12px 9px; }',
-      '  .lp-demo-btn { min-height: 52px; margin-top: 10px; font-size: 17px; }',
-      '  .lp-hero .lp-hint { margin-top: 4px; }',
+      '  .lp-intro-kakao { min-height: 50px; margin-top: 9px; font-size: 16.5px; }',
+      '  .lp-offer-line { margin-top: 5px; font-size: 11.5px; }',
+      '  .lp-demo-btn { min-height: 44px; margin-top: 7px; font-size: 15.5px; }',
+      '  .lp-demo-sub { margin-top: 4px; font-size: 11.5px; }',
+      '  .lp-hero .lp-hint { margin-top: 3px; }',
       '}',
       /* 4장 시작 화면 — 가입 없이 체험해 보기 */
       '.lp-demo-start { flex: none; width: 100%; min-height: 46px; margin-top: 8px; padding: 8px 12px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 14px; background: var(--lp-soft); color: var(--lp-soft-ink); font-size: 15px; font-weight: 800; letter-spacing: -0.015em; line-height: 1.3; text-align: center; box-shadow: inset 0 0 0 1.5px var(--lp-cta); }',
@@ -1195,7 +1205,8 @@
       '@media (max-height: 800px) { .lp-start .lp-ref-badge { margin-bottom: 4px; padding: 3px 9px; font-size: 11.5px; } }',
       '@media (max-height: 800px) {',
       '  .lp-start { padding: 8px 16px 4px; }',
-      '  .lp-final-title { margin-bottom: 6px; }',
+      '  .lp-final-title { margin-bottom: 3px; font-size: 20px; }',
+      '  .lp-start-lead { margin-bottom: 7px; font-size: 12px; }',
       '  .lp-plan { gap: 5px; margin-bottom: 6px; }',
       '  .lp-tiers { gap: 5px; }',
       '  .lp-tier { padding: 4px 3px 4px; }',
@@ -1216,8 +1227,9 @@
       '@media (prefers-color-scheme: dark) { .demo-banner-exit { color: #A9CBFF; } }',
       '.demo-short { display: none; }',
       '.demo-label-short { display: none; }',
-      '@media (max-width: 480px) { .demo-banner .demo-label-long { display: none; } .demo-banner .demo-label-short { display: inline; } }',
+      '@media (max-width: 560px) { .demo-banner .demo-label-long { display: none; } .demo-banner .demo-label-short { display: inline; } }',
       '@media (max-width: 380px) { .demo-banner .demo-long { display: none; } .demo-banner .demo-short { display: inline; } }',
+      '@media (max-width: 380px) { .lp-head-guide { width: 34px; padding: 0; justify-content: center; font-size: 0; } }',
       /* 친구 초대 보너스 축하 배너 (앱 헤더 아래, 확인 누를 때까지 유지) */
       '.ref-bonus-banner { display: flex; align-items: center; gap: 8px; box-sizing: border-box; margin: 0 0 12px; padding: 11px 12px 11px 14px; border-radius: 16px; background: linear-gradient(120deg, #E3F6EC 0%, #E8F1FE 100%); color: #0B4F35; box-shadow: inset 0 0 0 1.5px rgb(14 138 95 / .28), 0 4px 14px rgb(16 24 40 / .07); font-size: 13.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.4; word-break: keep-all; }',
       '@media (prefers-color-scheme: dark) { .ref-bonus-banner { background: linear-gradient(120deg, #123326 0%, #1E2B45 100%); color: #A7F3D0; box-shadow: inset 0 0 0 1.5px rgb(110 231 183 / .28); } }',
@@ -1226,7 +1238,7 @@
       '.ref-bonus-close:active { transform: scale(.97); }',
       'body.dobae-demo-active #appWrap { padding-top: calc(var(--dobae-demo-banner-h, 44px) + 14px) !important; }',
       '@media (min-width: 880px) { body.dobae-demo-active #appWrap { padding-top: calc(var(--dobae-demo-banner-h, 44px) + 20px) !important; } }',
-      '.lp-head-login:focus-visible, .lp-head-guide:focus-visible, .lp-cta:focus-visible, .lp-kakao:focus-visible, .lp-google:focus-visible, .lp-secondary:focus-visible, .lp-login-link:focus-visible, .lp-guide-bottom:focus-visible, .lp-legal-mini a:focus-visible, .lp-nav-prev:focus-visible, .lp-nav-next:focus-visible, .lp-dot:focus-visible, .lp-view:focus-visible, .lp-demo-btn:focus-visible, .lp-demo-start:focus-visible, .demo-banner-go:focus-visible, .demo-banner-exit:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
+      '.lp-head-start:focus-visible, .lp-head-login:focus-visible, .lp-head-guide:focus-visible, .lp-cta:focus-visible, .lp-kakao:focus-visible, .lp-google:focus-visible, .lp-secondary:focus-visible, .lp-login-link:focus-visible, .lp-guide-bottom:focus-visible, .lp-legal-mini a:focus-visible, .lp-nav-prev:focus-visible, .lp-nav-next:focus-visible, .lp-dot:focus-visible, .lp-view:focus-visible, .lp-demo-btn:focus-visible, .lp-demo-start:focus-visible, .lp-intro-kakao:focus-visible, .demo-banner-go:focus-visible, .demo-banner-exit:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
       /* 하단 고정 네비게이션 (72px) */
       '.lp-nav { flex: none; height: calc(72px + env(safe-area-inset-bottom)); padding: 0 calc(14px + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(14px + env(safe-area-inset-left)); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--ground); border-top: 1px solid var(--lp-border); }',
       '.lp-nav-prev { flex: none; width: 46px; height: 46px; padding: 0 0 3px; border: 0; border-radius: 50%; background: var(--card); color: var(--text); font-size: 26px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1.5px var(--lp-border), 0 2px 8px rgb(16 24 40 / .07); }',
@@ -1581,7 +1593,12 @@
     }
     cmp.appendChild(cmpList);
     hero.appendChild(cmp);
-    // 가입 없이 바로 체험 — 1장의 주요 CTA 버튼
+    // 1순위 CTA: 카카오로 1초 시작하기 (카드 등록 없이 30일 무료)
+    var quickKakao = kakaoBtn(mkBtn('', 'lp-intro-kakao', function () { startOAuth('kakao', 'signup'); }, { 'data-action': 'intro-kakao-start', 'aria-label': '카카오로 1초 시작하기 — 카드 등록 없이 30일 무료' }), '카카오로 1초 시작하기');
+    quickKakao.id = 'lpIntroKakao';
+    hero.appendChild(quickKakao);
+    hero.appendChild(mk('p', 'lp-offer-line', '카드 등록 없이 30일 무료 · 30일 뒤 자동 결제 없음'));
+    // 가입 없이 바로 체험 — 1장의 보조 버튼
     var demoBtn = mkBtn('', 'lp-demo-btn', function () { enterDemo(); }, { 'data-action': 'demo-start', 'aria-label': '가입 없이 먼저 써보기 — 가상 현장으로 체험 모드 열기' });
     demoBtn.id = 'lpDemoBtn';
     var demoIc = mk('span', 'lp-demo-ic', '🧪');
@@ -1697,10 +1714,11 @@
   function lpStartSlide() {
     var slide = lpSlideShell(LP_TOTAL - 1);
     var fin = mk('div', 'lp-card lp-start');
-    var finTitle = mk('h2', 'lp-final-title', '부담 없이 시작해 보세요');
+    var finTitle = mk('h2', 'lp-final-title', '카드 등록 없이 30일 무료');
     finTitle.id = 'lpFinalTitle';
     fin.setAttribute('aria-labelledby', 'lpFinalTitle');
     fin.appendChild(finTitle);
+    fin.appendChild(mk('p', 'lp-start-lead', '카카오로 1초 시작 · 30일 뒤 자동 결제 없음'));
     var refBadge7 = lpRefBadge();
     if (refBadge7) fin.appendChild(refBadge7);
     var plan = mk('div', 'lp-plan');
@@ -1731,7 +1749,7 @@
     }
     plan.appendChild(tierWrap);
     fin.appendChild(plan);
-    fin.appendChild(mk('p', 'lp-tier-note', '30일 체험 뒤 원하는 기간을 1회 결제 · 자동 결제 없음'));
+    fin.appendChild(mk('p', 'lp-tier-note', '30일 체험 뒤 원하는 기간만 1회 결제하면 돼요'));
     fin.appendChild(mk('p', 'lp-assure', '가입 이메일로 기기 바꿔도 이어 쓰기 · 클라우드 자동 저장'));
     // 1순위: 노란 카카오 1초 시작하기 → 2순위: 흰색 Google로 계속하기 → 그 아래 이메일 시작·로그인
     var kakaoStart = kakaoBtn(mkBtn('', 'lp-kakao', function () { startOAuth('kakao', 'signup'); }, { 'data-action': 'kakao-start' }), '카카오로 1초 시작하기');
@@ -1787,6 +1805,10 @@
     brand.appendChild(mk('div', 'lp-appname', APP_NAME));
     head.appendChild(brand);
     var hact = mk('div', 'lp-head-actions');
+    // 상단 고정 가입 CTA — 카드 등록 없이 30일 무료
+    var headStart = mkBtn('30일 무료 시작', 'lp-head-start', function () { lpTrack('cta_signup'); lpOpenAuth('signup'); }, { 'data-action': 'head-start', 'aria-label': '카드 등록 없이 30일 무료로 시작하기' });
+    headStart.id = 'lpHeadStart';
+    hact.appendChild(headStart);
     var loginBtn = mkBtn('로그인', 'lp-head-login', function () { lpTrack('cta_login'); lpOpenAuth('login'); }, { 'data-action': 'head-login' });
     loginBtn.id = 'lpHeadLogin';
     hact.appendChild(loginBtn);
@@ -1887,7 +1909,7 @@
       count.textContent = (active + 1) + ' / ' + N;
       prevBtn.disabled = active <= 0;
       var isStart = active >= N - 1;
-      nextBtn.textContent = isStart ? '시작하기' : '다음 ›';
+      nextBtn.textContent = isStart ? '30일 무료로 시작' : '다음 ›';
       nextBtn.setAttribute('aria-label', isStart ? '30일 무료 체험으로 시작하기' : '다음 장');
       if (nextBtn.classList) nextBtn.classList.toggle('is-start', isStart);
     }
@@ -3319,13 +3341,13 @@
       ic.setAttribute('aria-hidden', 'true');
       lab.appendChild(ic);
       lab.appendChild(mk('span', 'demo-label-long', '체험 중 · 세대 수나 공수를 눌러 보세요!'));
-      lab.appendChild(mk('span', 'demo-label-short', '체험 중 · 눌러 보세요!'));
+      lab.appendChild(mk('span', 'demo-label-short', '체험 중'));
       b.appendChild(lab);
       var acts = mk('div', 'demo-banner-acts');
-      var go = mkBtn('', 'demo-banner-go', function () { exitDemo(LP_TOTAL - 1); }, { 'data-action': 'demo-signup' });
+      var go = mkBtn('', 'demo-banner-go', function () { exitDemoToAuth(); }, { 'data-action': 'demo-signup', 'aria-label': '내 현장으로 30일 무료 시작하기 — 가입/로그인 열기' });
       go.id = 'demoBannerSignup';
-      go.appendChild(mk('span', 'demo-long', '가입하고 내 현장 쓰기'));
-      go.appendChild(mk('span', 'demo-short', '가입하고 쓰기'));
+      go.appendChild(mk('span', 'demo-long', '내 현장으로 30일 무료 시작하기'));
+      go.appendChild(mk('span', 'demo-short', '30일 무료 시작'));
       acts.appendChild(go);
       var out = mkBtn('나가기', 'demo-banner-exit', function () { exitDemo(0); }, { 'data-action': 'demo-exit' });
       out.id = 'demoBannerExit';
@@ -3432,9 +3454,8 @@
     return false;
   }
 
-  // 체험 종료: 메모리 저장소를 비우고 원래 localStorage 데이터로 화면을 되돌린 뒤
-  //  landingSlide(0=1장, 3=4장 시작 화면) 위치의 랜딩으로 돌아간다.
-  function exitDemo(landingSlide) {
+  // 체험 종료 공통 정리: 메모리 저장소를 비우고 원래 localStorage 데이터로 화면을 되돌린다.
+  function teardownDemo() {
     var wasActive = demo.active;
     if (win.DobaeApp && typeof win.DobaeApp.stopTour === 'function') { try { win.DobaeApp.stopTour(); } catch (e) {} }
     demo.active = false;
@@ -3449,8 +3470,21 @@
     if (wasActive) {
       try { if (win.DobaeApp && typeof win.DobaeApp.reloadFromStorage === 'function') win.DobaeApp.reloadFromStorage(); } catch (e) {}
     }
+  }
+
+  // 체험 종료: landingSlide(0=1장, 3=4장 시작 화면) 위치의 랜딩으로 돌아간다.
+  function exitDemo(landingSlide) {
+    teardownDemo();
     pendingLandingSlide = (typeof landingSlide === 'number' && landingSlide >= 0) ? landingSlide : 0;
     showGate('landing');
+  }
+
+  // 체험 배너 [내 현장으로 30일 무료 시작하기]: 체험을 닫고 가입/로그인 시트를 바로 연다.
+  //  · 서버(Supabase) 호출 0건 — 화면만 바꾸며, 실제 로그인은 사용자가 버튼을 눌러야 시작된다.
+  function exitDemoToAuth() {
+    teardownDemo();
+    pendingLandingSlide = -1;
+    showGate('signup');
   }
 
   // ------------------------------------------------------------ 10. 내 계정 모달
@@ -3567,7 +3601,7 @@
     return base + '?ref=' + encodeURIComponent(code);
   }
   function inviteShareTextFor(code) {
-    return '신축현장 도배 정산 앱 "도배통"인데 이거 편해요! 아래 링크로 가입하면 서로 1개월 무료로 쓸 수 있어요 🙌\n' + inviteLinkFor(code);
+    return '신축현장 도배 정산 앱 "도배통"인데 이거 편해요! 아래 링크로 가입하면 서로 30일 무료로 쓸 수 있어요 🙌\n' + inviteLinkFor(code);
   }
 
   function accountRefSetMsg(text, kind) {
@@ -3750,7 +3784,7 @@
     var ic = mk('span', 'acc-ref-ic', '🎁');
     ic.setAttribute('aria-hidden', 'true');
     head.appendChild(ic);
-    head.appendChild(mk('h4', 'acc-ref-title', '친구 초대하고 둘 다 1개월 무료!'));
+    head.appendChild(mk('h4', 'acc-ref-title', '친구 초대하고 둘 다 30일 무료!'));
     card.appendChild(head);
     var body = mk('div', 'acc-ref-body');
     body.id = 'accRefBody';
@@ -5232,8 +5266,8 @@
   // 테스트·디버그용 상태 열람 훅 (읽기 전용 스냅샷)
   win.DobaeAuthCloud = {
     onLocalChange: onLocalChange,
-    // 체험 튜토리얼 마지막 단계 '카카오/구글로 시작하기' → 체험 종료 후 온보딩 마지막(4장 시작) 화면으로
-    exitDemoToSignup: function () { exitDemo(LP_TOTAL - 1); },
+    // 체험 튜토리얼 마지막 단계 '카카오/구글로 시작하기' → 체험 종료 후 가입/로그인 시트(signup) 직행
+    exitDemoToSignup: function () { exitDemoToAuth(); },
     // 체험 모드 중에만 index.html 이 dobae:* 저장을 메모리 맵으로 돌리게 하는 어댑터(평소 null)
     demoStore: demoStoreApi,
     _mockBackendFactory: createMockBackend,

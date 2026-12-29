@@ -1,5 +1,5 @@
 -- ============================================================================
--- 도배 현장 정산장 — 2단계(로그인·클라우드·자동 30일 무료 체험 이용권·관리자) Supabase 스키마
+-- 도배통(도배 현장 정산) — 2단계(로그인·클라우드·자동 30일 무료 체험 이용권·관리자) Supabase 스키마
 --
 -- 사용 방법
 --   1) Supabase 프로젝트 → SQL Editor → New query
@@ -69,7 +69,7 @@ begin
   end if;
 end $$;
 
-comment on table  public.profiles is '도배 현장 정산장 회원 프로필. 가입 즉시 자동 30일 무료 체험(role=user, status=active, expires_at=가입 시각+30일)이 시작되고, 만료 뒤에는 관리자가 연장한다. status 컬럼 default pending 은 관리자 수동 생성·백필용 안전값이다.';
+comment on table  public.profiles is '도배통 회원 프로필. 가입 즉시 자동 30일 무료 체험(role=user, status=active, expires_at=가입 시각+30일)이 시작되고, 만료 뒤에는 관리자가 연장한다. status 컬럼 default pending 은 관리자 수동 생성·백필용 안전값이다.';
 comment on column public.profiles.expires_at is '이용권 만료 시각. 신규 가입은 now()+interval 30 days 로 설정된다. null 이면 평생 이용. status=active 여도 이 시각이 지나면 만료로 취급한다.';
 
 create index if not exists profiles_role_idx       on public.profiles (role);

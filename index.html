@@ -935,13 +935,16 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 .calc-v { font-size: 13.5px; font-weight: 700; color: var(--text); flex: none; white-space: nowrap; }
 .calc-net { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); align-items: baseline; }
 .calc-net-label { font-size: 14px; font-weight: 700; color: var(--text); }
+.calc-net-label .opt { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 500; }
 .calc-net-v { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; color: var(--text); flex: none; white-space: nowrap; }
 .calc-net-v.pos { color: var(--green); }
 .calc-net-v.neg { color: var(--red); }
-.calc-real-net { margin-top: 4px; padding-top: 0; border-top: 0; }
+.calc-real-net { margin-top: 4px; padding-top: 4px; }
 .calc-real-net .calc-net-label { font-size: 13.5px; }
-.calc-real-net .calc-net-label .opt { display: block; font-size: 11.5px; font-weight: 500; }
-.calc-real-net .calc-net-v { font-size: 21px; }
+.calc-real-net .calc-net-v { font-size: 19px; }
+.calc-expect-net { margin-top: 2px; padding-top: 6px; align-items: baseline; }
+.calc-expect-net .calc-net-label { font-size: 13px; font-weight: 600; color: var(--quiet); }
+.calc-expect-net .calc-net-v { font-size: 17px; }
 .calc-sub .calc-v { color: var(--quiet); }
 .calc-row.calc-my-contract { color: var(--text); font-weight: 800; }
 .calc-row.calc-my-contract .calc-v { color: var(--text); font-weight: 800; }
@@ -1378,19 +1381,21 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   background: radial-gradient(circle, rgb(52 211 153 / .28), rgb(52 211 153 / 0) 70%);
   pointer-events: none;
 }
-.settle-take {
+/* 현재 순수익(누적 작업금액 − 지출)이 정산 탭의 큰 숫자, 예상 순수익(총공사비 − 총지출)은 그 아래 작은 줄.
+   메인 종합 카드(hero)와 같은 기준이다. */
+.settle-now {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 14px 15px;
+  padding: 15px 15px 14px;
   border-radius: 16px;
-  background: rgb(255 255 255 / .08);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .10);
+  background: rgb(255 255 255 / .10);
+  box-shadow: inset 0 0 0 1.5px rgb(94 234 212 / .42);
 }
-.settle-take-k { font-size: 13px; font-weight: 700; color: rgb(255 255 255 / .8); line-height: 1.35; }
-.settle-take-k .opt { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 500; color: rgb(255 255 255 / .5); }
-.settle-take-v {
+.settle-now-k { font-size: 13px; font-weight: 700; color: rgb(255 255 255 / .82); line-height: 1.35; }
+.settle-now-k .opt { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 500; color: rgb(255 255 255 / .5); }
+.settle-now-v {
   margin-top: 2px;
   font-size: clamp(30px, 9.4vw, 40px);
   font-weight: 800;
@@ -1398,30 +1403,32 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   line-height: 1.12;
   color: #FFFFFF;
 }
-.settle-take-v.pos { color: #5EEAD4; }
-.settle-take-v.neg { color: #FFB4A8; }
-.settle-now {
+.settle-now-v.pos { color: #5EEAD4; }
+.settle-now-v.neg { color: #FFB4A8; }
+.settle-expect { margin-top: 3px; font-size: 12.5px; font-weight: 600; color: rgb(255 255 255 / .64); line-height: 1.4; }
+.settle-expect-v { font-weight: 800; color: #FFFFFF; }
+.settle-take {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 12px 15px 13px;
+  padding: 10px 15px 11px;
   border-radius: 16px;
-  background: rgb(255 255 255 / .06);
-  box-shadow: inset 0 0 0 1px rgb(94 234 212 / .22);
+  background: rgb(255 255 255 / .05);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08);
 }
-.settle-now-k { font-size: 13px; font-weight: 700; color: rgb(255 255 255 / .8); line-height: 1.35; }
-.settle-now-k .opt { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 500; color: rgb(255 255 255 / .5); }
-.settle-now-v {
-  margin-top: 2px;
-  font-size: clamp(26px, 8.2vw, 34px);
+.settle-take-k { font-size: 12.5px; font-weight: 700; color: rgb(255 255 255 / .76); line-height: 1.35; }
+.settle-take-k .opt { display: block; margin-top: 2px; font-size: 11px; font-weight: 500; color: rgb(255 255 255 / .46); }
+.settle-take-v {
+  margin-top: 1px;
+  font-size: clamp(20px, 6.4vw, 26px);
   font-weight: 800;
   letter-spacing: -0.03em;
-  line-height: 1.12;
+  line-height: 1.16;
   color: #FFFFFF;
 }
-.settle-now-v.pos { color: #5EEAD4; }
-.settle-now-v.neg { color: #FFB4A8; }
+.settle-take-v.pos { color: #5EEAD4; }
+.settle-take-v.neg { color: #FFB4A8; }
 .settle-receipt { position: relative; display: flex; flex-direction: column; gap: 2px; }
 .settle-line {
   display: flex;
@@ -1447,17 +1454,18 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 .settle-deduct .settle-k { color: rgb(255 255 255 / .62); }
 .settle-total { margin-top: 2px; }
 .settle-total .settle-k { color: rgb(255 255 255 / .85); font-weight: 700; }
-.settle-total .settle-v { font-size: 15px; }
+.settle-total .settle-v { font-size: 14px; }
 .settle-remain {
-  margin-top: 4px;
-  padding: 10px 12px;
+  margin-top: 2px;
+  padding: 9px 2px 6px;
   border: 0 !important;
-  border-radius: 12px;
-  background: rgb(49 130 246 / .22);
-  box-shadow: inset 0 0 0 1px rgb(147 197 253 / .25);
+  border-top: 1px solid rgb(255 255 255 / .12) !important;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
-.settle-remain .settle-k { color: #BFDBFE; font-weight: 700; }
-.settle-remain .settle-v { color: #FFFFFF; font-size: 16px; }
+.settle-remain .settle-k { color: rgb(255 255 255 / .85); font-weight: 700; }
+.settle-remain .settle-v { color: #FFFFFF; font-size: 15px; }
 .settle-sub .settle-k { font-size: 12px; }
 .settle-sub .settle-v { font-size: 13px; font-weight: 700; color: rgb(255 255 255 / .86); }
 .settle-sub.settle-deduct .settle-v { color: #FFB4A8; }
@@ -1468,7 +1476,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   color: rgb(255 255 255 / .5);
   line-height: 1.45;
 }
-.settle-hint span { font-weight: 800; color: #FFFFFF; }
+.settle-hint b { font-weight: 700; color: rgb(255 255 255 / .72); }
 
 /* interim settlement list & form */
 .settle-sec-head { margin-top: 22px; }
@@ -2822,13 +2830,14 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
           <!-- 정산 -->
           <div id="secSettle" hidden>
             <div class="settle-sum" aria-live="polite">
-              <div class="settle-take">
-                <div class="settle-take-k">내가 가져가는 금액 <span class="opt">받은 정산금 − 직원 인건비 − 식대·기타경비</span></div>
-                <div class="settle-take-v" id="settleTake">0원</div>
-              </div>
               <div class="settle-now">
                 <div class="settle-now-k">현재 순수익 <span class="opt">누적 작업금액 − 지출</span></div>
                 <div class="settle-now-v" id="settleNowNet">0원</div>
+                <div class="settle-expect">예상 순수익 (총공사비 − 총지출) <span class="settle-expect-v" id="settleExpect">0원</span></div>
+              </div>
+              <div class="settle-take">
+                <div class="settle-take-k">내가 가져가는 금액 <span class="opt">받은 정산금 − 직원 인건비 − 식대·기타경비</span></div>
+                <div class="settle-take-v" id="settleTake">0원</div>
               </div>
               <div class="settle-receipt">
                 <div class="settle-line settle-sub" id="settleGrossRow" hidden>
@@ -2856,11 +2865,11 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
                   <span class="settle-v" id="settleMealEtc">0원</span>
                 </div>
                 <div class="settle-line settle-remain">
-                  <span class="settle-k">남은 잔금</span>
+                  <span class="settle-k">남은 잔금 <span class="opt">총공사비 − 받은 정산금</span></span>
                   <span class="settle-v" id="settleRemaining">0원</span>
                 </div>
               </div>
-              <p class="settle-hint">남은 잔금 = 총공사비 − 받은 정산금 · 최종 예상 순수익(총공사비 − 총지출) <span id="settleExpect">0원</span></p>
+              <p class="settle-hint"><b>현재 순수익</b> = 누적 작업금액 − 지출 · <b>예상 순수익</b> = 총공사비 − 총지출 · <b>남은 잔금</b> = 총공사비 − 받은 정산금</p>
             </div>
 
             <div class="section-head">
@@ -2877,12 +2886,16 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
               <div class="calc-row"><span>식대</span><span class="calc-v" id="calcMeal">0원</span></div>
               <div class="calc-row"><span>기타경비</span><span class="calc-v" id="calcEtc">0원</span></div>
               <div class="calc-row"><span>총지출</span><span class="calc-v" id="calcExpense">0원</span></div>
+              <div class="calc-row calc-net calc-now-net">
+                <span class="calc-net-label">현재 순수익 <span class="opt">누적 작업금액 − 지출</span></span>
+                <span class="calc-net-v" id="calcNowNet">0원</span>
+              </div>
               <div class="calc-row calc-net calc-real-net" id="calcRealRow" hidden>
                 <span class="calc-net-label">실수령 순수익 <span class="opt">받은 정산금 − 총지출</span></span>
                 <span class="calc-net-v" id="calcRealNet">0원</span>
               </div>
-              <div class="calc-row calc-net">
-                <span class="calc-net-label">예상 순수익</span>
+              <div class="calc-row calc-net calc-expect-net">
+                <span class="calc-net-label">예상 순수익 <span class="opt">총공사비 − 총지출</span></span>
                 <span class="calc-net-v" id="calcNet">0원</span>
               </div>
             </div>
@@ -5554,6 +5567,11 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
         rEl.textContent = fmtWon(t.takeNet);
         rEl.className = 'calc-net-v' + (t.takeNet > 0 ? ' pos' : (t.takeNet < 0 ? ' neg' : ''));
       }
+    }
+    var nowNEl = $('calcNowNet');
+    if (nowNEl) {
+      nowNEl.textContent = fmtWon(t.nowNet);
+      nowNEl.className = 'calc-net-v' + (t.nowNet > 0 ? ' pos' : (t.nowNet < 0 ? ' neg' : ''));
     }
     var nEl = $('calcNet');
     nEl.textContent = fmtWon(t.net);

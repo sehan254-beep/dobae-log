@@ -1,4 +1,4 @@
-# groble-webhook — 그로블 결제 → 도배통(도배 현장 정산장) 자동 이용권 연장
+# groble-webhook — 그로블 결제 → 도배통(도배 현장 정산) 자동 이용권 연장
 
 - **Edge Function URL**: `https://nvuebnabckukxrjgkyrl.supabase.co/functions/v1/groble-webhook`
 - **배포 설정**: 코드 `index.ts` (Supabase 대시보드 Edge Functions 웹 에디터로 배포), **`Verify JWT with legacy secret` = OFF**

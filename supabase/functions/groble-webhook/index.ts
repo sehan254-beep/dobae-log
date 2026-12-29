@@ -1,5 +1,5 @@
 // ============================================================================
-// groble-webhook — 그로블(groble.im) Pro 기본형 결제 웹훅 → 도배 현장 정산장 자동 연장
+// groble-webhook — 그로블(groble.im) Pro 기본형 결제 웹훅 → 도배통 자동 연장
 // ============================================================================
 // URL      : https://nvuebnabckukxrjgkyrl.supabase.co/functions/v1/groble-webhook
 // 배포     : JWT 검증 OFF (--no-verify-jwt). 외부(그로블) POST 를 받되, 아래 HMAC 서명 검증을 반드시 통과해야 한다.
