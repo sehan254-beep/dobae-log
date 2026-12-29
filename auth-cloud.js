@@ -27,17 +27,18 @@
 
   var APP_NAME = String(CFG.appName || '도배통');
   var CONTACT_TEXT = String(CFG.contactText || '결제하시면 입력하신 이메일 계정으로 결제한 기간(90일·180일·365일)만큼 자동으로 연장됩니다. 앱 가입 이메일과 똑같은 이메일을 입력해 주세요.');
-  var PRICE_GUIDE = String(CFG.priceGuide || '3개월 9,900원 · 6개월 18,000원 · 1년 30,000원(24% 할인) · 자동결제 없음');
+  var PRICE_GUIDE = String(CFG.priceGuide || '3개월 9,900원 · 6개월 18,000원 · 1년 30,000원(9,600원 절약 · 24% 할인) · 자동결제 없음');
   var CONTACT_EMAIL = String(CFG.contactEmail || 'sehan254@naver.com');
   // 그로블 결제 페이지(config.paymentUrl)가 있을 때만 연장 버튼을 보여 준다.
   var PAYMENT_URL = String(CFG.paymentUrl || '').trim();
   var PAY_BUTTON_TEXT = '💳 카드·카카오·네이버페이로 이용권 결제하기';
   var PAY_HINT_TEXT = '앱 가입 이메일과 결제 이메일이 같아야 자동 연장돼요!';
-  // 확정 가격표 — 3개월(90일) / 6개월(180일) / 1년(365일, 24% 할인). 30일 무료 체험 뒤 1회 결제 · 자동 결제 없음.
+  // 확정 가격표 — 3개월(90일) / 6개월(180일) / 1년(365일). 30일 무료 체험 뒤 1회 결제 · 자동 결제 없음.
+  // 1년 30,000원은 '할인 금액'이 아니라 3개월권(9,900원) 기준 1년(39,600원)보다 9,600원(24%) 절약한 최종 결제 금액.
   var PRICE_TIERS = [
     { term: '3개월', price: '9,900원', monthly: '월 3,300원', badge: '' },
     { term: '6개월', price: '18,000원', monthly: '월 3,000원', badge: '' },
-    { term: '1년', price: '30,000원', monthly: '월 2,500원', badge: '24% 할인' }
+    { term: '1년', price: '30,000원', monthly: '월 2,500원', badge: '24% 할인', save: '9,600원 절약' }
   ];
 
   var CLIENT_MISSING = CONFIG_PRESENT && !(win.supabase && typeof win.supabase.createClient === 'function');
@@ -1145,6 +1146,8 @@
       '.lp-tier-badge { flex: none; padding: 1px 4px; border-radius: 999px; background: #1B64DA; color: #FFFFFF; font-size: 9.5px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }',
       '.lp-tier-price { margin-top: 1px; font-size: 14px; font-weight: 800; letter-spacing: -0.03em; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }',
       '.lp-tier-month { margin-top: 1px; font-size: 10px; font-weight: 700; letter-spacing: -0.01em; color: var(--lp-ink-2); white-space: nowrap; }',
+      '.lp-tier-save { display: block; width: fit-content; margin: 3px auto 0; padding: 1px 5px; border-radius: 999px; background: #DCFCE7; color: #0B6B47; font-size: 10px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; }',
+      '@media (prefers-color-scheme: dark) { .lp-tier-save { background: rgb(16 185 129 / .22); color: #6EE7B7; } }',
       '.lp-tier-note { margin: -4px 0 7px; font-size: 11.5px; font-weight: 700; color: var(--lp-ink-2); line-height: 1.35; }',
       '.lp-assure { margin: 0 0 12px; padding: 9px 10px; border-radius: 12px; background: var(--fill); font-size: 12.5px; font-weight: 600; color: var(--lp-ink-2); line-height: 1.45; }',
       '.lp-cta { flex: none; width: 100%; min-height: 58px; padding: 11px 14px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 17px; background: var(--lp-cta); color: var(--lp-on-cta); font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; text-align: center; box-shadow: 0 8px 20px rgb(27 100 218 / .28); }',
@@ -1210,7 +1213,8 @@
       '  .lp-plan { gap: 5px; margin-bottom: 6px; }',
       '  .lp-tiers { gap: 5px; }',
       '  .lp-tier { padding: 4px 3px 4px; }',
-      '  .lp-tier-note { margin: -2px 0 6px; font-size: 11px; }',
+      '  .lp-tier-save { margin-top: 1px; padding: 0 4px; font-size: 9px; line-height: 1.25; }',
+      '  .lp-tier-note { margin: -2px 0 4px; font-size: 11px; }',
       '  .lp-assure { margin-bottom: 6px; padding: 6px 10px; }',
       '  .lp-login-link { min-height: 34px; }',
       '  .lp-guide-bottom { min-height: 36px; }',
@@ -1733,7 +1737,7 @@
     plan.appendChild(row1);
     var tierWrap = mk('div', 'lp-tiers');
     tierWrap.setAttribute('role', 'list');
-    tierWrap.setAttribute('aria-label', '유료 이용권 가격: 3개월 9,900원, 6개월 18,000원, 1년 30,000원 24% 할인');
+    tierWrap.setAttribute('aria-label', '유료 이용권 가격: 3개월 9,900원, 6개월 18,000원, 1년 30,000원(3개월권 기준 9,600원 절약, 24% 할인)');
     for (var ti = 0; ti < PRICE_TIERS.length; ti++) {
       (function (t) {
         var cell = mk('div', 'lp-tier' + (t.badge ? ' best' : ''));
@@ -1744,12 +1748,13 @@
         cell.appendChild(topLine);
         cell.appendChild(mk('div', 'lp-tier-price', t.price));
         cell.appendChild(mk('div', 'lp-tier-month', t.monthly));
+        if (t.save) cell.appendChild(mk('div', 'lp-tier-save', t.save));
         tierWrap.appendChild(cell);
       })(PRICE_TIERS[ti]);
     }
     plan.appendChild(tierWrap);
     fin.appendChild(plan);
-    fin.appendChild(mk('p', 'lp-tier-note', '30일 체험 뒤 원하는 기간만 1회 결제하면 돼요'));
+    fin.appendChild(mk('p', 'lp-tier-note', '1년은 3개월권 기준 9,600원 절약 · 30일 체험 뒤 1회 결제'));
     fin.appendChild(mk('p', 'lp-assure', '가입 이메일로 기기 바꿔도 이어 쓰기 · 클라우드 자동 저장'));
     // 1순위: 노란 카카오 1초 시작하기 → 2순위: 흰색 Google로 계속하기 → 그 아래 이메일 시작·로그인
     var kakaoStart = kakaoBtn(mkBtn('', 'lp-kakao', function () { startOAuth('kakao', 'signup'); }, { 'data-action': 'kakao-start' }), '카카오로 1초 시작하기');
