@@ -17,7 +17,7 @@
 | `auth-cloud.js` | **2단계 본체** — 로그인/회원가입, 승인대기·만료·중지 잠금 화면, 클라우드 동기화, 관리자 화면, `?previewAuth=1` 미리보기(mock) |
 | `supabase_schema.sql` | Supabase(PostgreSQL) 테이블·트리거·RLS 보안 스키마 (SQL Editor 에 그대로 붙여넣고 Run) |
 | `manifest.json` | PWA 매니페스트 (앱 이름, 테마 색, 아이콘) |
-| `sw.js` | Service Worker — 오프라인 캐시 (`VERSION = 2.2.30-draft`, `config.js`·`auth-cloud.js` 포함, Supabase API 요청은 캐시 안 함) |
+| `sw.js` | Service Worker — 오프라인 캐시 (`VERSION = 2.2.31-draft`, `config.js`·`auth-cloud.js` 포함, Supabase API 요청은 캐시 안 함) |
 | `icon-192.png`, `icon-512.png` | 앱 아이콘 (정배솔(도배솔) 모티프, 마스커블 안전영역 포함) |
 | `hero-bg.svg` | 상단 요약 카드 배경 (다크 그라데이션 + 롤러 붓자국) |
 | `.nojekyll` | GitHub Pages에서 Jekyll 처리 없이 그대로 배포하기 위한 빈 파일 |
@@ -140,6 +140,8 @@ UPDATE public.profiles SET role = 'admin', status = 'active', expires_at = null 
   - 모바일에서 `navigator.share` 를 지원하면 카카오톡·문자 등 기본 공유 시트가 열립니다.
   - 지원하지 않는 브라우저에서는 공유 문구 + 링크가 클립보드에 복사되고 `공유 링크가 복사됐어요!` 토스트가 뜹니다.
 - 공유 미리보기 메타(Open Graph / Twitter)가 `<head>` 에 들어 있어 링크를 보내면 제목·설명·앱 아이콘이 카드로 보입니다.
+- 급여명세서 모달의 `💛 카톡 공유`·`💬 문자 보내기`는 잘리는 긴 글자 대신 **전체 급여명세서 이미지 카드(PNG)**를 `navigator.share({ files: [pngFile], title })`(Web Share API Level 2)로 기기 공유 시트에 넘깁니다(외부 서버 업로드 없음 · 파일명 `도배통_급여명세서_{현장}_{이름}_{기간}.png`).
+  - 파일 공유를 못 쓰는 화면에서는 카톡 공유 = PNG 자동 저장 + 안내, 문자 보내기 = 기존 빈 수신번호 `sms:` 링크 + 안내(피클 미니앱은 PNG 저장 → 복사 안내)로 넘어갑니다.
 
 ## 데이터 백업 / 복원 / 정산서 CSV
 
@@ -194,6 +196,6 @@ UPDATE public.profiles SET role = 'admin', status = 'active', expires_at = null 
 
 ## 배포 후 업데이트할 때
 
-`index.html`·`sw.js` 등을 고친 뒤 `sw.js`의 `VERSION`을 올리세요(현재 `2.2.30-draft`).
+`index.html`·`sw.js` 등을 고친 뒤 `sw.js`의 `VERSION`을 올리세요(현재 `2.2.31-draft`).
 앱을 다시 열면 새 Service Worker가 설치되고 이전 캐시는 자동으로 삭제됩니다.
 (2단계에서 Supabase SDK 스크립트는 런타임 캐시에 들어가며, Supabase API 요청은 캐시하지 않고 항상 네트워크로 보냅니다.)
