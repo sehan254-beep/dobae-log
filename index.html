@@ -3286,7 +3286,7 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     <p class="payslip-note">※ 현장 기록 기반 정산 참고표입니다. 세무 신고·원천징수는 별도입니다.</p>
     <div class="payslip-actions">
       <button type="button" class="payslip-btn payslip-btn-copy" id="btnPayslipCopy">📋 텍스트 복사</button>
-      <button type="button" class="payslip-btn payslip-btn-share" id="btnPayslipShare">📤 공유(카톡 등)</button>
+      <button type="button" class="payslip-btn payslip-btn-share" id="btnPayslipShare">💛 카톡 공유</button>
       <a class="payslip-btn payslip-btn-sms" id="btnPayslipSms" href="sms:?body=" role="button">💬 문자 보내기</a>
       <button type="button" class="payslip-btn payslip-btn-image" id="btnPayslipImage">🖼️ 이미지 카드</button>
     </div>
@@ -3318,6 +3318,8 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
 
 <!-- 2단계: 설정(비어 있으면 1단계 로컬 모드) · Supabase SDK · 인증/클라우드/관리자 -->
 <script src="./config.js"></script>
+<!-- 카카오톡 공유 SDK v2 — 공개 JavaScript 키(config.js)로 초기화. 오프라인·차단 시에도 앱은 그대로 동작한다. -->
+<script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" async onload="try{if(window.Kakao&&!window.Kakao.isInitialized()&&window.DOBAE_CONFIG&&window.DOBAE_CONFIG.kakaoJsKey){window.Kakao.init(window.DOBAE_CONFIG.kakaoJsKey);}}catch(e){}"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function () {
@@ -7283,31 +7285,117 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
       function () { showToast('복사에 실패했어요. 텍스트를 길게 눌러 복사해 주세요.'); });
   }
 
+  // ---- 카카오톡 공유 (Kakao.Share.sendDefault · 공개 JavaScript 키) ----
+  var PAYSLIP_KAKAO_LINK = 'https://sehan254-beep.github.io/dobae-log/';
+  var PAYSLIP_KAKAO_TEXT_MAX = 200; // 카카오 text 템플릿 최대 글자 수
+  var PAYSLIP_KAKAO_TAIL = '자세한 날짜별 내역은 문자/이미지 카드로 보내 보세요.';
+
+  function payslipKakaoKey() {
+    try {
+      var cfg = (typeof window !== 'undefined' && window.DOBAE_CONFIG) ? window.DOBAE_CONFIG : null;
+      return (cfg && typeof cfg.kakaoJsKey === 'string') ? cfg.kakaoJsKey : '';
+    } catch (e) { return ''; }
+  }
+
+  // SDK가 로드돼 있고 키가 있으면 즉시 초기화(이미 초기화돼 있으면 그대로) 후 Kakao를 돌려준다. 없으면 null.
+  function payslipKakaoInit() {
+    try {
+      if (typeof window === 'undefined' || !window.Kakao) return null;
+      var key = payslipKakaoKey();
+      if (!key) return null;
+      if (typeof window.Kakao.isInitialized === 'function' && !window.Kakao.isInitialized()) {
+        if (typeof window.Kakao.init === 'function') window.Kakao.init(key);
+      }
+      if (typeof window.Kakao.isInitialized === 'function' && !window.Kakao.isInitialized()) return null;
+      if (!window.Kakao.Share || typeof window.Kakao.Share.sendDefault !== 'function') return null;
+      return window.Kakao;
+    } catch (e) { return null; }
+  }
+
+  function fitKakaoHead(head, room) {
+    if (head.length <= room) return head;
+    if (room <= 0) return '';
+    if (room === 1) return '…';
+    return head.slice(0, room - 1) + '…';
+  }
+
+  // 카카오 text 템플릿(최대 200자): 현장명·직원명·기간 + 총 출근/공수 + 총 급여 + 최근 내역 일부 + 안내 문구
+  function buildPayslipKakaoText(site, st, period, data) {
+    var name = (st && st.name) ? st.name : '이름 없는 직원';
+    var sum = ['총 출근: ' + data.days + '일 / ' + fmtGongsu(data.gongsu) + '공', '총 급여: ' + fmtWon(data.total)];
+    var src = (data && data.rows) ? data.rows : [];
+    var tail = (src.length ? '' : '출근 기록이 없어요.\n') + PAYSLIP_KAKAO_TAIL;
+    var fixedLen = sum[0].length + 1 + sum[1].length + 1 + tail.length;
+    var head = '[' + displayName(site) + '] ' + name + '님 급여명세서 (' + payslipPeriodLabel(period) + ')';
+    head = fitKakaoHead(head, PAYSLIP_KAKAO_TEXT_MAX - fixedLen - 1);
+    var rows = [];
+    for (var i = src.length - 1; i >= 0; i--) { // 최근 날짜부터 200자 안에 들어가는 만큼만
+      var r = src[i];
+      var line = fmtPayslipDate(r.date) + ' ' + fmtGongsu(r.gongsu) + '공 · ' + fmtWon(r.amount);
+      if (r.gongsu !== 1) line += ' (일당 ' + fmtWon(r.wage) + ')';
+      var next = [line].concat(rows);
+      var rowsLen = 0;
+      for (var k = 0; k < next.length; k++) rowsLen += 1 + next[k].length;
+      if ((head ? head.length + 1 : 0) + fixedLen + rowsLen > PAYSLIP_KAKAO_TEXT_MAX) break;
+      rows = next;
+    }
+    var out = [];
+    if (head) out.push(head);
+    out.push(sum[0], sum[1]);
+    for (var j = 0; j < rows.length; j++) out.push(rows[j]);
+    out.push(tail);
+    return out.join('\n');
+  }
+
   function sharePayslipText() {
     var text = payslipCurrentText();
     if (!text) return;
     var site = getActiveSite();
-    var st = (site && state.payslip) ? findStaff(site, state.payslip.sid) : null;
+    var ps = state.payslip || {};
+    var period = ps.period || 'all';
+    var st = (site && ps.sid) ? findStaff(site, ps.sid) : null;
     var title = (site ? displayName(site) : '') + ' ' + ((st && st.name) ? st.name : '') + '님 급여명세서';
-    function fallback() {
-      // 공유 시트를 못 쓰는 화면(피클 미니앱 WebView·PC 브라우저 등): 복사 + 왜 안 떴는지·대안을 알려 준다.
+    function copyFallback() {
+      // 공유 시트도 못 쓰는 화면(피클 미니앱 WebView·PC 브라우저 등): 복사 + 왜 안 떴는지·대안을 알려 준다.
       payslipCopyText(text,
         function () { showToast('이 화면에서는 공유창이 막혀 텍스트를 복사했어요. 카톡에 붙여 넣거나 아래 문자·이미지 버튼을 써 보세요.'); },
         function () { showToast('공유창도 복사도 막혀 있어요. 아래 문자·이미지 버튼을 써 보세요.'); });
     }
-    if (typeof navigator !== 'undefined' && navigator && typeof navigator.share === 'function') {
+    function webShareFallback() {
+      if (typeof navigator !== 'undefined' && navigator && typeof navigator.share === 'function') {
+        try {
+          var p = navigator.share({ title: title, text: text });
+          if (p && typeof p.then === 'function') {
+            p.then(function () {}, function (err) {
+              if (err && err.name === 'AbortError') return;
+              copyFallback();
+            });
+          }
+          return;
+        } catch (e) {}
+      }
+      copyFallback();
+    }
+    // 1순위: 카카오 공식 공유 SDK — 카카오톡 친구·단톡방 선택창이 바로 열린다.
+    //  전체 명세서는 200자 제한이 있어 핵심 요약 + 최근 내역 일부만 보내고, 전체 내역은 문자·이미지 카드로 안내한다.
+    var kakao = payslipKakaoInit();
+    if (kakao && site && st) {
       try {
-        var p = navigator.share({ title: title, text: text });
-        if (p && typeof p.then === 'function') {
-          p.then(function () {}, function (err) {
-            if (err && err.name === 'AbortError') return;
-            fallback();
-          });
+        var ktext = buildPayslipKakaoText(site, st, period, buildPayslip(site, st, period));
+        var r = kakao.Share.sendDefault({
+          objectType: 'text',
+          text: ktext,
+          link: { mobileWebUrl: PAYSLIP_KAKAO_LINK, webUrl: PAYSLIP_KAKAO_LINK },
+          buttonTitle: '도배통 열기'
+        });
+        if (r && typeof r.then === 'function') {
+          r.then(function () {}, function () { webShareFallback(); });
         }
         return;
       } catch (e) {}
     }
-    fallback();
+    // 2순위: 브라우저 공유 시트(navigator.share) → 3순위: 텍스트 복사 + 안내 토스트
+    webShareFallback();
   }
 
   // ---- daily record ----

@@ -14,6 +14,9 @@ window.DOBAE_CONFIG = {
   appName: "도배통",
   contactText: "결제하시면 입력하신 이메일 계정으로 결제한 기간(90일·180일·365일)만큼 자동으로 연장됩니다. 앱 가입 이메일과 똑같은 이메일을 입력해 주세요.",
   priceGuide: "3개월 9,900원 · 6개월 18,000원 · 1년 30,000원(9,600원 절약 · 24% 할인) · 자동결제 없음",
+  // 카카오 JavaScript 키 — 브라우저에 노출해도 되는 공개 클라이언트 키(REST API 키·Admin 키·Client Secret 아님)
+  // 카카오톡 공유 SDK(Kakao.Share.sendDefault) 초기화에만 사용. JS SDK 도메인: https://sehan254-beep.github.io
+  kakaoJsKey: "fa134d9201ac24e83c62e99be79c7d0e",
   // 그로블(groble.im) 공개 판매 페이지 — 카드·카카오·네이버페이 결제 후 결제한 기간(90일·180일·365일)만큼 이메일로 자동 연장(웹훅)
   paymentUrl: "https://www.groble.im/products/qgJuSP"
 };
