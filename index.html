@@ -561,7 +561,8 @@ input { font: inherit; }
   background: var(--fill);
 }
 .today-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.today-k { font-size: 12px; font-weight: 600; color: var(--quiet); }
+.today-k { font-size: 13px; font-weight: 700; color: #475569; }
+@media (prefers-color-scheme: dark) { .today-k { color: #B6C2D4; } }
 .today-pill {
   display: inline-flex;
   align-items: center;
@@ -590,17 +591,18 @@ input { font: inherit; }
   box-shadow: 0 10px 22px rgb(8 145 178 / .25);
   color: #FFFFFF;
 }
-.today-chip-net .today-k { color: rgb(255 255 255 / .8); }
+.today-chip-net .today-k { color: rgb(255 255 255 / .94); }
 .today-v {
   margin-top: 3px;
-  font-size: clamp(15px, 4.4vw, 19px);
+  font-size: clamp(16px, 4.8vw, 20px);
   font-weight: 800;
   letter-spacing: -0.02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.today-v-cost { color: var(--coral); }
+.today-v-cost { color: #C2262E; }
+@media (prefers-color-scheme: dark) { .today-v-cost { color: var(--coral); } }
 .today-net {
   margin-top: 4px;
   display: flex;
@@ -990,7 +992,60 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   padding: 8px 6px;
   font-weight: 700;
 }
-.day-line { margin: 8px 0 12px; }
+/* 날짜 바로 아래 오늘 지출내역 — 현장에서 한눈에 읽히게 큰 글씨·진한 명암·행 구분 */
+.day-expense {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 14px;
+  padding: 12px 12px 13px;
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1.5px rgb(15 23 42 / .10), 0 2px 10px rgb(16 24 40 / .05);
+}
+.day-exp-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  padding: 0 2px;
+}
+.day-exp-date {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  line-height: 1.3;
+}
+.day-exp-total { display: inline-flex; align-items: baseline; gap: 5px; margin-left: auto; white-space: nowrap; }
+.day-exp-total-k { font-size: 13px; font-weight: 700; color: #334155; }
+.day-exp-total-v { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; color: #475569; font-variant-numeric: tabular-nums; }
+.day-exp-total-v.has-val { color: #B42318; }
+.day-exp-list { display: flex; flex-direction: column; gap: 6px; }
+.day-exp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: var(--fill);
+  box-shadow: inset 0 0 0 1px rgb(15 23 42 / .06);
+}
+.day-exp-k { font-size: 14px; font-weight: 800; letter-spacing: -0.01em; color: #334155; white-space: nowrap; }
+.day-exp-v { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; color: #475569; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.day-exp-v.has-val { color: #B42318; }
+.day-exp-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (prefers-color-scheme: dark) {
+  .day-expense { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .14), 0 2px 10px rgb(0 0 0 / .3); }
+  .day-exp-total-k, .day-exp-k { color: #CBD5E1; }
+  .day-exp-total-v, .day-exp-v { color: #CBD5E1; }
+  .day-exp-total-v.has-val, .day-exp-v.has-val { color: #FF9A8A; }
+  .day-exp-row { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07); }
+}
 .att-section { margin-bottom: 20px; }
 .att-list { display: flex; flex-direction: column; gap: 8px; }
 .att-block { background: var(--fill); border-radius: 16px; padding: 12px; }
@@ -2719,7 +2774,18 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
               </button>
               <button type="button" class="chip" id="dayToday">오늘</button>
             </div>
-            <p class="hint day-line"><span id="dayMeta"></span> · <span id="dayTotals"></span></p>
+            <div class="day-expense" id="dayExpense">
+              <div class="day-exp-top">
+                <span class="day-exp-date" id="dayMeta"></span>
+                <span class="day-exp-total"><span class="day-exp-total-k">오늘 지출</span><b class="day-exp-total-v" id="dayTotalExpense">0원</b></span>
+              </div>
+              <div class="day-exp-list">
+                <div class="day-exp-row"><span class="day-exp-k">인건비</span><b class="day-exp-v" id="dayLabor">0원</b></div>
+                <div class="day-exp-row"><span class="day-exp-k">식대</span><b class="day-exp-v" id="dayMeal">0원</b></div>
+                <div class="day-exp-row"><span class="day-exp-k">기타경비</span><b class="day-exp-v" id="dayEtc">0원</b></div>
+              </div>
+              <span class="day-exp-sr" id="dayTotals"></span>
+            </div>
 
             <div class="today-card" aria-live="polite">
               <div class="today-top">
@@ -6617,7 +6683,21 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
 
   function updateDayTotals(site) {
     var s = dayStats(site, state.day);
+    // 화면 낭독기·옛 텍스트용 한 줄 요약(시각적으로 숨김)
     $('dayTotals').textContent = '이날 인건비 ' + fmtWon(s.labor) + ' · 식대 ' + fmtWon(s.meal) + ' · 기타 ' + fmtWon(s.etc);
+    var rows = [['dayLabor', s.labor], ['dayMeal', s.meal], ['dayEtc', s.etc]];
+    for (var i = 0; i < rows.length; i++) {
+      var el = $(rows[i][0]);
+      if (!el) continue;
+      el.textContent = fmtWon(rows[i][1]);
+      el.className = 'day-exp-v' + (rows[i][1] > 0 ? ' has-val' : '');
+    }
+    var total = s.labor + s.meal + s.etc;
+    var tv = $('dayTotalExpense');
+    if (tv) {
+      tv.textContent = fmtWon(total);
+      tv.className = 'day-exp-total-v' + (total > 0 ? ' has-val' : '');
+    }
   }
 
   function isWorkKey(key) {
