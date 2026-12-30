@@ -556,7 +556,7 @@ input { font: inherit; }
   flex-direction: column;
   gap: 10px;
   padding: 14px;
-  margin-bottom: 18px;
+  margin: 10px 0 14px;
   border-radius: 20px;
   background: var(--fill);
 }
@@ -992,13 +992,13 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   padding: 8px 6px;
   font-weight: 700;
 }
-/* 날짜 바로 아래 오늘 지출내역 — 현장에서 한눈에 읽히게 큰 글씨·진한 명암·행 구분 */
+/* 오늘 요약 아래 오늘 지출내역 — 현장에서 한눈에 읽히게 큰 글씨·진한 명암·행 구분 */
 .day-expense {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin: 10px 0 14px;
+  margin: 0 0 18px;
   padding: 12px 12px 13px;
   border-radius: 18px;
   background: var(--card);
@@ -2774,19 +2774,6 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
               </button>
               <button type="button" class="chip" id="dayToday">오늘</button>
             </div>
-            <div class="day-expense" id="dayExpense">
-              <div class="day-exp-top">
-                <span class="day-exp-date" id="dayMeta"></span>
-                <span class="day-exp-total"><span class="day-exp-total-k">오늘 지출</span><b class="day-exp-total-v" id="dayTotalExpense">0원</b></span>
-              </div>
-              <div class="day-exp-list">
-                <div class="day-exp-row"><span class="day-exp-k">인건비</span><b class="day-exp-v" id="dayLabor">0원</b></div>
-                <div class="day-exp-row"><span class="day-exp-k">식대</span><b class="day-exp-v" id="dayMeal">0원</b></div>
-                <div class="day-exp-row"><span class="day-exp-k">기타경비</span><b class="day-exp-v" id="dayEtc">0원</b></div>
-              </div>
-              <span class="day-exp-sr" id="dayTotals"></span>
-            </div>
-
             <div class="today-card" aria-live="polite">
               <div class="today-top">
                 <span class="today-k">오늘 요약</span>
@@ -2806,6 +2793,19 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
                   <div class="today-net"><span class="today-net-v" id="todayNet">0</span><span class="today-net-u">원</span></div>
                 </div>
               </div>
+            </div>
+
+            <div class="day-expense" id="dayExpense">
+              <div class="day-exp-top">
+                <span class="day-exp-date" id="dayMeta"></span>
+                <span class="day-exp-total"><span class="day-exp-total-k">오늘 지출</span><b class="day-exp-total-v" id="dayTotalExpense">0원</b></span>
+              </div>
+              <div class="day-exp-list">
+                <div class="day-exp-row"><span class="day-exp-k">인건비</span><b class="day-exp-v" id="dayLabor">0원</b></div>
+                <div class="day-exp-row"><span class="day-exp-k">식대</span><b class="day-exp-v" id="dayMeal">0원</b></div>
+                <div class="day-exp-row"><span class="day-exp-k">기타경비</span><b class="day-exp-v" id="dayEtc">0원</b></div>
+              </div>
+              <span class="day-exp-sr" id="dayTotals"></span>
             </div>
 
             <div class="prog-box" aria-live="polite">
