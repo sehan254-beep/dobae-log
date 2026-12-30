@@ -33,6 +33,23 @@
   var PAYMENT_URL = String(CFG.paymentUrl || '').trim();
   var PAY_BUTTON_TEXT = '💳 카드·카카오·네이버페이로 이용권 결제하기';
   var PAY_HINT_TEXT = '앱 가입 이메일과 결제 이메일이 같아야 자동 연장돼요!';
+  // 결제 안내 모달(시트) — 40~60대 현장 반장님용 큰 글씨. 실제 외부 결제 링크는 모달 안 메인 CTA(<a href target="_blank">).
+  var PAY_MODAL_TITLE = '💳 이용권 결제·연장하기';
+  var PAY_MODAL_SUB = '1회 결제 · 자동 결제 없음 · 카드·카카오·네이버페이';
+  var PAY_MODAL_NOTE = '실제 기간 선택은 그로블 결제 페이지에서 해요 · 그로블 페이지에서 같은 기간을 선택해 주세요';
+  var PAY_CTA_TEXT = '그로블에서 결제하기 (이메일 자동 복사)';
+  var PAY_COPY_TOAST = '복사됐어요! 결제창에 붙여넣어 주세요';
+  var PAY_CTA_COPY_TOAST = '가입 이메일이 복사됐어요! 결제창에 붙여넣어 주세요';
+  var PAY_COPY_FAIL_TOAST = '복사가 안 됐어요. 이메일을 길게 눌러 직접 복사해 주세요';
+  var PAY_EMAIL_MISSING_TEXT = '가입 시 이메일을 확인해 결제창에 똑같이 입력해 주세요';
+  var PAY_TRANSFER_EMAIL = 'sehan254@naver.com';
+  var PAY_TRANSFER_SUBJECT = '도배통 이용권 계좌이체 문의';
+  // 3단 요금 요약(읽기 전용 비교). 확정 가격표 — 3개월 9,900원 · 6개월 18,000원 · 1년 30,000원(3개월권 기준 9,600원 절약 · 24% 할인)
+  var PAY_TIERS_INFO = [
+    { key: '3', term: '3개월', price: '9,900원', sub: '월 3,300원꼴', badge: '', best: false },
+    { key: '6', term: '6개월', price: '18,000원', sub: '월 3,000원꼴', badge: '', best: false },
+    { key: '12', term: '1년 (추천)', price: '30,000원', sub: '월 2,500원꼴 · 24% 할인', badge: '추천 · 9,600원 절약', best: true }
+  ];
   // 확정 가격표 — 3개월(90일) / 6개월(180일) / 1년(365일). 30일 무료 체험 뒤 1회 결제 · 자동 결제 없음.
   // 1년 30,000원은 '할인 금액'이 아니라 3개월권(9,900원) 기준 1년(39,600원)보다 9,600원(24%) 절약한 최종 결제 금액.
   var PRICE_TIERS = [
@@ -536,6 +553,12 @@
   var lpCarCleanup = null;   // 랜딩 캐러셀(리사이즈 리스너·타이머) 정리 함수
   var headerEls = { syncBadge: null, adminBtn: null, accountBtn: null };
   var toastTimer = null;
+  var payModalEl = null;        // 결제 안내 모달(시트) 루트
+  var payReturnFocus = null;    // 모달을 닫은 뒤 초점을 돌려줄 버튼
+  var payKeyHandler = null;     // Escape 닫기 핸들러
+  var payToastTimer = null;
+  var payCopyTimer = null;
+  var paySelectedTier = '12';   // 요금 줄 시각적 선택 표시(기본: 추천 1년)
 
   // ------------------------------------------------------------ 3. DOM 헬퍼
   function $(id) { return doc.getElementById(id); }
@@ -857,6 +880,57 @@
       '.acc-renew:active { transform: scale(.98); }',
       '.acc-renew-hint { margin: 6px 0 0; font-size: 12px; color: var(--quiet); line-height: 1.45; }',
       '.acc-renew-price { margin: 4px 0 0; font-size: 12px; font-weight: 700; color: var(--text); line-height: 1.45; }',
+      /* 결제 안내 모달(시트) — 큰 글씨 · 작은 화면에서도 CTA 고정 */
+      '.pay-modal { position: fixed; inset: 0; z-index: 130; display: flex; align-items: flex-end; justify-content: center; background: rgb(0 0 0 / .52); }',
+      '.pay-sheet { width: 100%; max-width: 480px; max-height: 94vh; max-height: 94dvh; display: flex; flex-direction: column; background: var(--card); border-radius: 22px 22px 0 0; overflow: hidden; box-shadow: 0 -10px 40px rgb(0 0 0 / .25); }',
+      '.pay-sheet:focus { outline: none; }',
+      '.pay-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 16px 8px; }',
+      '.pay-head { margin-bottom: 10px; }',
+      '.pay-title { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; color: var(--text); }',
+      '.pay-sub { margin: 4px 0 0; font-size: 13px; font-weight: 700; color: var(--quiet); line-height: 1.4; }',
+      '.pay-tiers { display: grid; gap: 7px; }',
+      '.pay-tier { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; box-sizing: border-box; min-height: 54px; padding: 8px 12px; border: 0; border-radius: 14px; background: var(--fill); color: var(--text); text-align: left; font-family: inherit; cursor: pointer; box-shadow: inset 0 0 0 1.5px transparent; }',
+      '.pay-tier:active { transform: scale(.99); }',
+      '.pay-tier[aria-pressed="true"] { background: #EAF2FF; box-shadow: inset 0 0 0 2px #1B64DA; }',
+      '@media (prefers-color-scheme: dark) { .pay-tier[aria-pressed="true"] { background: rgb(49 130 246 / .18); box-shadow: inset 0 0 0 2px #3182F6; } }',
+      '.pay-tier:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
+      '.pay-tier-l { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }',
+      '.pay-tier-term { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; }',
+      '.pay-tier-sub { font-size: 12.5px; font-weight: 600; color: var(--quiet); line-height: 1.3; }',
+      '.pay-tier-price { flex: none; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--text); }',
+      '.pay-tier-badge { display: inline-block; margin: 1px 0; padding: 2px 8px; border-radius: 999px; background: #E3F6EC; color: #0B6B47; font-size: 11.5px; font-weight: 800; line-height: 1.35; white-space: nowrap; }',
+      '@media (prefers-color-scheme: dark) { .pay-tier-badge { background: rgb(16 185 129 / .22); color: #6EE7B7; } }',
+      '.pay-tier-note { margin: 7px 2px 0; font-size: 12.5px; font-weight: 600; color: var(--quiet); line-height: 1.4; }',
+      '.pay-email-box { margin-top: 10px; padding: 11px 12px; border-radius: 14px; background: var(--fill); box-shadow: inset 0 0 0 1.5px rgb(27 100 218 / .28); }',
+      '.pay-email-box.is-missing { box-shadow: inset 0 0 0 1.5px rgb(180 83 9 / .40); }',
+      '.pay-email-k { font-size: 12px; font-weight: 700; color: var(--quiet); line-height: 1.3; }',
+      '.pay-email-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }',
+      '.pay-email-addr { flex: 1 1 auto; min-width: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; color: var(--text); line-height: 1.3; word-break: break-all; }',
+      '.pay-copy { flex: none; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: #1B64DA; color: #FFFFFF; font-size: 14px; font-weight: 800; white-space: nowrap; font-family: inherit; cursor: pointer; }',
+      '.pay-copy:active { transform: scale(.97); }',
+      '.pay-copy.is-done { background: #0E8A5F; }',
+      '.pay-copy:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
+      '.pay-email-missing { margin: 4px 0 0; font-size: 14.5px; font-weight: 800; color: var(--amber); line-height: 1.4; word-break: keep-all; }',
+      '.pay-steps { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 5px; }',
+      '.pay-step { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.4; word-break: keep-all; }',
+      '.pay-step-n { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #1B64DA; color: #FFFFFF; font-size: 11.5px; font-weight: 800; line-height: 1; }',
+      '.pay-step-t { flex: 1 1 auto; min-width: 0; }',
+      '.pay-step-t b { font-weight: 800; }',
+      '.pay-step-em { color: #1B64DA; }',
+      '@media (prefers-color-scheme: dark) { .pay-step-em { color: #8AB4FF; } }',
+      '.pay-foot { position: relative; flex: none; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); }',
+      '.pay-cta { display: flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; min-height: 56px; padding: 10px 12px; border-radius: 14px; background: #1B64DA; color: #FFFFFF; font-size: 16px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; text-align: center; text-decoration: none; box-shadow: 0 4px 14px rgb(27 100 218 / .35); word-break: keep-all; }',
+      '.pay-cta:hover { background: #1552B8; }',
+      '.pay-cta:active { transform: scale(.98); }',
+      '.pay-cta:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
+      '.pay-transfer { margin: 8px 2px 0; font-size: 12.5px; font-weight: 600; color: var(--quiet); line-height: 1.45; text-align: center; word-break: keep-all; }',
+      '.pay-transfer a { color: var(--key-strong); font-weight: 800; text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }',
+      '@media (prefers-color-scheme: dark) { .pay-transfer a { color: #8AB4FF; } }',
+      '.pay-close { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 46px; margin-top: 7px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--fill); color: var(--text); font-size: 15px; font-weight: 800; font-family: inherit; cursor: pointer; }',
+      '.pay-close:active { transform: scale(.98); }',
+      '.pay-close:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
+      '.pay-toast { position: absolute; left: 16px; right: 16px; bottom: calc(100% + 6px); margin: 0 auto; max-width: 400px; padding: 11px 14px; border-radius: 13px; background: #0F172A; color: #FFFFFF; font-size: 14px; font-weight: 800; line-height: 1.4; text-align: center; box-shadow: 0 8px 24px rgb(0 0 0 / .28); opacity: 0; transform: translateY(6px); transition: opacity .16s ease, transform .16s ease; pointer-events: none; }',
+      '.pay-toast.show { opacity: 1; transform: translateY(0); }',
       /* 내 계정 — 🎁 친구 초대 카드 */
       '.acc-ref { margin: 12px 0 4px; padding: 14px 13px 12px; border-radius: 18px; background: linear-gradient(150deg, #E3F6EC 0%, #E8F1FE 100%); box-shadow: inset 0 0 0 1px rgb(14 138 95 / .22), 0 2px 10px rgb(16 24 40 / .05); text-align: left; word-break: keep-all; }',
       '@media (prefers-color-scheme: dark) { .acc-ref { background: linear-gradient(150deg, #123326 0%, #1E2B45 100%); box-shadow: inset 0 0 0 1px rgb(110 231 183 / .22); } }',
@@ -1267,6 +1341,8 @@
       '  .auth-card { padding: 28px 24px 24px; }',
       '  .dobae-modal { align-items: center; padding: 16px; }',
       '  .dobae-modal-card { border-radius: 22px; padding: 20px 18px; }',
+      '  .pay-modal { align-items: center; padding: 16px; }',
+      '  .pay-sheet { border-radius: 22px; max-height: 92vh; max-height: 92dvh; }',
       '}'
     ].join('\n');
 
@@ -2244,13 +2320,286 @@
   }
 
   // 그로블 결제 페이지로 보내는 연장 버튼 (config.paymentUrl 이 있을 때만)
+  //  · 링크(href · target=_blank · rel=noopener noreferrer · aria-label)는 그대로 두고,
+  //    누르면 바로 새 창을 열지 않고 결제 안내 모달을 먼저 연다.
+  //    Ctrl/⌘/Shift/Alt 또는 휠클릭(새 탭으로 바로 열기)은 기존처럼 바로 그로블 결제 페이지를 연다.
   function payLinkEl(className, text, action) {
     var a = mk('a', className, text);
     a.href = PAYMENT_URL;
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     a.setAttribute('data-action', action);
+    a.addEventListener('click', onPayTriggerClick);
     return a;
+  }
+
+  function onPayTriggerClick(ev) {
+    if (!PAYMENT_URL) return;
+    if (ev && (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || (typeof ev.button === 'number' && ev.button !== 0))) return;
+    if (ev && ev.preventDefault) ev.preventDefault();
+    var opener = (ev && ev.currentTarget) ? ev.currentTarget : null;
+    openPayGuideModal(opener);
+  }
+
+  function closePayGuideModal(silent) {
+    if (payModalEl && payModalEl.parentNode) payModalEl.parentNode.removeChild(payModalEl);
+    payModalEl = null;
+    if (doc.body && doc.body.classList) {
+      var otherOpen = (accountEl && !accountEl.hidden) || !!(admin && admin.open);
+      if (!otherOpen) doc.body.classList.remove('dobae-modal-open');
+    }
+    if (payKeyHandler) {
+      try { doc.removeEventListener('keydown', payKeyHandler); } catch (e) {}
+      payKeyHandler = null;
+    }
+    if (payToastTimer) { clearTimeout(payToastTimer); payToastTimer = null; }
+    if (payCopyTimer) { clearTimeout(payCopyTimer); payCopyTimer = null; }
+    var back = payReturnFocus;
+    payReturnFocus = null;
+    if (!silent) {
+      try { if (back && back.focus && back.isConnected) back.focus(); } catch (e) {}
+    }
+  }
+
+  function showPayToast(text) {
+    if (!payModalEl || !payModalEl.querySelector) return;
+    var t = payModalEl.querySelector('#payToast');
+    if (!t) return;
+    t.textContent = text || '';
+    t.hidden = false;
+    if (t.classList) t.classList.add('show');
+    if (payToastTimer) clearTimeout(payToastTimer);
+    payToastTimer = setTimeout(function () {
+      payToastTimer = null;
+      if (t.classList) t.classList.remove('show');
+      t.hidden = true;
+    }, 3200);
+  }
+
+  function selectPayTier(key) {
+    if (!payModalEl || !payModalEl.querySelectorAll) return;
+    paySelectedTier = String(key || '');
+    var rows = payModalEl.querySelectorAll('.pay-tier');
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].setAttribute('aria-pressed', rows[i].getAttribute('data-tier') === paySelectedTier ? 'true' : 'false');
+    }
+  }
+
+  // 클립보드 복사 — Clipboard API 우선, 실패/미지원이면 textarea + execCommand('copy') 폴백. 절대 예외로 링크를 막지 않는다.
+  function legacyCopyText(text) {
+    var ta = null;
+    try {
+      ta = doc.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.left = '-1000px';
+      ta.style.opacity = '0';
+      doc.body.appendChild(ta);
+      try { ta.focus(); ta.select(); } catch (e) {}
+      var ok = false;
+      try { ok = !!(doc.execCommand && doc.execCommand('copy')); } catch (e2) { ok = false; }
+      return !!ok;
+    } catch (e) {
+      return false;
+    } finally {
+      try { if (ta && ta.parentNode) ta.parentNode.removeChild(ta); } catch (e3) {}
+    }
+  }
+
+  function copyPayEmail(text, onDone) {
+    var done = function (ok) { try { if (onDone) onDone(!!ok); } catch (e) {} };
+    if (!text) { done(false); return; }
+    try {
+      if (win.navigator && win.navigator.clipboard && typeof win.navigator.clipboard.writeText === 'function') {
+        var p = win.navigator.clipboard.writeText(text);
+        if (p && typeof p.then === 'function') {
+          p.then(function () { done(true); }, function () { done(legacyCopyText(text)); });
+          return;
+        }
+        done(true);
+        return;
+      }
+    } catch (e) {}
+    done(legacyCopyText(text));
+  }
+
+  function setPayCopyBtnDone(ok) {
+    var b = $('payCopyBtn');
+    if (!b || !ok) return;
+    if (payCopyTimer) { clearTimeout(payCopyTimer); payCopyTimer = null; }
+    b.textContent = '✅ 복사됐어요!';
+    if (b.classList) b.classList.add('is-done');
+    payCopyTimer = setTimeout(function () {
+      payCopyTimer = null;
+      var bb = $('payCopyBtn');
+      if (bb) {
+        bb.textContent = '📋 복사';
+        if (bb.classList) bb.classList.remove('is-done');
+      }
+    }, 2000);
+  }
+
+  function onPayCopyClick() {
+    var email = userEmailOf();
+    if (!email) return;
+    copyPayEmail(email, function (ok) {
+      showPayToast(ok ? PAY_COPY_TOAST : PAY_COPY_FAIL_TOAST);
+      setPayCopyBtnDone(!!ok);
+    });
+  }
+
+  function onPayCtaClick() {
+    // ★ preventDefault 를 절대 부르지 않는다 — 복사 실패·차단과 무관하게 <a target="_blank"> 기본 이동으로 그로블 결제 페이지가 열린다.
+    var email = userEmailOf();
+    if (!email) {
+      showPayToast('결제창에서 가입 이메일을 똑같이 입력해 주세요');
+      return;
+    }
+    copyPayEmail(email, function (ok) {
+      showPayToast(ok ? PAY_CTA_COPY_TOAST : PAY_COPY_FAIL_TOAST);
+    });
+  }
+
+  function payStep(num, parts) {
+    var li = mk('li', 'pay-step');
+    li.appendChild(mk('span', 'pay-step-n', num));
+    li.appendChild(doc.createTextNode(' '));
+    var tx = mk('span', 'pay-step-t');
+    for (var j = 0; j < parts.length; j++) {
+      var p = parts[j];
+      if (typeof p === 'string') tx.appendChild(doc.createTextNode(p));
+      else tx.appendChild(mk(p.tag, p.cls || null, p.text));
+    }
+    li.appendChild(tx);
+    return li;
+  }
+
+  // 결제 안내 모달(시트) — 내 계정의 '이용권 결제·연장하기', 만료 화면의 '카드·카카오·네이버페이로 이용권 결제하기' 를 누르면 먼저 열린다.
+  function openPayGuideModal(opener) {
+    if (!PAYMENT_URL) return;
+    if (payModalEl) closePayGuideModal(true);
+    payReturnFocus = opener || doc.activeElement;
+    paySelectedTier = '12';
+    var email = userEmailOf();
+
+    var modal = mk('div', 'pay-modal');
+    modal.id = 'payGuideModal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'payModalTitle');
+    modal.setAttribute('aria-describedby', 'payModalSub');
+
+    var sheet = mk('div', 'pay-sheet');
+    var scroll = mk('div', 'pay-scroll');
+
+    var head = mk('div', 'pay-head');
+    var title = mk('h2', 'pay-title', PAY_MODAL_TITLE);
+    title.id = 'payModalTitle';
+    head.appendChild(title);
+    var sub = mk('p', 'pay-sub', PAY_MODAL_SUB);
+    sub.id = 'payModalSub';
+    head.appendChild(sub);
+    scroll.appendChild(head);
+
+    // 3단 요금 요약 카드 — 읽기 전용 비교. 줄을 누르면 시각적 선택 표시만 바뀐다(실제 옵션 선택은 그로블 결제 페이지에서).
+    var tiers = mk('div', 'pay-tiers');
+    tiers.setAttribute('role', 'group');
+    tiers.setAttribute('aria-label', '이용권 요금 비교: 3개월 9,900원, 6개월 18,000원, 1년 30,000원');
+    for (var i = 0; i < PAY_TIERS_INFO.length; i++) {
+      (function (t) {
+        var row = mkBtn('', 'pay-tier' + (t.best ? ' is-best' : ''), function () { selectPayTier(t.key); },
+          { 'data-tier': t.key, 'data-action': 'pay-tier', 'aria-pressed': t.key === paySelectedTier ? 'true' : 'false' });
+        row.id = 'payTier' + t.key;
+        var left = mk('span', 'pay-tier-l');
+        left.appendChild(mk('span', 'pay-tier-term', t.term));
+        if (t.badge) left.appendChild(mk('span', 'pay-tier-badge', t.badge));
+        left.appendChild(mk('span', 'pay-tier-sub', t.sub));
+        row.appendChild(left);
+        row.appendChild(mk('span', 'pay-tier-price', t.price));
+        tiers.appendChild(row);
+      })(PAY_TIERS_INFO[i]);
+    }
+    scroll.appendChild(tiers);
+    scroll.appendChild(mk('p', 'pay-tier-note', PAY_MODAL_NOTE));
+
+    // 내 가입 이메일 확인 & 원탭 복사 박스
+    var emailBox = mk('div', 'pay-email-box' + (email ? '' : ' is-missing'));
+    emailBox.id = 'payEmailBox';
+    emailBox.appendChild(mk('div', 'pay-email-k', email ? '내 가입 이메일 — 결제창에 그대로 붙여넣기' : '가입 이메일 확인'));
+    if (email) {
+      var eRow = mk('div', 'pay-email-row');
+      var addr = mk('span', 'pay-email-addr', email);
+      addr.id = 'payEmailAddr';
+      eRow.appendChild(addr);
+      var copyBtn = mkBtn('📋 복사', 'pay-copy', onPayCopyClick, { 'data-action': 'pay-copy-email', 'aria-label': '가입 이메일 복사: ' + email });
+      copyBtn.id = 'payCopyBtn';
+      eRow.appendChild(copyBtn);
+      emailBox.appendChild(eRow);
+    } else {
+      var miss = mk('p', 'pay-email-missing', PAY_EMAIL_MISSING_TEXT);
+      miss.id = 'payEmailMissing';
+      emailBox.appendChild(miss);
+    }
+    scroll.appendChild(emailBox);
+
+    // 초간단 3단계 안내
+    var steps = mk('ol', 'pay-steps');
+    steps.appendChild(payStep('1.', ['아래 버튼 눌러 그로블 결제창 열기']));
+    steps.appendChild(payStep('2.', ['원하는 기간(3·6·12개월) 선택']));
+    if (email) {
+      steps.appendChild(payStep('3.', ['복사된 가입 이메일 ', { tag: 'b', text: '붙여넣고' }, ' 결제 완료 → ', { tag: 'b', cls: 'pay-step-em', text: '자동 연장!' }]));
+    } else {
+      steps.appendChild(payStep('3.', ['가입 이메일을 결제창에 ', { tag: 'b', text: '똑같이 입력' }, '하고 결제 완료 → ', { tag: 'b', cls: 'pay-step-em', text: '자동 연장!' }]));
+    }
+    scroll.appendChild(steps);
+    sheet.appendChild(scroll);
+
+    // 하단 고정: 메인 CTA(외부 결제 링크) · 계좌이체 문의 보조 줄 · 닫기
+    var foot = mk('div', 'pay-foot');
+    var toast = mk('div', 'pay-toast', '');
+    toast.id = 'payToast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    toast.hidden = true;
+    foot.appendChild(toast);
+
+    var cta = mk('a', 'pay-cta', PAY_CTA_TEXT);
+    cta.id = 'payGoBtn';
+    cta.href = PAYMENT_URL;
+    cta.target = '_blank';
+    cta.rel = 'noopener noreferrer';
+    cta.setAttribute('data-action', 'pay-go');
+    cta.setAttribute('aria-label', PAY_CTA_TEXT + ' — 새 창에서 그로블 결제 페이지 열기');
+    cta.addEventListener('click', onPayCtaClick);
+    foot.appendChild(cta);
+
+    var tr = mk('p', 'pay-transfer');
+    tr.id = 'payTransferLine';
+    tr.appendChild(doc.createTextNode('계좌이체가 편하시면 '));
+    var trA = mk('a', null, PAY_TRANSFER_EMAIL);
+    trA.href = 'mailto:' + PAY_TRANSFER_EMAIL + '?subject=' + encodeURIComponent(PAY_TRANSFER_SUBJECT);
+    trA.setAttribute('data-action', 'pay-transfer-mail');
+    tr.appendChild(trA);
+    tr.appendChild(doc.createTextNode('으로 문의해 주세요 (확인 후 수동 연장)'));
+    foot.appendChild(tr);
+
+    var closeBtn = mkBtn('닫기', 'pay-close', function () { closePayGuideModal(); }, { 'data-action': 'pay-close' });
+    closeBtn.id = 'payCloseBtn';
+    foot.appendChild(closeBtn);
+    sheet.appendChild(foot);
+
+    modal.appendChild(sheet);
+    modal.addEventListener('click', function (ev) { if (ev && ev.target === modal) closePayGuideModal(); });
+    doc.body.appendChild(modal);
+    payModalEl = modal;
+    if (doc.body && doc.body.classList) doc.body.classList.add('dobae-modal-open');
+    payKeyHandler = function (ev) {
+      if (ev && ev.key === 'Escape') { ev.preventDefault(); closePayGuideModal(); }
+    };
+    doc.addEventListener('keydown', payKeyHandler);
+    try { sheet.setAttribute('tabindex', '-1'); sheet.focus(); } catch (e) {}
   }
 
   function paymentBlock() {
@@ -2282,6 +2631,7 @@
   function showGate(view, notice, noticeKind) {
     if (app.view === 'app' || sync.started) pauseSync();
     if (win.DobaeApp && typeof win.DobaeApp.stopTour === 'function') { try { win.DobaeApp.stopTour(); } catch (e) {} }
+    if (payModalEl && app.view !== view) closePayGuideModal(true);
     hideBanner();
     hideRefBonusBanner();
     hideHeaderExtras();
@@ -2300,6 +2650,7 @@
 
   function enterApp() {
     var was = app.view;
+    if (payModalEl) closePayGuideModal(true);
     app.view = 'app';
     if (doc.body && doc.body.classList) doc.body.classList.remove('dobae-locked');
     if (gateEl) gateEl.hidden = true;
@@ -3504,7 +3855,7 @@
   function closeAccount() {
     app.accountOpen = false;
     if (accountEl) accountEl.hidden = true;
-    if (!admin.open && doc.body.classList) doc.body.classList.remove('dobae-modal-open');
+    if (!admin.open && !payModalEl && doc.body.classList) doc.body.classList.remove('dobae-modal-open');
   }
 
   function setAccMsg(text, kind) {
@@ -4063,7 +4414,7 @@
   function closeAdmin() {
     admin.open = false;
     if (adminEls.root) adminEls.root.hidden = true;
-    if (!app.accountOpen && doc.body.classList) doc.body.classList.remove('dobae-modal-open');
+    if (!app.accountOpen && !payModalEl && doc.body.classList) doc.body.classList.remove('dobae-modal-open');
   }
 
   // user_activity 는 관리자만 SELECT 할 수 있다(RLS is_admin()).

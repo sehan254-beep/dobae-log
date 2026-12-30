@@ -17,7 +17,7 @@
 | `auth-cloud.js` | **2단계 본체** — 로그인/회원가입, 승인대기·만료·중지 잠금 화면, 클라우드 동기화, 관리자 화면, `?previewAuth=1` 미리보기(mock) |
 | `supabase_schema.sql` | Supabase(PostgreSQL) 테이블·트리거·RLS 보안 스키마 (SQL Editor 에 그대로 붙여넣고 Run) |
 | `manifest.json` | PWA 매니페스트 (앱 이름, 테마 색, 아이콘) |
-| `sw.js` | Service Worker — 오프라인 캐시 (`VERSION = 2.2.31-draft`, `config.js`·`auth-cloud.js` 포함, Supabase API 요청은 캐시 안 함) |
+| `sw.js` | Service Worker — 오프라인 캐시 (`VERSION = 2.2.32-draft`, `config.js`·`auth-cloud.js` 포함, Supabase API 요청은 캐시 안 함) |
 | `icon-192.png`, `icon-512.png` | 앱 아이콘 (정배솔(도배솔) 모티프, 마스커블 안전영역 포함) |
 | `hero-bg.svg` | 상단 요약 카드 배경 (다크 그라데이션 + 롤러 붓자국) |
 | `.nojekyll` | GitHub Pages에서 Jekyll 처리 없이 그대로 배포하기 위한 빈 파일 |
@@ -70,6 +70,7 @@ window.DOBAE_CONFIG = {
 - 공통: 가입 즉시 **30일 무료 체험**, **1회 결제 · 자동 결제(정기결제) 없음**, 카드 등록 없음.
 - 1년 30,000원은 할인 전 금액이 아니라 **최종 결제 금액**이며, 3개월권(9,900원) 기준 1년(39,600원)보다 **9,600원 절약(24%)**한 가격입니다(2026-12-29 표기 반영).
 - 결제: 그로블(`https://www.groble.im/products/qgJuSP`) 카드·카카오페이·네이버페이 → 결제한 기간(90일·180일·365일)만큼 이메일 계정 자동 연장(결제 웹훅). 앱 가입 이메일과 결제 이메일이 같아야 합니다.
+- 결제 안내 모달: 결제 버튼(내 계정 `이용권 결제·연장하기` / 만료 화면 `카드·카카오·네이버페이로 이용권 결제하기`)을 누르면 그로블로 바로 튕기지 않고 **결제 안내 모달(시트)** 이 먼저 열립니다 — 3·6·12개월 요금 비교(1년 추천 · 9,600원 절약 배지), 내 가입 이메일 원탭 복사(`📋 복사`), 초간단 3단계 안내, 메인 CTA `그로블에서 결제하기 (이메일 자동 복사)`(`<a href>` 새 창, 클릭 시 이메일 자동 복사), 맨 아래 계좌이체 문의 한 줄(`sehan254@naver.com` mailto 링크, 계좌번호·연락처는 표기하지 않음). Ctrl/⌘/Shift/휠클릭은 기존처럼 새 창으로 바로 엽니다.
 
 - `anon public key` 는 브라우저에 노출되는 공개 키입니다. **`service_role` 키는 절대 넣지 마세요.**
 - 두 값을 비워 두면 앱은 1단계(이 기기 로컬 저장) 모드로 그대로 동작합니다.
@@ -196,6 +197,6 @@ UPDATE public.profiles SET role = 'admin', status = 'active', expires_at = null 
 
 ## 배포 후 업데이트할 때
 
-`index.html`·`sw.js` 등을 고친 뒤 `sw.js`의 `VERSION`을 올리세요(현재 `2.2.31-draft`).
+`index.html`·`sw.js` 등을 고친 뒤 `sw.js`의 `VERSION`을 올리세요(현재 `2.2.32-draft`).
 앱을 다시 열면 새 Service Worker가 설치되고 이전 캐시는 자동으로 삭제됩니다.
 (2단계에서 Supabase SDK 스크립트는 런타임 캐시에 들어가며, Supabase API 요청은 캐시하지 않고 항상 네트워크로 보냅니다.)
