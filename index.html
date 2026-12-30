@@ -1944,21 +1944,65 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   text-align: center;
 }
 .payslip-note { margin: 12px 2px 0; font-size: 11.5px; line-height: 1.5; color: var(--ps-quiet); word-break: keep-all; }
-.payslip-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.payslip-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 .payslip-btn {
   width: 100%;
+  min-width: 0;
   min-height: 50px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
+  padding: 0 6px;
   border: 0;
   border-radius: 15px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
+.payslip-btn:active { transform: scale(.98); }
 .payslip-btn-copy { background: var(--ps-accent); color: var(--ps-on-accent); box-shadow: 0 6px 14px rgb(180 83 9 / .22); }
 .payslip-btn-share { background: var(--ps-chip); color: var(--ps-ink); box-shadow: inset 0 0 0 1px var(--ps-line); }
+.payslip-btn-sms { background: var(--ps-accent-soft); color: var(--ps-accent-strong); box-shadow: inset 0 0 0 1px var(--ps-line); }
+.payslip-btn-image { background: var(--ps-chip); color: var(--ps-ink); box-shadow: inset 0 0 0 1px var(--ps-line); }
+.payslip-hint { margin: 9px 2px 0; font-size: 11.5px; line-height: 1.45; color: var(--ps-quiet); text-align: center; word-break: keep-all; }
+/* 급여명세서 이미지 카드 미리보기 (길게 눌러 저장) */
+.payslip-img-sheet {
+  width: 100%;
+  max-width: 430px;
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--ps-paper);
+  color: var(--ps-ink);
+  box-shadow: 0 18px 48px rgb(0 0 0 / .32), inset 0 0 0 1px rgb(180 83 9 / .10);
+  outline: none;
+  animation: payslipIn 200ms ease-out;
+}
+.payslip-img-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.payslip-img-title { margin: 2px 0 0; font-size: 17px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.25; word-break: keep-all; }
+.payslip-img-frame {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 12px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 16px;
+  background: #F6F3EC;
+  box-shadow: inset 0 0 0 1px var(--ps-line);
+  text-align: center;
+}
+.payslip-img-frame img { display: block; width: 100%; height: auto; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+.payslip-img-hint { margin: 10px 2px 0; font-size: 12px; line-height: 1.45; color: var(--ps-quiet); text-align: center; word-break: keep-all; }
+.payslip-img-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 @media (min-width: 880px) {
   .payslip-backdrop { align-items: center; }
 }
@@ -1984,6 +2028,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
   z-index: 200;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.toast-long { border-radius: 18px; padding: 12px 16px; line-height: 1.45; text-align: left; }
 
 /* 인앱 [앱 설치] 버튼 · 설치 안내 시트 */
 .top-btn.install-btn {
@@ -3240,8 +3285,32 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     <div class="payslip-list" id="payslipList"></div>
     <p class="payslip-note">※ 현장 기록 기반 정산 참고표입니다. 세무 신고·원천징수는 별도입니다.</p>
     <div class="payslip-actions">
-      <button type="button" class="payslip-btn payslip-btn-copy" id="btnPayslipCopy">📋 카톡용 텍스트 복사</button>
-      <button type="button" class="payslip-btn payslip-btn-share" id="btnPayslipShare">📤 카톡·문자로 공유</button>
+      <button type="button" class="payslip-btn payslip-btn-copy" id="btnPayslipCopy">📋 텍스트 복사</button>
+      <button type="button" class="payslip-btn payslip-btn-share" id="btnPayslipShare">📤 공유(카톡 등)</button>
+      <a class="payslip-btn payslip-btn-sms" id="btnPayslipSms" href="sms:?body=" role="button">💬 문자 보내기</a>
+      <button type="button" class="payslip-btn payslip-btn-image" id="btnPayslipImage">🖼️ 이미지 카드</button>
+    </div>
+    <p class="payslip-hint" id="payslipShareHint">공유창이 안 뜨는 화면에서는 문자·이미지 카드를 써 보세요.</p>
+  </div>
+</div>
+<!-- 급여명세서 이미지 카드 미리보기 (길게 눌러 저장) -->
+<div class="payslip-backdrop payslip-img-backdrop" id="payslipImgModal" hidden role="dialog" aria-modal="true" aria-labelledby="payslipImgTitle">
+  <div class="payslip-img-sheet" id="payslipImgSheet" tabindex="-1">
+    <div class="payslip-img-head">
+      <div class="payslip-head-txt">
+        <span class="payslip-site" id="payslipImgSite"></span>
+        <h2 class="payslip-img-title" id="payslipImgTitle">급여명세서 이미지 카드</h2>
+      </div>
+      <button type="button" class="payslip-close" id="btnPayslipImgClose" aria-label="이미지 미리보기 닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <div class="payslip-img-frame" id="payslipImgFrame">
+      <img id="payslipImgPreview" alt="급여명세서 이미지 카드" />
+    </div>
+    <p class="payslip-img-hint">이미지를 길게 눌러 저장하거나 아래 저장 버튼을 누르세요.</p>
+    <div class="payslip-img-actions">
+      <button type="button" class="payslip-btn payslip-btn-copy" id="btnPayslipImgSave">⬇️ 이미지 저장 (PNG)</button>
     </div>
   </div>
 </div>
@@ -4531,7 +4600,8 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     staffWageEdit: null,
     dayWageEditSid: null,
     pendingRestore: null,
-    payslip: null
+    payslip: null,
+    payslipImage: null
   };
 
   function $(id) { return document.getElementById(id); }
@@ -6571,6 +6641,7 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     $('payslipGongsu').textContent = fmtGongsu(data.gongsu) + '공';
     $('payslipTotal').textContent = fmtWon(data.total);
     $('payslipCount').textContent = data.days + '일';
+    updatePayslipSmsLink();
 
     var list = $('payslipList');
     list.textContent = '';
@@ -6619,6 +6690,8 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
 
   function closePayslip() {
     state.payslip = null;
+    state.payslipImage = null;
+    closePayslipImagePreview();
     var modal = $('payslipModal');
     if (modal) modal.hidden = true;
     if (document.body && document.body.classList) document.body.classList.remove('payslip-open');
@@ -6634,24 +6707,580 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     return buildPayslipText(site, st, period, buildPayslip(site, st, period));
   }
 
-  function copyPayslipText() {
+  // ---- 급여명세서 공유: 문자(sms:) · 이미지 카드(PNG) · 안내 ----
+  var PAYSLIP_FONT = '"Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
+  var PAYSLIP_CARD_W = 1080;
+
+  function payslipIsIOS() {
+    try {
+      var ua = String((navigator && navigator.userAgent) || '');
+      if (/iphone|ipad|ipod/i.test(ua)) return true;
+      if (/macintosh/i.test(ua) && Number(navigator.maxTouchPoints) > 1) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  // 받는 사람은 비워 두고(문자 앱이 열리면 받는 사람을 바로 고르도록) 본문만 채운 SMS 링크.
+  //  · iOS: sms:&body=...  · Android/기타: sms:?body=...
+  function payslipSmsHref(text) {
+    if (!text) return '';
+    var body = encodeURIComponent(text);
+    return payslipIsIOS() ? ('sms:&body=' + body) : ('sms:?body=' + body);
+  }
+
+  function updatePayslipSmsLink() {
+    var a = $('btnPayslipSms');
+    if (!a) return;
+    var href = payslipSmsHref(payslipCurrentText());
+    a.setAttribute('href', href || 'sms:');
+  }
+
+  function onPayslipSmsClick(ev) {
     var text = payslipCurrentText();
-    if (!text) return;
-    function done() { showToast('명세서를 복사했어요! 카톡에 붙여 넣으세요'); }
-    function fallback() {
-      if (copyTextFallback(text)) done();
-      else showToast('복사에 실패했어요. 텍스트를 길게 눌러 복사해 주세요.');
+    if (!text) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      showToast('보낼 급여명세서가 없어요.');
+      return;
     }
+    var a = $('btnPayslipSms');
+    var href = payslipSmsHref(text);
+    if (a) a.setAttribute('href', href);
+    // <a href="sms:..."> 기본 이동으로 문자 앱을 연다 (받는 사람 칸은 빈 채로 열린다).
+    showToast('문자 앱을 열었어요. 받는 사람만 골라 보내세요');
+  }
+
+  function payslipCopyText(text, onOk, onFail) {
+    if (!text) return;
     if (typeof navigator !== 'undefined' && navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       try {
         var cp = navigator.clipboard.writeText(text);
         if (cp && typeof cp.then === 'function') {
-          cp.then(done, fallback);
+          cp.then(onOk, function () {
+            if (copyTextFallback(text)) onOk(); else onFail();
+          });
           return;
         }
       } catch (e) {}
     }
-    fallback();
+    if (copyTextFallback(text)) onOk(); else onFail();
+  }
+
+  // ---- 급여명세서 이미지 카드 (순수 Canvas 2D, 외부 CDN 없음) ----
+  function payslipFont(weight, size) { return weight + ' ' + size + 'px ' + PAYSLIP_FONT; }
+
+  function payslipRoundRect(ctx, x, y, w, h, r) {
+    var rr = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.lineTo(x + w - rr, y);
+    ctx.arcTo(x + w, y, x + w, y + rr, rr);
+    ctx.lineTo(x + w, y + h - rr);
+    ctx.arcTo(x + w, y + h, x + w - rr, y + h, rr);
+    ctx.lineTo(x + rr, y + h);
+    ctx.arcTo(x, y + h, x, y + h - rr, rr);
+    ctx.lineTo(x, y + rr);
+    ctx.arcTo(x, y, x + rr, y, rr);
+    ctx.closePath();
+  }
+
+  function payslipWrapLines(ctx, text, maxWidth) {
+    var out = [];
+    var paras = String(text == null ? '' : text).split('\n');
+    for (var p = 0; p < paras.length; p++) {
+      var s = paras[p];
+      if (!s) { out.push(''); continue; }
+      var line = '';
+      for (var i = 0; i < s.length; i++) {
+        var ch = s.charAt(i);
+        var test = line + ch;
+        if (line && ctx.measureText(test).width > maxWidth) {
+          var sp = line.lastIndexOf(' ');
+          if (sp > 0 && ch !== ' ' && (line.length - sp) <= 14) {
+            out.push(line.slice(0, sp));
+            line = line.slice(sp + 1) + ch;
+          } else {
+            out.push(line);
+            line = ch === ' ' ? '' : ch;
+          }
+        } else {
+          line = test;
+        }
+      }
+      if (line || !out.length) out.push(line);
+    }
+    return out.length ? out : [''];
+  }
+
+  function payslipEllipsis(ctx, text, maxWidth) {
+    var s = String(text == null ? '' : text);
+    if (ctx.measureText(s).width <= maxWidth) return s;
+    var suf = '…';
+    while (s.length > 1 && ctx.measureText(s + suf).width > maxWidth) s = s.slice(0, -1);
+    return s + suf;
+  }
+
+  function drawPayslipCardCanvas(site, st, period, data) {
+    var W = PAYSLIP_CARD_W;
+    var M = 48;
+    var CARD_X = M, CARD_W = W - M * 2, CARD_Y = M;
+    var IN = 48;
+    var cx = CARD_X + IN, cw = CARD_W - IN * 2;
+
+    var name = (st && st.name) ? String(st.name).trim() : '';
+    if (!name) name = '이름 없는 직원';
+    var siteName = displayName(site);
+    var periodLabel = payslipPeriodLabel(period);
+    var titleText = name + '님';
+
+    var mc = document.createElement('canvas');
+    var m = mc.getContext('2d');
+
+    // 제목 {직원명}님: 76px부터 줄여 2줄 이내로
+    var titleSize = 76;
+    var titleLines = [];
+    while (titleSize >= 44) {
+      m.font = payslipFont(800, titleSize);
+      titleLines = payslipWrapLines(m, titleText, cw);
+      if (titleLines.length <= 2) break;
+      titleSize -= 4;
+    }
+    if (titleLines.length > 2) {
+      m.font = payslipFont(800, titleSize);
+      titleLines = [titleLines[0], payslipEllipsis(m, titleLines.slice(1).join(' '), cw)];
+    }
+    var tlh = Math.round(titleSize * 1.16);
+
+    // 높이 먼저 계산 (가변 높이 · 출근 일수가 많아도 잘리지 않음)
+    var HEAD_PADT = 44, HEAD_PADB = 44;
+    var headerH = HEAD_PADT + 54 + 26 + titleLines.length * tlh + 20 + 48 + HEAD_PADB;
+    var sumTop = headerH + 40;
+    var sumH = 150;
+    var heroTop = sumTop + sumH + 24;
+    var heroH = 216;
+    var tableTitleTop = heroTop + heroH + 44;
+    var headTop = tableTitleTop + 44 + 16;
+    var headH = 68;
+    var rowH = 82;
+    var rowsH = data.rows.length ? data.rows.length * rowH : 132;
+    var tableBottom = headTop + headH + rowsH;
+    var footTop = tableBottom + 46;
+    var noteText = '※ 현장 기록 기반 정산 참고표입니다. 세무 신고·원천징수는 별도입니다.';
+    m.font = payslipFont(600, 28);
+    var noteLines = payslipWrapLines(m, noteText, cw);
+    var noteLH = 42;
+    var noteH = noteLines.length * noteLH;
+    var dividerY = footTop + noteH + 34;
+    var wmY = dividerY + 52;
+    var cardH = wmY + 22 + 46;
+    var H = CARD_Y + cardH + M;
+
+    var canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    // 바깥 배경: 따뜻한 아이보리
+    ctx.fillStyle = '#F6F3EC';
+    ctx.fillRect(0, 0, W, H);
+
+    // 라운드 흰 카드 + 부드러운 그림자 + 미세 테두리
+    ctx.save();
+    ctx.shadowColor = 'rgba(74, 46, 8, 0.16)';
+    ctx.shadowBlur = 44;
+    ctx.shadowOffsetY = 16;
+    payslipRoundRect(ctx, CARD_X, CARD_Y, CARD_W, cardH, 44);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.restore();
+    payslipRoundRect(ctx, CARD_X + 1, CARD_Y + 1, CARD_W - 2, cardH - 2, 43);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ECE2D0';
+    ctx.stroke();
+
+    // 상단 헤더 배너: 웜 다크 브라운 + 앰버 포인트 (위쪽 모서리 라운드)
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(CARD_X, CARD_Y + 44);
+    ctx.arcTo(CARD_X, CARD_Y, CARD_X + 44, CARD_Y, 44);
+    ctx.lineTo(CARD_X + CARD_W - 44, CARD_Y);
+    ctx.arcTo(CARD_X + CARD_W, CARD_Y, CARD_X + CARD_W, CARD_Y + 44, 44);
+    ctx.lineTo(CARD_X + CARD_W, CARD_Y + headerH);
+    ctx.lineTo(CARD_X, CARD_Y + headerH);
+    ctx.closePath();
+    ctx.clip();
+    var hg = ctx.createLinearGradient(CARD_X, CARD_Y, CARD_X + CARD_W, CARD_Y + headerH);
+    hg.addColorStop(0, '#2A1C0F');
+    hg.addColorStop(1, '#4B3014');
+    ctx.fillStyle = hg;
+    ctx.fillRect(CARD_X, CARD_Y, CARD_W, headerH);
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.10)';
+    ctx.beginPath();
+    ctx.arc(CARD_X + CARD_W - 70, CARD_Y + 40, 170, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.06)';
+    ctx.beginPath();
+    ctx.arc(CARD_X + CARD_W - 290, CARD_Y + headerH + 10, 120, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+
+    // 헤더: 도배통 · 급여명세서 배지
+    var by = CARD_Y + HEAD_PADT;
+    ctx.font = payslipFont(800, 28);
+    var badgeText = '도배통 · 급여명세서';
+    var bw = ctx.measureText(badgeText).width + 48;
+    payslipRoundRect(ctx, cx, by, bw, 54, 27);
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(252, 211, 77, 0.45)';
+    ctx.stroke();
+    ctx.fillStyle = '#FCD34D';
+    ctx.fillText(badgeText, cx + 24, by + 28);
+
+    // 헤더: {직원명}님 (크게·선명하게)
+    var ty = by + 54 + 26;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = payslipFont(800, titleSize);
+    for (var tl = 0; tl < titleLines.length; tl++) {
+      ctx.fillText(titleLines[tl], cx, ty + tl * tlh + tlh / 2);
+    }
+
+    // 헤더: 현장명 + 기간 칩
+    var sy = ty + titleLines.length * tlh + 20;
+    ctx.font = payslipFont(800, 28);
+    var chipW = ctx.measureText(periodLabel).width + 48;
+    var chipX = cx + cw - chipW;
+    ctx.font = payslipFont(700, 30);
+    var siteLine = payslipEllipsis(ctx, '현장 · ' + siteName, cw - chipW - 24);
+    ctx.fillStyle = 'rgba(255, 246, 230, 0.88)';
+    ctx.fillText(siteLine, cx, sy + 24);
+    payslipRoundRect(ctx, chipX, sy, chipW, 48, 24);
+    ctx.fillStyle = '#FCD34D';
+    ctx.fill();
+    ctx.font = payslipFont(800, 28);
+    ctx.fillStyle = '#2A1C0F';
+    ctx.textAlign = 'center';
+    ctx.fillText(periodLabel, chipX + chipW / 2, sy + 25);
+    ctx.textAlign = 'left';
+
+    // 핵심 요약: 총 출근 / 총 공수
+    var boxW = (cw - 20) / 2;
+    var sumY = CARD_Y + sumTop;
+    var stats = [
+      { label: '총 출근', value: data.days + '일' },
+      { label: '총 공수', value: fmtGongsu(data.gongsu) + '공' }
+    ];
+    for (var b = 0; b < stats.length; b++) {
+      var bx = cx + b * (boxW + 20);
+      payslipRoundRect(ctx, bx, sumY, boxW, sumH, 28);
+      ctx.fillStyle = '#FBF3E3';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#EADCC4';
+      ctx.stroke();
+      ctx.textAlign = 'left';
+      ctx.font = payslipFont(700, 28);
+      ctx.fillStyle = '#8A7458';
+      ctx.fillText(stats[b].label, bx + 32, sumY + 46);
+      ctx.font = payslipFont(800, 54);
+      ctx.fillStyle = '#2B1F12';
+      ctx.fillText(payslipEllipsis(ctx, stats[b].value, boxW - 64), bx + 32, sumY + 100);
+    }
+
+    // 총 급여(지급 예정액) 히어로 — 가장 큰 굵은 글씨
+    var heroY = CARD_Y + heroTop;
+    payslipRoundRect(ctx, cx, heroY, cw, heroH, 32);
+    ctx.fillStyle = '#FDF0D5';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#F2D8A2';
+    ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.font = payslipFont(800, 34);
+    ctx.fillStyle = '#7C4A12';
+    ctx.fillText('총 급여', cx + 40, heroY + 78);
+    ctx.font = payslipFont(700, 26);
+    ctx.fillStyle = '#9A7B4F';
+    ctx.fillText('= 지급 예정액', cx + 40, heroY + 126);
+    var amtText = fmtWon(data.total);
+    var amtSize = 92;
+    var amtMaxW = cw - 80 - 232;
+    while (amtSize > 48) {
+      ctx.font = payslipFont(800, amtSize);
+      if (ctx.measureText(amtText).width <= amtMaxW) break;
+      amtSize -= 4;
+    }
+    ctx.font = payslipFont(800, amtSize);
+    ctx.fillStyle = '#92400E';
+    ctx.textAlign = 'right';
+    ctx.fillText(payslipEllipsis(ctx, amtText, amtMaxW), cx + cw - 40, heroY + heroH / 2 + 2);
+    ctx.textAlign = 'left';
+
+    // 날짜별 출근 내역
+    var ttY = CARD_Y + tableTitleTop;
+    ctx.font = payslipFont(800, 34);
+    ctx.fillStyle = '#2B1F12';
+    ctx.fillText('날짜별 출근 내역', cx + 4, ttY + 22);
+    ctx.font = payslipFont(700, 30);
+    ctx.fillStyle = '#8A7458';
+    ctx.textAlign = 'right';
+    ctx.fillText(data.days + '일', cx + cw - 4, ttY + 22);
+    ctx.textAlign = 'left';
+
+    var htY = CARD_Y + headTop;
+    var COL_GONGSU = cx + 330;
+    var COL_WAGE_R = cx + 626;
+    var COL_AMT_R = cx + cw - 28;
+
+    if (data.rows.length) {
+      // 표 전체를 라운드로 잘라 헤더 음영·zebra 줄무늬를 깔끔하게
+      ctx.save();
+      payslipRoundRect(ctx, cx, htY, cw, headH + rowsH, 20);
+      ctx.clip();
+      ctx.fillStyle = '#F7EFE0';
+      ctx.fillRect(cx, htY, cw, headH);
+      for (var rz = 1; rz < data.rows.length; rz += 2) {
+        ctx.fillStyle = '#FAF7F1';
+        ctx.fillRect(cx, htY + headH + rz * rowH, cw, rowH);
+      }
+      ctx.restore();
+
+      // 헤더 라벨
+      ctx.font = payslipFont(700, 28);
+      ctx.fillStyle = '#8A7458';
+      ctx.fillText('날짜', cx + 28, htY + headH / 2);
+      ctx.textAlign = 'center';
+      ctx.fillText('공수', COL_GONGSU, htY + headH / 2);
+      ctx.textAlign = 'right';
+      ctx.fillText('일당', COL_WAGE_R, htY + headH / 2);
+      ctx.fillText('소계', COL_AMT_R, htY + headH / 2);
+      ctx.textAlign = 'left';
+
+      // 행
+      for (var i = 0; i < data.rows.length; i++) {
+        var r = data.rows[i];
+        var ry = htY + headH + i * rowH;
+        var rmid = ry + rowH / 2;
+        ctx.font = payslipFont(800, 36);
+        ctx.fillStyle = '#2B1F12';
+        ctx.fillText(fmtPayslipDate(r.date), cx + 28, rmid);
+        var gtxt = fmtGongsu(r.gongsu) + '공';
+        ctx.font = payslipFont(800, 30);
+        var gw = Math.max(96, ctx.measureText(gtxt).width + 40);
+        payslipRoundRect(ctx, COL_GONGSU - gw / 2, rmid - 24, gw, 48, 24);
+        ctx.fillStyle = '#FDEBCB';
+        ctx.fill();
+        ctx.fillStyle = '#92400E';
+        ctx.textAlign = 'center';
+        ctx.fillText(gtxt, COL_GONGSU, rmid + 1);
+        ctx.textAlign = 'right';
+        ctx.font = payslipFont(600, 32);
+        ctx.fillStyle = '#8A7458';
+        ctx.fillText(fmtWon(r.wage), COL_WAGE_R, rmid + 1);
+        ctx.font = payslipFont(800, 36);
+        ctx.fillStyle = '#2B1F12';
+        ctx.fillText(fmtWon(r.amount), COL_AMT_R, rmid + 1);
+        ctx.textAlign = 'left';
+        if (i < data.rows.length - 1) {
+          ctx.save();
+          ctx.setLineDash([10, 10]);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#E7DAC4';
+          ctx.beginPath();
+          ctx.moveTo(cx + 16, ry + rowH);
+          ctx.lineTo(cx + cw - 16, ry + rowH);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      payslipRoundRect(ctx, cx + 1, htY + 1, cw - 2, headH + rowsH - 2, 19);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#EADCC4';
+      ctx.stroke();
+    } else {
+      payslipRoundRect(ctx, cx, htY, cw, rowsH, 20);
+      ctx.fillStyle = '#FBF3E3';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#EADCC4';
+      ctx.stroke();
+      ctx.font = payslipFont(600, 34);
+      ctx.fillStyle = '#8A7458';
+      ctx.textAlign = 'center';
+      ctx.fillText(periodLabel + '에는 출근 기록이 없어요.', cx + cw / 2, htY + rowsH / 2);
+      ctx.textAlign = 'left';
+    }
+
+    // 하단 참고 문구 + 구분선 + 도배통 워터마크
+    var fy = CARD_Y + footTop;
+    ctx.font = payslipFont(600, 28);
+    ctx.fillStyle = '#8A7458';
+    for (var nl = 0; nl < noteLines.length; nl++) {
+      ctx.fillText(noteLines[nl], cx + 4, fy + nl * noteLH + noteLH / 2);
+    }
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#EADCC4';
+    ctx.beginPath();
+    ctx.moveTo(cx, CARD_Y + dividerY);
+    ctx.lineTo(cx + cw, CARD_Y + dividerY);
+    ctx.stroke();
+    ctx.restore();
+
+    var wmYAbs = CARD_Y + wmY;
+    var wm1 = '도배통', wm2 = ' · 도배 현장 정산';
+    ctx.font = payslipFont(800, 36);
+    var w1 = ctx.measureText(wm1).width;
+    ctx.font = payslipFont(700, 28);
+    var w2 = ctx.measureText(wm2).width;
+    var wx = cx + (cw - (w1 + w2)) / 2;
+    ctx.textAlign = 'left';
+    ctx.font = payslipFont(800, 36);
+    ctx.fillStyle = '#B45309';
+    ctx.fillText(wm1, wx, wmYAbs);
+    ctx.font = payslipFont(700, 28);
+    ctx.fillStyle = '#8A7458';
+    ctx.fillText(wm2, wx + w1, wmYAbs + 2);
+    ctx.textAlign = 'left';
+
+    return canvas;
+  }
+
+  function payslipSafeFileName(name) {
+    return String(name || '직원').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim() || '직원';
+  }
+
+  function payslipDataUrlToBlob(dataUrl) {
+    try {
+      var parts = String(dataUrl || '').split(',');
+      if (parts.length < 2) return null;
+      var mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/png';
+      var bin = atob(parts[1]);
+      var len = bin.length;
+      var arr = new Uint8Array(len);
+      for (var i = 0; i < len; i++) arr[i] = bin.charCodeAt(i);
+      return new Blob([arr], { type: mime });
+    } catch (e) { return null; }
+  }
+
+  function buildPayslipImage() {
+    var site = getActiveSite();
+    var ps = state.payslip;
+    if (!site || !ps) return null;
+    var st = findStaff(site, ps.sid);
+    if (!st) return null;
+    var period = ps.period || 'all';
+    var data = buildPayslip(site, st, period);
+    var canvas = drawPayslipCardCanvas(site, st, period, data);
+    if (!canvas) return null;
+    var dataUrl = '';
+    try { dataUrl = canvas.toDataURL('image/png'); } catch (e) { dataUrl = ''; }
+    if (!dataUrl || dataUrl.indexOf('data:image/png') !== 0) return null;
+    var name = (st.name && String(st.name).trim()) ? String(st.name).trim() : '이름 없는 직원';
+    var periodLabel = payslipPeriodLabel(period);
+    var filename = payslipSafeFileName(name) + '_' + periodLabel + '_급여명세서.png';
+    var blob = payslipDataUrlToBlob(dataUrl);
+    var file = null;
+    if (blob) {
+      try { file = new File([blob], filename, { type: 'image/png' }); } catch (e) { file = null; }
+    }
+    var siteName = displayName(site);
+    return {
+      dataUrl: dataUrl, blob: blob, file: file, filename: filename,
+      width: canvas.width, height: canvas.height,
+      title: siteName + ' ' + name + '님 급여명세서 (' + periodLabel + ')',
+      alt: siteName + ' ' + name + '님 급여명세서 이미지 카드'
+    };
+  }
+
+  function downloadPayslipImage(img) {
+    try {
+      if (!img || !img.dataUrl) return false;
+      var a = document.createElement('a');
+      a.href = img.dataUrl;
+      a.download = img.filename;
+      a.rel = 'noopener';
+      if (a.style) { a.style.position = 'fixed'; a.style.left = '-9999px'; }
+      document.body.appendChild(a);
+      a.click();
+      if (a.parentNode) a.parentNode.removeChild(a);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function openPayslipImagePreview(img) {
+    var modal = $('payslipImgModal');
+    if (!modal || !img) return;
+    var site = getActiveSite();
+    if ($('payslipImgSite')) $('payslipImgSite').textContent = site ? displayName(site) : '';
+    if ($('payslipImgTitle')) $('payslipImgTitle').textContent = '급여명세서 이미지 카드';
+    var pv = $('payslipImgPreview');
+    if (pv) {
+      pv.src = img.dataUrl;
+      pv.alt = img.alt || '급여명세서 이미지 카드';
+    }
+    var frame = $('payslipImgFrame');
+    modal.hidden = false;
+    if (frame) { try { frame.scrollTop = 0; } catch (e) {} }
+    var sheet = $('payslipImgSheet');
+    if (sheet) focusEl(sheet);
+  }
+
+  function closePayslipImagePreview() {
+    var modal = $('payslipImgModal');
+    if (modal) modal.hidden = true;
+  }
+
+  function payslipImageFallback(img) {
+    var ok = downloadPayslipImage(img);
+    openPayslipImagePreview(img);
+    if (ok) showToast('이미지 카드를 저장했어요! 안 되면 이미지를 길게 눌러 저장하세요.');
+    else showToast('이미지 카드를 만들었어요. 이미지를 길게 눌러 저장해 주세요.');
+  }
+
+  function onPayslipImageClick() {
+    var text = payslipCurrentText();
+    if (!text) { showToast('보낼 급여명세서가 없어요.'); return; }
+    var img = null;
+    try { img = buildPayslipImage(); } catch (e) { img = null; }
+    if (!img || !img.dataUrl) { showToast('이미지 카드를 만들지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
+    state.payslipImage = img;
+    var canFileShare = false;
+    try {
+      canFileShare = !!(img.file && typeof navigator !== 'undefined' && navigator && typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [img.file] }));
+    } catch (e) { canFileShare = false; }
+    if (canFileShare) {
+      try {
+        var p = navigator.share({ files: [img.file], title: img.title });
+        if (p && typeof p.then === 'function') {
+          p.then(function () { showToast('급여명세서 이미지를 공유했어요'); }, function (err) {
+            if (err && err.name === 'AbortError') return;
+            payslipImageFallback(img);
+          });
+          return;
+        }
+      } catch (e) {}
+    }
+    payslipImageFallback(img);
+  }
+
+  function savePayslipImageClick() {
+    var img = state.payslipImage;
+    if (!img || !img.dataUrl) { showToast('저장할 이미지가 없어요. 이미지 카드를 다시 만들어 주세요.'); return; }
+    if (downloadPayslipImage(img)) showToast('이미지 파일(PNG)을 저장했어요. 안 되면 이미지를 길게 눌러 저장하세요.');
+    else showToast('저장이 막혀 있어요. 이미지를 길게 눌러 저장해 주세요.');
+  }
+
+  function copyPayslipText() {
+    var text = payslipCurrentText();
+    if (!text) return;
+    payslipCopyText(text,
+      function () { showToast('명세서를 복사했어요! 카톡에 붙여 넣으세요'); },
+      function () { showToast('복사에 실패했어요. 텍스트를 길게 눌러 복사해 주세요.'); });
   }
 
   function sharePayslipText() {
@@ -6660,7 +7289,12 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     var site = getActiveSite();
     var st = (site && state.payslip) ? findStaff(site, state.payslip.sid) : null;
     var title = (site ? displayName(site) : '') + ' ' + ((st && st.name) ? st.name : '') + '님 급여명세서';
-    function fallback() { copyPayslipText(); }
+    function fallback() {
+      // 공유 시트를 못 쓰는 화면(피클 미니앱 WebView·PC 브라우저 등): 복사 + 왜 안 떴는지·대안을 알려 준다.
+      payslipCopyText(text,
+        function () { showToast('이 화면에서는 공유창이 막혀 텍스트를 복사했어요. 카톡에 붙여 넣거나 아래 문자·이미지 버튼을 써 보세요.'); },
+        function () { showToast('공유창도 복사도 막혀 있어요. 아래 문자·이미지 버튼을 써 보세요.'); });
+    }
     if (typeof navigator !== 'undefined' && navigator && typeof navigator.share === 'function') {
       try {
         var p = navigator.share({ title: title, text: text });
@@ -8414,6 +9048,8 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
   $('scrim').addEventListener('click', function () { closePanel(); });
   document.addEventListener('keydown', function (ev) {
     if (!ev || ev.key !== 'Escape') return;
+    var imgModal = $('payslipImgModal');
+    if (imgModal && !imgModal.hidden) { closePayslipImagePreview(); return; }
     if (state.payslip) { closePayslip(); return; }
     if (state.activeSiteId || state.newSite) closePanel();
   });
@@ -8673,11 +9309,22 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
       if (p !== 'all' && p !== 'month' && p !== 'prev') return;
       if (!state.payslip) return;
       state.payslip.period = p;
+      state.payslipImage = null;
+      closePayslipImagePreview();
       renderPayslip();
     });
   }
   if ($('btnPayslipCopy')) $('btnPayslipCopy').addEventListener('click', copyPayslipText);
   if ($('btnPayslipShare')) $('btnPayslipShare').addEventListener('click', sharePayslipText);
+  if ($('btnPayslipSms')) $('btnPayslipSms').addEventListener('click', onPayslipSmsClick);
+  if ($('btnPayslipImage')) $('btnPayslipImage').addEventListener('click', onPayslipImageClick);
+  if ($('payslipImgModal')) {
+    $('payslipImgModal').addEventListener('click', function (ev) {
+      if (ev && ev.target === $('payslipImgModal')) closePayslipImagePreview();
+    });
+  }
+  if ($('btnPayslipImgClose')) $('btnPayslipImgClose').addEventListener('click', closePayslipImagePreview);
+  if ($('btnPayslipImgSave')) $('btnPayslipImgSave').addEventListener('click', savePayslipImageClick);
 
   // interim settlements
   $('btnAddSettle').addEventListener('click', onAddSettle);
@@ -8842,7 +9489,10 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     if (!el) return;
     el.textContent = text;
     el.hidden = false;
-    if (el.classList) el.classList.add('show');
+    if (el.classList) {
+      el.classList.add('show');
+      if (String(text || '').length > 30) el.classList.add('toast-long'); else el.classList.remove('toast-long');
+    }
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
       toastTimer = null;
