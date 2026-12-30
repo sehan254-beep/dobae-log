@@ -2684,7 +2684,7 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
       <section class="hero" id="heroCard" aria-label="정산 요약">
         <div class="hero-label" id="heroLabel">이번 달 내 순수익</div>
         <div class="hero-total"><span id="sumNet">0</span><span class="hero-unit">원</span></div>
-        <div class="hero-sub" id="sumNetSub">이 달 작업금액 − 이 달 지출</div>
+        <div class="hero-sub" id="sumNetSub">이 달 작업금액 − 이 달 지출 (전체 현장 기록)</div>
         <div class="hero-grid">
           <div class="hero-stat">
             <div class="hero-k">총공사비</div>
@@ -2708,7 +2708,7 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
           <span>식대 <span class="hero-break-v" id="sumMeal">0</span>원</span>
           <span>기타 <span class="hero-break-v" id="sumEtc">0</span>원</span>
         </div>
-        <div class="hero-expect" id="sumExpect">예상 순수익 (총공사비 − 총지출) <span class="hero-expect-v" id="sumExpectV">0원</span></div>
+        <div class="hero-expect" id="sumExpect"><span id="sumExpectLabel">예상 순수익 (총공사비 − 총지출)</span> <span class="hero-expect-v" id="sumExpectV">0원</span></div>
       </section>
 
       <section class="card month-card" id="monthCard" aria-label="기간 선택">
@@ -5452,7 +5452,9 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     var scopeText = state.scope === 'all' ? '전체 기간' : state.viewYear + '년 ' + (state.viewMonth + 1) + '월';
     $('heroLabel').textContent = scopeText + ' 내 순수익';
     $('sumNet').textContent = fmtNum(net);
-    if ($('sumNetSub')) $('sumNetSub').textContent = state.scope === 'all' ? '누적 작업금액 − 총지출' : '이 달 작업금액 − 이 달 지출';
+    // 월별 보기: 큰 '내 순수익'은 이 달 기록 기준(전체 현장 기록), 아래 통계 박스·예상 순수익은 이 달 시작 현장 기준 — 기준이 다르므로 라벨에 그대로 적는다.
+    if ($('sumNetSub')) $('sumNetSub').textContent = state.scope === 'all' ? '누적 작업금액 − 총지출' : '이 달 작업금액 − 이 달 지출 (전체 현장 기록)';
+    if ($('sumExpectLabel')) $('sumExpectLabel').textContent = state.scope === 'all' ? '예상 순수익 (총공사비 − 총지출)' : '예상 순수익 (' + (state.viewMonth + 1) + '월 시작 현장)';
     if ($('sumExpectV')) $('sumExpectV').textContent = fmtWon(expectNet);
     $('sumContract').textContent = fmtNum(contract);
     $('sumExpense').textContent = fmtNum(expense);
