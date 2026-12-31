@@ -36,12 +36,18 @@
   // 결제 안내 모달(시트) — 40~60대 현장 반장님용 큰 글씨. 실제 외부 결제 링크는 모달 안 메인 CTA(<a href target="_blank">).
   var PAY_MODAL_TITLE = '💳 이용권 결제·연장하기';
   var PAY_MODAL_SUB = '1회 결제 · 자동 결제 없음 · 카드·카카오·네이버페이';
-  var PAY_MODAL_NOTE = '실제 기간 선택은 그로블 결제 페이지에서 해요 · 그로블 페이지에서 같은 기간을 선택해 주세요';
+  var PAY_MODAL_NOTE = '실제 기간 선택은 그로블에서 해요 · 같은 기간을 골라 주세요';
   var PAY_CTA_TEXT = '그로블에서 결제하기 (이메일 자동 복사)';
+  var PAY_CTA_TEXT_NO_EMAIL = '그로블에서 결제하기';
   var PAY_COPY_TOAST = '복사됐어요! 결제창에 붙여넣어 주세요';
   var PAY_CTA_COPY_TOAST = '가입 이메일이 복사됐어요! 결제창에 붙여넣어 주세요';
   var PAY_COPY_FAIL_TOAST = '복사가 안 됐어요. 이메일을 길게 눌러 직접 복사해 주세요';
-  var PAY_EMAIL_MISSING_TEXT = '가입 시 이메일을 확인해 결제창에 똑같이 입력해 주세요';
+  var PAY_EMAIL_MISSING_K = '카카오 로그인 — 가입 이메일이 없어요';
+  var PAY_EMAIL_MISSING_TEXT = '결제창에 받으실 이메일을 적어 주세요';
+  var PAY_EMAIL_MISSING_SUB_PRE = '결제 후 ';
+  var PAY_EMAIL_MISSING_SUB_POST = '으로 가입 이름(닉네임)과 결제 이메일을 보내 주시면 바로 연장해 드려요.';
+  var PAY_MISSING_MAIL_SUBJECT = '도배통 이용권 연장 요청 (가입 이름·결제 이메일)';
+  var PAY_MISSING_TOAST = '결제창에서 받으실 이메일을 적어 주세요';
   var PAY_TRANSFER_EMAIL = 'sehan254@naver.com';
   var PAY_TRANSFER_SUBJECT = '도배통 이용권 계좌이체 문의';
   // 3단 요금 요약(읽기 전용 비교). 확정 가격표 — 3개월 9,900원 · 6개월 18,000원 · 1년 30,000원(3개월권 기준 9,600원 절약 · 24% 할인)
@@ -911,6 +917,9 @@
       '.pay-copy.is-done { background: #0E8A5F; }',
       '.pay-copy:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
       '.pay-email-missing { margin: 4px 0 0; font-size: 14.5px; font-weight: 800; color: var(--amber); line-height: 1.4; word-break: keep-all; }',
+      '.pay-email-missing-sub { margin: 5px 0 0; font-size: 14px; font-weight: 700; color: var(--text); line-height: 1.45; word-break: keep-all; }',
+      '.pay-email-missing-sub a { color: var(--key-strong); font-weight: 800; text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }',
+      '@media (prefers-color-scheme: dark) { .pay-email-missing-sub a { color: #8AB4FF; } }',
       '.pay-steps { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 5px; }',
       '.pay-step { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.4; word-break: keep-all; }',
       '.pay-step-n { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #1B64DA; color: #FFFFFF; font-size: 11.5px; font-weight: 800; line-height: 1; }',
@@ -2454,7 +2463,7 @@
     // ★ preventDefault 를 절대 부르지 않는다 — 복사 실패·차단과 무관하게 <a target="_blank"> 기본 이동으로 그로블 결제 페이지가 열린다.
     var email = userEmailOf();
     if (!email) {
-      showPayToast('결제창에서 가입 이메일을 똑같이 입력해 주세요');
+      showPayToast(PAY_MISSING_TOAST);
       return;
     }
     copyPayEmail(email, function (ok) {
@@ -2474,6 +2483,13 @@
     }
     li.appendChild(tx);
     return li;
+  }
+
+  // 이메일이 없는 카카오 가입자용 연장 요청 mailto — 가입 이름은 자동으로 채워 두고 결제 이메일만 적게 한다.
+  function missingPayMailto() {
+    var name = displayNameOf();
+    var body = '가입 이름(닉네임): ' + (name || '') + '\n결제 이메일: ';
+    return 'mailto:' + PAY_TRANSFER_EMAIL + '?subject=' + encodeURIComponent(PAY_MISSING_MAIL_SUBJECT) + '&body=' + encodeURIComponent(body);
   }
 
   // 결제 안내 모달(시트) — 내 계정의 '이용권 결제·연장하기', 만료 화면의 '카드·카카오·네이버페이로 이용권 결제하기' 를 누르면 먼저 열린다.
@@ -2527,7 +2543,7 @@
     // 내 가입 이메일 확인 & 원탭 복사 박스
     var emailBox = mk('div', 'pay-email-box' + (email ? '' : ' is-missing'));
     emailBox.id = 'payEmailBox';
-    emailBox.appendChild(mk('div', 'pay-email-k', email ? '내 가입 이메일 — 결제창에 그대로 붙여넣기' : '가입 이메일 확인'));
+    emailBox.appendChild(mk('div', 'pay-email-k', email ? '내 가입 이메일 — 결제창에 그대로 붙여넣기' : PAY_EMAIL_MISSING_K));
     if (email) {
       var eRow = mk('div', 'pay-email-row');
       var addr = mk('span', 'pay-email-addr', email);
@@ -2541,6 +2557,17 @@
       var miss = mk('p', 'pay-email-missing', PAY_EMAIL_MISSING_TEXT);
       miss.id = 'payEmailMissing';
       emailBox.appendChild(miss);
+      var missSub = mk('p', 'pay-email-missing-sub');
+      missSub.id = 'payEmailMissingSub';
+      missSub.appendChild(doc.createTextNode(PAY_EMAIL_MISSING_SUB_PRE));
+      var missMail = mk('a', null, PAY_TRANSFER_EMAIL);
+      missMail.id = 'payEmailMissingMail';
+      missMail.href = missingPayMailto();
+      missMail.setAttribute('data-action', 'pay-missing-mail');
+      missMail.setAttribute('aria-label', PAY_TRANSFER_EMAIL + '으로 연장 요청 메일 보내기 (가입 이름·결제 이메일 자동 입력)');
+      missSub.appendChild(missMail);
+      missSub.appendChild(doc.createTextNode(PAY_EMAIL_MISSING_SUB_POST));
+      emailBox.appendChild(missSub);
     }
     scroll.appendChild(emailBox);
 
@@ -2551,7 +2578,7 @@
     if (email) {
       steps.appendChild(payStep('3.', ['복사된 가입 이메일 ', { tag: 'b', text: '붙여넣고' }, ' 결제 완료 → ', { tag: 'b', cls: 'pay-step-em', text: '자동 연장!' }]));
     } else {
-      steps.appendChild(payStep('3.', ['가입 이메일을 결제창에 ', { tag: 'b', text: '똑같이 입력' }, '하고 결제 완료 → ', { tag: 'b', cls: 'pay-step-em', text: '자동 연장!' }]));
+      steps.appendChild(payStep('3.', ['결제창에 받으실 이메일을 입력해 결제 → ', { tag: 'b', text: '가입 이름·결제 이메일' }, '을 ', PAY_TRANSFER_EMAIL, '으로 보내면 ', { tag: 'b', cls: 'pay-step-em', text: '바로 연장!' }]));
     }
     scroll.appendChild(steps);
     sheet.appendChild(scroll);
@@ -2565,13 +2592,14 @@
     toast.hidden = true;
     foot.appendChild(toast);
 
-    var cta = mk('a', 'pay-cta', PAY_CTA_TEXT);
+    var ctaText = email ? PAY_CTA_TEXT : PAY_CTA_TEXT_NO_EMAIL;
+    var cta = mk('a', 'pay-cta', ctaText);
     cta.id = 'payGoBtn';
     cta.href = PAYMENT_URL;
     cta.target = '_blank';
     cta.rel = 'noopener noreferrer';
     cta.setAttribute('data-action', 'pay-go');
-    cta.setAttribute('aria-label', PAY_CTA_TEXT + ' — 새 창에서 그로블 결제 페이지 열기');
+    cta.setAttribute('aria-label', ctaText + ' — 새 창에서 그로블 결제 페이지 열기');
     cta.addEventListener('click', onPayCtaClick);
     foot.appendChild(cta);
 
@@ -2663,7 +2691,7 @@
 
   // ------------------------------------------------------------ 7. 인증 흐름
   var EMAIL_MISSING_LABEL = '카카오 로그인 (이메일 미제공)';
-  var EMAIL_MISSING_PAY_HINT = '연장 결제 시 카카오/가입 이메일을 꼭 적어 주세요';
+  var EMAIL_MISSING_PAY_HINT = '결제 후 sehan254@naver.com으로 가입 이름·결제 이메일을 알려 주세요';
 
   function userEmailOf() {
     return trim((app.profile && app.profile.email) || (app.user && app.user.email) || '');
