@@ -63,6 +63,11 @@
     { term: '6개월', price: '18,000원', monthly: '월 3,000원', badge: '' },
     { term: '1년', price: '30,000원', monthly: '월 2,500원', badge: '24% 할인', save: '9,600원 절약' }
   ];
+  // 체험·이용 만료 예고 배너 (앱 메인 화면 상단, D-10 ~ D-0)
+  //  · 닫기는 sessionStorage 에 오늘 날짜만 저장한다 — localStorage 'dobae:*' 데이터는 절대 건드리지 않는다.
+  var TRIAL_WARN_DAYS = 10;      // D-10 ~ D-0 노출
+  var TRIAL_URGENT_DAYS = 3;     // D-3 ~ D-0 앰버(임박) 톤
+  var TRIAL_DISMISS_KEY = 'dobae_trial_banner_dismissed';
 
   var CLIENT_MISSING = CONFIG_PRESENT && !(win.supabase && typeof win.supabase.createClient === 'function');
 
@@ -555,7 +560,7 @@
   }
 
   // DOM 참조
-  var gateEl = null, gateBody = null, gateBackBtn = null, bannerEl = null, refBonusEl = null, accountEl = null, adminEls = {};
+  var gateEl = null, gateBody = null, gateBackBtn = null, bannerEl = null, refBonusEl = null, trialBannerEl = null, accountEl = null, adminEls = {};
   var lpCarCleanup = null;   // 랜딩 캐러셀(리사이즈 리스너·타이머) 정리 함수
   var headerEls = { syncBadge: null, adminBtn: null, accountBtn: null };
   var toastTimer = null;
@@ -829,6 +834,23 @@
       '.gate-pay:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
       '.gate-pay-hint { margin: 8px 2px 0; font-size: 13px; font-weight: 700; line-height: 1.45; text-align: center; color: var(--amber); }',
       '.gate-msg { margin-top: 12px; }',
+      /* 만료 화면 — 보관 안심 문구 + 3단 가격 한눈 요약 */
+      '.gate-exp-safe { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; padding: 11px 13px; border-radius: 14px; background: rgb(14 138 95 / .10); color: #0B4F35; box-shadow: inset 0 0 0 1px rgb(14 138 95 / .22); font-size: 13.5px; font-weight: 700; line-height: 1.45; word-break: keep-all; }',
+      '@media (prefers-color-scheme: dark) { .gate-exp-safe { background: rgb(16 185 129 / .14); color: #A7F3D0; box-shadow: inset 0 0 0 1px rgb(110 231 183 / .24); } }',
+      '.gate-exp-safe-ic { flex: none; font-size: 14px; line-height: 1.4; }',
+      '.gate-exp-safe-t { flex: 1 1 auto; min-width: 0; }',
+      '.gate-exp-price { margin: 12px 0 0; padding: 11px 12px 10px; border-radius: 14px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }',
+      '.gate-exp-price-k { margin: 0 0 7px; font-size: 11.5px; font-weight: 700; color: var(--quiet); line-height: 1.3; }',
+      '.gate-exp-tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }',
+      '.gate-exp-tier { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 50px; padding: 6px 3px; border-radius: 11px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); text-align: center; }',
+      '.gate-exp-tier.is-best { background: #EAF2FF; box-shadow: inset 0 0 0 1.5px #1B64DA; }',
+      '@media (prefers-color-scheme: dark) { .gate-exp-tier.is-best { background: rgb(49 130 246 / .18); box-shadow: inset 0 0 0 1.5px #3182F6; } }',
+      '.gate-exp-tier-t { display: block; font-size: 11.5px; font-weight: 700; color: var(--quiet); line-height: 1.25; white-space: nowrap; }',
+      '.gate-exp-tier.is-best .gate-exp-tier-t { color: #174EA6; }',
+      '@media (prefers-color-scheme: dark) { .gate-exp-tier.is-best .gate-exp-tier-t { color: #A9CBFF; } }',
+      '.gate-exp-tier-p { display: block; font-size: 13.5px; font-weight: 800; letter-spacing: -0.03em; color: var(--text); line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }',
+      '.gate-exp-save { margin: 7px 0 0; text-align: center; font-size: 12px; font-weight: 800; letter-spacing: -0.01em; color: #0B6B47; line-height: 1.35; }',
+      '@media (prefers-color-scheme: dark) { .gate-exp-save { color: #6EE7B7; } }',
       /* 카카오 1초 로그인 버튼 + 구글 계속하기 버튼 + '또는 이메일로 계속하기' 구분선 */
       '.gate-social-block { margin: 2px 0 14px; }',
       '.gate-kakao-btn { width: 100%; min-height: 54px; padding: 10px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 14px; background: #FEE500; color: #191919; font-size: 16px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; text-align: center; box-shadow: 0 4px 12px rgb(180 140 0 / .20); }',
@@ -871,6 +893,22 @@
       '.sync-badge.offline { background: rgb(200 40 29 / .13); color: var(--red); }',
       '.cloud-banner { margin-bottom: 12px; }',
 
+      /* 체험·이용 만료 예고 배너 (D-10 ~ D-0) — 차분한 블루(일반) / 따뜻한 앰버(임박) */
+      '.trial-banner { display: flex; align-items: center; gap: 8px; box-sizing: border-box; margin: 0 0 12px; padding: 10px 10px 10px 13px; border-radius: 16px; font-size: 13px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.4; word-break: keep-all; }',
+      '.trial-banner[hidden] { display: none; }',
+      '.trial-banner.is-calm { background: linear-gradient(120deg, #EEF3FA 0%, #E8F1FE 100%); color: #1E3A5F; box-shadow: inset 0 0 0 1.5px rgb(49 130 246 / .22), 0 2px 10px rgb(16 24 40 / .05); }',
+      '.trial-banner.is-urgent { background: linear-gradient(120deg, #FFF4E0 0%, #FFE8C7 100%); color: #7A3E06; box-shadow: inset 0 0 0 1.5px rgb(240 150 60 / .42), 0 2px 10px rgb(16 24 40 / .06); }',
+      '@media (prefers-color-scheme: dark) { .trial-banner.is-calm { background: linear-gradient(120deg, #1E2B45 0%, #16233A 100%); color: #C7DCFA; box-shadow: inset 0 0 0 1.5px rgb(73 144 255 / .32); } .trial-banner.is-urgent { background: linear-gradient(120deg, #3A2A12 0%, #2C2114 100%); color: #FFD9A8; box-shadow: inset 0 0 0 1.5px rgb(240 150 60 / .40); } }',
+      '.trial-banner-text { flex: 1 1 auto; min-width: 0; }',
+      '.trial-banner-btn { flex: none; min-height: 38px; padding: 0 12px; border: 0; border-radius: 11px; background: #1B64DA; color: #FFFFFF; font-size: 12.5px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; font-family: inherit; cursor: pointer; box-shadow: 0 2px 8px rgb(27 100 218 / .24); }',
+      '.trial-banner.is-urgent .trial-banner-btn { background: #9A4A0B; box-shadow: 0 2px 8px rgb(154 74 11 / .26); }',
+      '@media (prefers-color-scheme: dark) { .trial-banner.is-urgent .trial-banner-btn { background: #FBBF24; color: #1F1300; } }',
+      '.trial-banner-btn:active { transform: scale(.97); }',
+      '.trial-banner-btn:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
+      '.trial-banner-close { flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 20px; font-weight: 700; line-height: 1; opacity: .75; font-family: inherit; cursor: pointer; }',
+      '.trial-banner-close:active { opacity: 1; transform: scale(.94); }',
+      '.trial-banner-close:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
+
       /* 모달(내 계정) */
       '.dobae-modal { position: fixed; inset: 0; z-index: 110; display: flex; align-items: flex-end; justify-content: center; background: rgb(0 0 0 / .45); }',
       '.dobae-modal-card { width: 100%; max-width: 480px; max-height: 88vh; overflow-y: auto; background: var(--card); border-radius: 22px 22px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }',
@@ -886,6 +924,15 @@
       '.acc-renew:active { transform: scale(.98); }',
       '.acc-renew-hint { margin: 6px 0 0; font-size: 12px; color: var(--quiet); line-height: 1.45; }',
       '.acc-renew-price { margin: 4px 0 0; font-size: 12px; font-weight: 700; color: var(--text); line-height: 1.45; }',
+      /* 내 계정 — 이용 만료일 옆 남은 일수 배지 (D-N / 평생 이용) */
+      '.acc-exp-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }',
+      '.acc-exp-badge { display: inline-flex; align-items: center; min-height: 22px; padding: 1px 8px; border-radius: 999px; background: var(--fill-2); color: var(--quiet); font-size: 11.5px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; }',
+      '.acc-exp-badge.is-soon { background: rgb(49 130 246 / .14); color: #174EA6; }',
+      '@media (prefers-color-scheme: dark) { .acc-exp-badge.is-soon { background: rgb(73 144 255 / .20); color: #A9CBFF; } }',
+      '.acc-exp-badge.is-urgent { background: rgb(240 150 60 / .20); color: #9A4A0B; }',
+      '@media (prefers-color-scheme: dark) { .acc-exp-badge.is-urgent { background: rgb(255 176 102 / .18); color: #FFD3A3; } }',
+      '.acc-exp-badge.is-lifetime { background: rgb(14 138 95 / .13); color: #0B6B47; }',
+      '@media (prefers-color-scheme: dark) { .acc-exp-badge.is-lifetime { background: rgb(110 231 183 / .16); color: #6EE7B7; } }',
       /* 결제 안내 모달(시트) — 큰 글씨 · 작은 화면에서도 CTA 고정 */
       '.pay-modal { position: fixed; inset: 0; z-index: 130; display: flex; align-items: flex-end; justify-content: center; background: rgb(0 0 0 / .52); }',
       '.pay-sheet { width: 100%; max-width: 480px; max-height: 94vh; max-height: 94dvh; display: flex; flex-direction: column; background: var(--card); border-radius: 22px 22px 0 0; overflow: hidden; box-shadow: 0 -10px 40px rgb(0 0 0 / .25); }',
@@ -1405,6 +1452,13 @@
     refBonusClose.id = 'btnRefBonusClose';
     refBonusEl.appendChild(refBonusClose);
     attachRefBonusBanner();
+
+    trialBannerEl = mk('div', 'trial-banner is-calm');
+    trialBannerEl.id = 'trialBanner';
+    trialBannerEl.hidden = true;
+    trialBannerEl.setAttribute('role', 'status');
+    trialBannerEl.setAttribute('aria-label', '이용 기간 만료 안내');
+    attachTrialBanner();
 
     accountEl = mk('div', 'dobae-modal');
     accountEl.id = 'accountModal';
@@ -2234,6 +2288,14 @@
           ? '이용권 기간이 끝나 계정이 잠겼어요. 아래 버튼으로 결제하시면 결제한 기간(3개월·6개월·1년)만큼 연장돼요. ' + EMAIL_MISSING_PAY_HINT + '.'
           : '이용권 기간이 끝나 계정이 잠겼어요. 아래 버튼으로 결제하시면 가입 이메일로 결제한 기간(3개월·6개월·1년)만큼 자동으로 연장돼요.')
         : '이용권 기간이 끝나 계정이 잠겼어요. 갱신은 관리자에게 문의해 주세요.'));
+      // 보관 안심 문구 — 저장한 기록은 그대로 남아 있다는 안내
+      var expSafe = mk('p', 'gate-exp-safe');
+      expSafe.id = 'gateExpSafe';
+      var expSafeIc = mk('span', 'gate-exp-safe-ic', '🔒');
+      expSafeIc.setAttribute('aria-hidden', 'true');
+      expSafe.appendChild(expSafeIc);
+      expSafe.appendChild(mk('span', 'gate-exp-safe-t', '저장하신 현장·직원 기록은 삭제되지 않고 안전하게 보관돼요.'));
+      gateBody.appendChild(expSafe);
       var ei1 = mk('div', 'gate-info');
       ei1.appendChild(mk('span', 'gate-info-k', '내 이메일'));
       ei1.appendChild(mk('span', 'gate-info-v gate-email', emailLabelOf()));
@@ -2242,6 +2304,29 @@
       ei2.appendChild(mk('span', 'gate-info-k', '만료일'));
       ei2.appendChild(mk('span', 'gate-info-v', fmtDateKo(app.profile && app.profile.expires_at)));
       gateBody.appendChild(ei2);
+      // 3단 가격 한눈 요약 — 클릭 없이 한눈에 보고 바로 아래 결제 버튼으로 이어지게
+      var expPrice = mk('div', 'gate-exp-price');
+      expPrice.id = 'gateExpPrice';
+      expPrice.setAttribute('role', 'group');
+      expPrice.setAttribute('aria-label', '이용권 가격 한눈 요약: 3개월 9,900원 · 6개월 18,000원 · 1년 30,000원 · 9,600원 절약 · 24% 할인');
+      expPrice.appendChild(mk('p', 'gate-exp-price-k', '이용권 가격 한눈에 보기'));
+      var expTiers = mk('div', 'gate-exp-tiers');
+      var expTierDefs = [
+        { term: '3개월', price: '9,900원', best: false },
+        { term: '6개월', price: '18,000원', best: false },
+        { term: '1년', price: '30,000원', best: true }
+      ];
+      for (var eti = 0; eti < expTierDefs.length; eti++) {
+        var et = expTierDefs[eti];
+        var expChip = mk('div', 'gate-exp-tier' + (et.best ? ' is-best' : ''));
+        expChip.appendChild(mk('span', 'gate-exp-tier-t', et.term));
+        expChip.appendChild(doc.createTextNode(' '));
+        expChip.appendChild(mk('span', 'gate-exp-tier-p', et.price));
+        expTiers.appendChild(expChip);
+      }
+      expPrice.appendChild(expTiers);
+      expPrice.appendChild(mk('p', 'gate-exp-save', '9,600원 절약 · 24% 할인'));
+      gateBody.appendChild(expPrice);
       var payBox = paymentBlock();
       if (payBox) gateBody.appendChild(payBox);
       var ei3 = mk('div', 'gate-info');
@@ -2663,6 +2748,7 @@
     hideBanner();
     hideRefBonusBanner();
     hideHeaderExtras();
+    hideTrialBanner();
     app.view = view;
     app.gateNotice = notice || '';
     app.gateNoticeKind = noticeKind || '';
@@ -3157,12 +3243,14 @@
       var label = displayNameOf() || userEmailOf() || '내 계정';
       headerEls.accountBtn.textContent = label;
     }
+    renderTrialBanner();
   }
 
   function hideHeaderExtras() {
     if (headerEls.syncBadge) headerEls.syncBadge.hidden = true;
     if (headerEls.adminBtn) headerEls.adminBtn.hidden = true;
     if (headerEls.accountBtn) headerEls.accountBtn.hidden = true;
+    hideTrialBanner();
   }
 
   function setSyncStatus(status) {
@@ -3355,6 +3443,81 @@
 
   function hideRefBonusBanner() {
     if (refBonusEl) refBonusEl.hidden = true;
+  }
+
+  // ---- 체험·이용 만료 예고 배너 (앱 메인 화면 상단, D-10 ~ D-0) ----
+  //  · 노출: 로그인 + app.view === 'app' + 관리자 아님 + expires_at 유효(평생 무료 NULL 제외) + 체험 모드 아님 + 남은 일수 <= 10
+  //  · 닫기: sessionStorage 에 오늘 날짜(YYYY-MM-DD)만 저장 — 같은 세션(같은 날)에는 다시 뜨지 않는다.
+  function todayYmd() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function expiresDaysLeft(p) {
+    if (!p || !p.expires_at) return null;
+    var t = new Date(p.expires_at).getTime();
+    if (!isFinite(t)) return null;
+    // 만료일이 오늘인데 아직 안 끝났으면(예: 오늘 23:59 만료) 남은 시간과 상관없이 D-0 '오늘 만료돼요'.
+    if (fmtDate(p.expires_at) === todayYmd()) return 0;
+    return Math.max(0, Math.ceil((t - Date.now()) / DAY));
+  }
+  function trialBannerDismissedToday() {
+    try { return win.sessionStorage.getItem(TRIAL_DISMISS_KEY) === todayYmd(); } catch (e) { return false; }
+  }
+  function trialBannerInfo() {
+    if (app.view !== 'app' || !app.user) return null;
+    if (demo.active) return null;
+    var p = app.profile;
+    if (!p || p.status !== 'active' || p.role === 'admin') return null;
+    if (!p.expires_at) return null;
+    var days = expiresDaysLeft(p);
+    if (days === null || days > TRIAL_WARN_DAYS) return null;
+    return { days: days, urgent: days <= TRIAL_URGENT_DAYS };
+  }
+  function hideTrialBanner() {
+    if (trialBannerEl) trialBannerEl.hidden = true;
+  }
+  function dismissTrialBanner() {
+    try { win.sessionStorage.setItem(TRIAL_DISMISS_KEY, todayYmd()); } catch (e) {}
+    hideTrialBanner();
+  }
+  function attachTrialBanner() {
+    if (!trialBannerEl) return;
+    var wrap = $('appWrap');
+    if (!wrap) {
+      if (doc.body && trialBannerEl.parentNode !== doc.body) doc.body.appendChild(trialBannerEl);
+      return;
+    }
+    if (trialBannerEl.parentNode === wrap) return;
+    if (typeof wrap.insertBefore === 'function' && wrap.children && wrap.children.length > 1) {
+      wrap.insertBefore(trialBannerEl, wrap.children[1]);
+    } else if (wrap.appendChild) {
+      wrap.appendChild(trialBannerEl);
+    }
+  }
+  function renderTrialBanner() {
+    if (!trialBannerEl) return;
+    var info = trialBannerInfo();
+    if (!info || trialBannerDismissedToday()) { hideTrialBanner(); return; }
+    clearNode(trialBannerEl);
+    trialBannerEl.className = 'trial-banner ' + (info.urgent ? 'is-urgent' : 'is-calm');
+    var text;
+    if (info.urgent) {
+      text = info.days === 0
+        ? '오늘 만료돼요 · 저장한 현장은 안전해요'
+        : '곧 만료돼요 (D-' + info.days + ') · 저장한 현장은 안전해요';
+    } else {
+      text = '이용 기간 D-' + info.days + ' · 끊김 없이 이어 쓰기';
+    }
+    trialBannerEl.appendChild(mk('span', 'trial-banner-text', text));
+    var actionLabel = info.urgent ? '연장하기' : '이용권 보기';
+    var payBtn = mkBtn(actionLabel, 'trial-banner-btn', function () { openPayGuideModal(payBtn); }, { 'data-action': 'trial-banner-pay' });
+    payBtn.id = 'trialBannerBtn';
+    trialBannerEl.appendChild(payBtn);
+    var closeBtn = mkBtn('×', 'trial-banner-close', dismissTrialBanner, { 'data-action': 'trial-banner-close', 'aria-label': '만료 안내 닫기' });
+    closeBtn.id = 'trialBannerClose';
+    trialBannerEl.appendChild(closeBtn);
+    attachTrialBanner();
+    trialBannerEl.hidden = false;
   }
 
   function onMigrateYes() {
@@ -3893,6 +4056,15 @@
     m.className = 'msg' + (kind ? ' ' + kind : '');
   }
 
+  // 내 계정 — 이용 만료일 옆 남은 일수 배지 ('D-N' 또는 '평생 이용')
+  function accountExpiryBadge(p) {
+    if (!p || !p.expires_at) return { text: '평생 이용', cls: ' is-lifetime' };
+    var days = expiresDaysLeft(p);
+    if (days === null) return { text: '평생 이용', cls: ' is-lifetime' };
+    var cls = days <= TRIAL_URGENT_DAYS ? ' is-urgent' : (days <= TRIAL_WARN_DAYS ? ' is-soon' : '');
+    return { text: 'D-' + days, cls: cls };
+  }
+
   function renderAccount() {
     clearNode(accountEl);
     var card = mk('div', 'dobae-modal-card');
@@ -3912,7 +4084,14 @@
     if (!userEmailOf()) {
       card.appendChild(mk('p', 'hint', '카카오에서 이메일 제공에 동의하지 않아 이메일이 저장되지 않았어요. 이름·휴대폰은 아래에서 수정할 수 있어요.'));
     }
-    card.appendChild(mk('p', 'hint', '이용 만료일: ' + exp));
+    var expLine = mk('p', 'hint acc-exp-line');
+    expLine.id = 'accExpLine';
+    expLine.appendChild(doc.createTextNode('이용 만료일: ' + exp));
+    var expBadge = accountExpiryBadge(p);
+    var expBadgeEl = mk('span', 'acc-exp-badge' + expBadge.cls, expBadge.text);
+    expBadgeEl.id = 'accExpBadge';
+    expLine.appendChild(expBadgeEl);
+    card.appendChild(expLine);
     var renewBox = accountRenewBlock(p);
     if (renewBox) card.appendChild(renewBox);
     var refCard = buildAccountReferralCard();

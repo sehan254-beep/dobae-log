@@ -426,6 +426,8 @@ input { font: inherit; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.site-carry { font-weight: 800; color: var(--key-strong); }
+@media (prefers-color-scheme: dark) { .site-carry { color: #8AB4FF; } }
 .site-stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5385,6 +5387,56 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     return !!site.date && site.date.slice(0, 7) === monthPrefix();
   }
 
+  // 목록용 범위 — 요약·CSV의 '그 달 시작 현장' 기준(inScope)과 달리, 진행중(!site.done) 현장은
+  // 달이 바뀌어도 목록에 자동으로 이월해 보여 준다(숫자 합계·CSV는 inScope 그대로 유지).
+  function nowMonthPrefix() {
+    var n = new Date();
+    return n.getFullYear() + '-' + pad2(n.getMonth() + 1);
+  }
+  function siteHasDailyInMonth(site, prefix) {
+    if (!site || !site.daily) return false;
+    for (var d in site.daily) {
+      if (!Object.prototype.hasOwnProperty.call(site.daily, d)) continue;
+      if (typeof d !== 'string' || d.slice(0, 7) !== prefix) continue;
+      if (!isValidDate(d)) continue;
+      if (site.daily[d]) return true;
+    }
+    return false;
+  }
+  function isCarriedOver(site) {
+    if (state.scope === 'all') return false;
+    return !!(site && site.date && site.date.slice(0, 7) !== monthPrefix());
+  }
+  function inListScope(site) {
+    if (state.scope === 'all') return true;
+    if (inScope(site)) return true;
+    var mp = monthPrefix();
+    if (siteHasDailyInMonth(site, mp)) return true;
+    // 진행중 현장은 시작월 이후 ~ 이번 달까지 계속 보인다(미래 달로 넘겼을 때는 시작일·기록월 기준으로만).
+    if (site && !site.done && site.date && site.date.slice(0, 7) < mp && mp <= nowMonthPrefix()) return true;
+    return false;
+  }
+  function carriedOverLabel(site) {
+    // 카드 메타 줄용 짧은 이월 표시 — 같은 해 '12월 시작 · 이월', 해가 바뀌면 '2026.12 시작 · 이월'
+    if (!isCarriedOver(site) || !site || !isValidDate(site.date)) return '';
+    var p = dateParts(site.date);
+    var startLabel = (p.y === state.viewYear) ? (p.m + '월 시작') : (p.y + '.' + pad2(p.m) + ' 시작');
+    return startLabel + ' · 이월';
+  }
+  function listScopedSites() {
+    var out = [];
+    for (var id in state.sites) {
+      if (!Object.prototype.hasOwnProperty.call(state.sites, id)) continue;
+      if (inListScope(state.sites[id])) out.push(state.sites[id]);
+    }
+    out.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      if (a.id !== b.id) return a.id < b.id ? -1 : 1;
+      return 0;
+    });
+    return out;
+  }
+
   function scopedSites() {
     var out = [];
     for (var id in state.sites) {
@@ -5513,7 +5565,18 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     nameEl.textContent = displayName(site);
     var metaEl = document.createElement('span');
     metaEl.className = 'site-meta';
-    var meta = dateMetaText(site.date) + ' · ' + (site.done ? '정산완료' : '진행중');
+    var carryLabel = carriedOverLabel(site);
+    var statusText = site.done ? '정산완료' : '진행중';
+    var meta;
+    if (carryLabel) {
+      var carryEl = document.createElement('span');
+      carryEl.className = 'site-carry';
+      carryEl.textContent = carryLabel;
+      metaEl.appendChild(carryEl);
+      meta = ' · ' + statusText;
+    } else {
+      meta = dateMetaText(site.date) + ' · ' + statusText;
+    }
     var rowTypes = typesOf(site);
     if (rowTypes.length > 1) {
       meta += ' · ' + typesMetaText(site);
@@ -5524,7 +5587,13 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
       if (normalizeScope(rt0.scope) === 'ceiling') meta += ' · 천장만';
       else if (normalizeScope(rt0.scope) === 'wall') meta += ' · 벽만';
     }
-    metaEl.textContent = meta;
+    if (carryLabel) {
+      var metaRestEl = document.createElement('span');
+      metaRestEl.textContent = meta;
+      metaEl.appendChild(metaRestEl);
+    } else {
+      metaEl.textContent = meta;
+    }
     head.appendChild(nameEl);
     head.appendChild(metaEl);
 
@@ -5600,7 +5669,7 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
   }
 
   function renderList() {
-    var scoped = scopedSites();
+    var scoped = listScopedSites();
     var list = [];
     for (var i = 0; i < scoped.length; i++) {
       var s = scoped[i];
