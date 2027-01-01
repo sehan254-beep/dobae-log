@@ -1063,6 +1063,18 @@
       '.adm-badge.active { background: rgb(22 163 74 / .14); color: var(--green); }',
       '.adm-badge.pending { background: rgb(180 83 9 / .14); color: var(--amber); }',
       '.adm-badge.ended { background: rgb(200 40 29 / .14); color: var(--red); }',
+      /* 2.2.36: 신규 유입 전환율 요약 + 회원 배지 (profiles + user_activity 만 사용 — user_app_state 는 열람하지 않는다) */
+      '.adm-conv { margin: 2px 2px 8px; padding: 9px 12px; border-radius: 12px; background: var(--fill); font-size: 12.5px; font-weight: 700; line-height: 1.5; color: var(--text); word-break: keep-all; }',
+      '.adm-badges { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 64%; }',
+      '.adm-tag { flex: none; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }',
+      '.adm-tag.is-noemail { background: rgb(180 83 9 / .14); color: var(--amber); }',
+      '.adm-tag.is-life { background: rgb(14 138 95 / .14); color: #0B6B47; }',
+      '@media (prefers-color-scheme: dark) { .adm-tag.is-life { color: #6EE7B7; } }',
+      '.adm-tag.dday.is-day { background: var(--fill); color: #475569; }',
+      '@media (prefers-color-scheme: dark) { .adm-tag.dday.is-day { color: #CBD5E1; } }',
+      '.adm-tag.dday.is-soon { background: rgb(49 130 246 / .14); color: #174EA6; }',
+      '@media (prefers-color-scheme: dark) { .adm-tag.dday.is-soon { color: #8AB4FF; } }',
+      '.adm-tag.dday.is-urgent { background: rgb(200 40 29 / .13); color: var(--red); }',
       '.adm-ref-chip { flex: none; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgb(14 138 95 / .13); color: #0B6B47; white-space: nowrap; }',
       '@media (prefers-color-scheme: dark) { .adm-ref-chip { color: #6EE7B7; } }',
       '.adm-line { margin-top: 4px; font-size: 13px; line-height: 1.45; }',
@@ -4580,6 +4592,10 @@
     });
     wrap.appendChild(search);
 
+    var conv = mk('p', 'adm-conv', '');
+    conv.id = 'admConv';
+    wrap.appendChild(conv);
+
     var filters = mk('div', 'chips adm-filters');
     filters.id = 'admFilters';
     filters.setAttribute('role', 'group');
@@ -4602,7 +4618,7 @@
 
     root.appendChild(wrap);
 
-    adminEls = { root: root, count: count, search: search, filters: filters, sorts: sorts, msg: msg, list: list, stats: stats, feedback: fbox };
+    adminEls = { root: root, count: count, conv: conv, search: search, filters: filters, sorts: sorts, msg: msg, list: list, stats: stats, feedback: fbox };
     renderAdminStats();
     renderAdminFeedback();
     return root;
@@ -4684,15 +4700,43 @@
     return { cls: 'pending', label: String(m.status || '대기') };
   }
 
+  // 2.2.36: 신규 유입 전환 필터 — profiles + user_activity(visit_count)만으로 계산한다.
+  //  · user_app_state(현장 데이터)는 RLS 로 본인만 읽을 수 있어 관리자도 열람하지 않는다(저장 여부·용량 표시 없음).
+  function memberHasNoEmail(m) {
+    return !(m && typeof m.email === 'string' && m.email.trim());
+  }
+  function memberIsTrialActive(m) {
+    if (!m || m.status !== 'active' || !m.expires_at) return false;
+    var t = new Date(m.expires_at).getTime();
+    return isFinite(t) && t > Date.now();
+  }
+  function memberExpiringSoon(m) {
+    if (!memberIsTrialActive(m)) return false;
+    var days = expiresDaysLeft(m);
+    return days !== null && days <= 10;
+  }
+  function memberIsRevisit(m) {
+    var a = admin.activity ? admin.activity[m.id] : null;
+    return !!(a && Number(a.visit_count) >= 2);
+  }
   function adminCounts() {
-    var c = { all: admin.members.length, pending: 0, active: 0, ended: 0 };
+    var c = { all: admin.members.length, pending: 0, active: 0, ended: 0, noemail: 0, trial: 0, soon: 0, revisit: 0 };
     for (var i = 0; i < admin.members.length; i++) {
-      var cls = memberStatusInfo(admin.members[i]).cls;
+      var m = admin.members[i];
+      var cls = memberStatusInfo(m).cls;
       if (cls === 'pending') c.pending++;
       else if (cls === 'active') c.active++;
       else c.ended++;
+      if (memberHasNoEmail(m)) c.noemail++;
+      if (memberIsTrialActive(m)) c.trial++;
+      if (memberExpiringSoon(m)) c.soon++;
+      if (memberIsRevisit(m)) c.revisit++;
     }
     return c;
+  }
+  function adminConvText() {
+    var c = adminCounts();
+    return '가입 ' + c.all + '명 · 이메일 없음 ' + c.noemail + '명 · 체험 중 ' + c.trial + '명 · 만료 임박 ' + c.soon + '명 · 재방문 ' + c.revisit + '명';
   }
 
   function memberMatchesFilter(m, f) {
@@ -4701,6 +4745,9 @@
     if (f === 'pending') return cls === 'pending';
     if (f === 'active') return cls === 'active';
     if (f === 'ended') return cls === 'ended';
+    if (f === 'noemail') return memberHasNoEmail(m);
+    if (f === 'trial') return memberIsTrialActive(m);
+    if (f === 'soon') return memberExpiringSoon(m);
     return true;
   }
 
@@ -5117,11 +5164,15 @@
     } else {
       adminEls.count.textContent = '';
     }
+    if (adminEls.conv) adminEls.conv.textContent = admin.loaded ? adminConvText() : '';
 
     var chips = adminEls.filters;
     clearNode(chips);
     var defs = [
       { key: 'all', label: '전체', n: counts.all },
+      { key: 'noemail', label: '이메일 없음(카카오)', n: counts.noemail },
+      { key: 'trial', label: '체험 중', n: counts.trial },
+      { key: 'soon', label: '만료 임박(D-10)', n: counts.soon },
       { key: 'pending', label: '승인대기', n: counts.pending },
       { key: 'active', label: '사용중', n: counts.active },
       { key: 'ended', label: '만료·중지', n: counts.ended }
@@ -5225,7 +5276,19 @@
     var refN = Number(m.referral_count || 0);
     if (refN > 0) nameWrap.appendChild(mk('span', 'adm-ref-chip', '초대 ' + refN + '명'));
     head.appendChild(nameWrap);
-    head.appendChild(mk('span', 'adm-badge ' + info.cls, info.label));
+    var badges = mk('div', 'adm-badges');
+    badges.appendChild(mk('span', 'adm-badge ' + info.cls, info.label));
+    if (memberHasNoEmail(m)) badges.appendChild(mk('span', 'adm-tag is-noemail', '이메일 없음'));
+    if (!m.expires_at) {
+      if (m.status !== 'suspended') badges.appendChild(mk('span', 'adm-tag is-life', '평생'));
+    } else if (info.cls !== 'ended' && m.status !== 'suspended') {
+      var dday = expiresDaysLeft(m);
+      if (dday !== null) {
+        var dcls = dday <= 3 ? ' is-urgent' : (dday <= 10 ? ' is-soon' : ' is-day');
+        badges.appendChild(mk('span', 'adm-tag dday' + dcls, 'D-' + dday));
+      }
+    }
+    head.appendChild(badges);
     card.appendChild(head);
 
     card.appendChild(mkLine('이메일', m.email || '—'));

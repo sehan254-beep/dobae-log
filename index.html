@@ -2586,6 +2586,273 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; }
 .sample-banner-exit:active { transform: scale(.96); }
 .sample-banner-exit:focus-visible { outline: 3px solid #1B64DA; outline-offset: 2px; }
 body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 48px) + 14px) !important; }
+/* ===== 2.2.36: 직전 출근 불러오기 ===== */
+.att-copy-row { margin: 0 0 10px; }
+.att-copy-btn {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--fill);
+  color: var(--key-strong);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+@media (prefers-color-scheme: dark) { .att-copy-btn { color: #8AB4FF; } }
+.att-copy-btn:disabled { color: var(--quiet); opacity: .65; }
+.att-copy-confirm {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--fill);
+  box-shadow: inset 0 0 0 1.5px var(--amber);
+}
+.att-copy-confirm-text { margin: 0 0 8px; font-size: 13px; font-weight: 700; line-height: 1.45; color: var(--text); word-break: keep-all; }
+.att-copy-confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.att-copy-confirm-actions .btn-sub, .att-copy-confirm-actions .btn-primary { min-height: 44px; }
+
+/* ===== 2.2.36: 직원 가불·선지급 ===== */
+.staff-adv-btn {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.staff-adv-sum { font-size: 12px; font-weight: 800; color: var(--amber); }
+.adv-editor { margin-top: 8px; padding: 10px; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.adv-editor .field { margin-top: 8px; }
+.adv-editor .label { font-size: 12px; margin-bottom: 4px; }
+.adv-editor .input { min-height: 44px; font-size: 14.5px; background: var(--fill); }
+.adv-editor .money-input .input { padding-right: 28px; }
+.adv-editor .suffix { right: 9px; font-size: 12px; }
+.adv-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.adv-editor .adv-grid .field { margin-top: 0; }
+.adv-add-btn {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--key);
+  color: var(--on-key);
+  font-size: 14px;
+  font-weight: 800;
+}
+.adv-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.adv-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border-radius: 10px; background: var(--fill); font-size: 12.5px; }
+.adv-item-info { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.adv-item-date { font-size: 11.5px; font-weight: 700; color: var(--quiet); }
+.adv-item-memo { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adv-item-amt { font-weight: 800; white-space: nowrap; color: var(--amber); }
+.adv-item .exp-del { width: 40px; height: 40px; flex: none; }
+.adv-empty { margin: 8px 0 0; font-size: 12px; font-weight: 600; color: var(--quiet); }
+
+/* ===== 2.2.36: 급여명세서 가불·선지급 차감 줄 ===== */
+.payslip-adv-box { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--ps-line); }
+.payslip-adv-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.payslip-adv-k { font-size: 13px; font-weight: 700; color: var(--ps-ink); }
+.payslip-adv-v { font-size: 15px; font-weight: 800; color: #B42318; white-space: nowrap; }
+@media (prefers-color-scheme: dark) { .payslip-adv-v { color: #FCA5A5; } }
+.payslip-net-line { margin-top: 4px; }
+.payslip-net-line .payslip-adv-k { font-weight: 800; }
+.payslip-net-v { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: var(--ps-accent-strong); white-space: nowrap; }
+.payslip-adv-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 8px 6px 4px;
+  border-top: 1px dashed var(--ps-line);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ps-ink);
+}
+.payslip-adv-head-c { font-size: 12px; font-weight: 700; color: var(--ps-quiet); }
+.payslip-adv-row { display: flex; align-items: baseline; gap: 8px; padding: 7px 6px; border-bottom: 1px dashed var(--ps-line); font-size: 12.5px; }
+.payslip-adv-row:last-child { border-bottom: 0; }
+.payslip-adv-row-date { font-weight: 800; white-space: nowrap; flex: none; }
+.payslip-adv-row-memo { flex: 1; min-width: 0; color: var(--ps-quiet); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.payslip-adv-row-amt { font-weight: 800; color: #B42318; white-space: nowrap; flex: none; }
+@media (prefers-color-scheme: dark) { .payslip-adv-row-amt { color: #FCA5A5; } }
+
+/* ===== 2.2.36: 현장 정산서 공유 ===== */
+.stmt-btn {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 16px;
+  background: #FFF6E5;
+  color: #92400E;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  box-shadow: inset 0 0 0 1px #F3D9A4;
+}
+@media (prefers-color-scheme: dark) { .stmt-btn { background: #2A2418; color: #FCD34D; box-shadow: inset 0 0 0 1px #4A3A1C; } }
+.stmt-sheet { --ps-quiet: #6B5842; }
+@media (prefers-color-scheme: dark) { .stmt-sheet { --ps-quiet: #C4B49A; } }
+.stmt-sheet .stmt-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-right: 2px; }
+.stmt-sheet .payslip-summary { margin-top: 12px; }
+.stmt-headline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 6px; }
+.stmt-pill { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.stmt-pill.done { background: var(--ps-accent-soft); color: var(--ps-accent-strong); }
+.stmt-pill.ing { background: var(--ps-chip); color: var(--ps-ink); }
+.stmt-pill.paid-on { background: rgb(14 159 110 / .18); color: #0B6B4B; }
+@media (prefers-color-scheme: dark) { .stmt-pill.paid-on { color: #6EE7B7; } }
+.stmt-pill.paid-off { background: var(--ps-accent-soft); color: var(--ps-accent-strong); }
+.stmt-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 7px 2px; border-bottom: 1px dashed var(--ps-line); font-size: 13px; }
+.stmt-row:last-child { border-bottom: 0; }
+.stmt-row-k { color: var(--ps-quiet); font-weight: 700; min-width: 0; word-break: keep-all; }
+.stmt-row-v { color: var(--ps-ink); font-weight: 800; text-align: right; word-break: keep-all; }
+.stmt-row.stmt-hero { padding: 4px 2px 8px; align-items: center; }
+.stmt-row.stmt-hero .stmt-row-k { font-size: 13.5px; font-weight: 800; color: var(--ps-ink); }
+.stmt-row.stmt-hero .stmt-row-v { font-size: 24px; letter-spacing: -0.03em; color: var(--ps-accent-strong); white-space: nowrap; }
+.stmt-row.stmt-remain .stmt-row-v { font-size: 17px; white-space: nowrap; }
+.stmt-row.stmt-sub .stmt-row-k, .stmt-row.stmt-sub .stmt-row-v { font-size: 12px; font-weight: 700; }
+.stmt-sec-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 14px 2px 4px; font-size: 13px; font-weight: 800; color: var(--ps-ink); }
+.stmt-sec-count { font-size: 12px; font-weight: 700; color: var(--ps-quiet); text-align: right; }
+.stmt-list { display: flex; flex-direction: column; }
+.stmt-item { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 7px 2px; border-bottom: 1px dashed var(--ps-line); font-size: 12.5px; }
+.stmt-item:last-child { border-bottom: 0; }
+.stmt-item-info { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.stmt-item-top { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+.stmt-item-date { color: var(--ps-quiet); font-weight: 700; flex: none; }
+.stmt-item-label { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stmt-item-memo { color: var(--ps-quiet); font-weight: 600; font-size: 11.5px; }
+.stmt-item-amt { font-weight: 800; white-space: nowrap; flex: none; }
+.stmt-empty { margin: 4px 2px; font-size: 12.5px; font-weight: 600; color: var(--ps-quiet); }
+.stmt-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--ps-fill);
+  box-shadow: inset 0 0 0 1px var(--ps-line);
+  cursor: pointer;
+}
+.stmt-toggle input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--ps-accent); }
+.stmt-toggle-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.stmt-toggle-txt b { font-size: 13.5px; font-weight: 800; color: var(--ps-ink); }
+.stmt-toggle-txt small { font-size: 11.5px; font-weight: 600; color: var(--ps-quiet); }
+.stmt-internal { margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: var(--ps-fill); box-shadow: inset 0 0 0 1px var(--ps-line); }
+.stmt-internal .stmt-sec-title { margin: 0 0 4px; }
+.payslip-plain { margin-top: 10px; border-radius: 14px; background: var(--ps-fill); box-shadow: inset 0 0 0 1px var(--ps-line); }
+.payslip-plain summary { min-height: 44px; padding: 0 12px; display: flex; align-items: center; font-size: 13px; font-weight: 800; color: var(--ps-accent-strong); cursor: pointer; }
+.payslip-plain-text {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 132px;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 0;
+  border-top: 1px dashed var(--ps-line);
+  border-radius: 0 0 14px 14px;
+  background: transparent;
+  color: var(--ps-ink);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.55;
+  resize: none;
+  white-space: pre-wrap;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ===== 2.2.36: 월별 작업 캘린더 ===== */
+.list-head-right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.list-card .card-head { align-items: center; }
+.view-toggle { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--fill); }
+.view-toggle-btn { min-height: 36px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--quiet); font-size: 13px; font-weight: 800; white-space: nowrap; }
+.view-toggle-btn[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgb(15 23 42 / .14); }
+@media (prefers-color-scheme: dark) { .view-toggle-btn[aria-pressed="true"] { background: var(--fill-2); } }
+.cal-view { margin-top: 2px; }
+.cal-summary { margin: 0 2px 10px; font-size: 13.5px; font-weight: 800; line-height: 1.45; color: var(--text); }
+.cal-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; padding: 8px 10px; border-radius: 12px; background: var(--fill); font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--quiet); }
+.cal-note-btn { min-height: 38px; flex: none; padding: 0 10px; border: 0; border-radius: 10px; background: var(--card); color: var(--text); font-size: 12px; font-weight: 800; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--line); }
+.cal-weekdays, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-weekdays { margin-bottom: 4px; }
+.cal-weekday { padding: 4px 0; text-align: center; font-size: 11.5px; font-weight: 700; color: var(--quiet); }
+.cal-weekday.sun { color: #C03636; }
+.cal-weekday.sat { color: #1D4ED8; }
+@media (prefers-color-scheme: dark) { .cal-weekday.sun { color: #FF9B9B; } .cal-weekday.sat { color: #8AB4FF; } }
+.cal-cell {
+  min-width: 0;
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 5px 1px 3px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  overflow: hidden;
+}
+.cal-cell.blank { background: transparent; pointer-events: none; }
+.cal-cell.has-rec { background: var(--fill-2); }
+.cal-cell.is-today { box-shadow: inset 0 0 0 2px var(--key); }
+.cal-cell.is-sel { background: var(--key-strong); color: var(--on-key); box-shadow: none; }
+.cal-cell.is-sel .cal-gong { color: #FFFFFF; }
+.cal-cell.is-sel .cal-dot { background: #FFFFFF; }
+.cal-day { font-size: 13px; font-weight: 800; line-height: 1.2; }
+.cal-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dot-green); flex: none; }
+.cal-cell.no-rec .cal-dot { display: none; }
+.cal-gong { font-size: 10px; font-weight: 800; line-height: 1.1; color: #0B6B5E; white-space: nowrap; }
+@media (prefers-color-scheme: dark) { .cal-gong { color: #5EEAD4; } }
+.cal-detail { margin-top: 12px; padding: 12px; border-radius: 16px; background: var(--fill); }
+.cal-detail-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.cal-detail-date { font-size: 14px; font-weight: 800; color: var(--text); }
+.cal-detail-sum { font-size: 12px; font-weight: 700; color: var(--quiet); }
+.cal-detail-empty { margin: 4px 0; font-size: 13px; font-weight: 600; color: var(--quiet); }
+.cal-site { padding: 10px; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.cal-site + .cal-site { margin-top: 8px; }
+.cal-site-btn { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0; border: 0; background: transparent; color: var(--text); text-align: left; }
+.cal-site-name { font-size: 14.5px; font-weight: 800; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-site-go { flex: none; font-size: 12px; font-weight: 800; color: var(--key-strong); white-space: nowrap; }
+@media (prefers-color-scheme: dark) { .cal-site-go { color: #8AB4FF; } }
+.cal-site-meta { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 2px; font-size: 12.5px; font-weight: 700; color: var(--quiet); }
+.cal-site-meta b { color: var(--text); font-weight: 800; }
+.cal-site-who { margin-top: 4px; font-size: 12px; font-weight: 600; line-height: 1.45; color: var(--quiet); word-break: keep-all; }
+.cal-site-memo { margin-top: 4px; font-size: 12px; font-weight: 600; line-height: 1.45; color: var(--quiet); word-break: keep-all; }
+
+/* ===== 2.2.36: 첫 현장 안내 보조 한 줄 ===== */
+.first-run-tip { margin: -8px auto 16px; max-width: 320px; font-size: 13.5px; font-weight: 800; line-height: 1.45; color: var(--key-strong); word-break: keep-all; }
+@media (prefers-color-scheme: dark) { .first-run-tip { color: #8AB4FF; } }
+
 </style>
 </head>
 <body>
@@ -2666,6 +2933,7 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
         <div class="first-run-emoji" aria-hidden="true">🖌️</div>
         <h2 class="first-run-title" id="firstRunTitle">첫 현장을 등록해 볼까요?</h2>
         <p class="first-run-desc">아직 등록된 현장이 없어요.<br><strong>30초 만에 첫 현장을 만들어 보세요!</strong></p>
+        <p class="first-run-tip">첫 현장 1개만 등록하면 매일 정산이 바로 끝나요.</p>
         <button type="button" class="first-run-main" id="btnFirstRunAdd">
           <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>
           <span>내 첫 현장 만들기</span>
@@ -2736,7 +3004,13 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
       <section class="card list-card" id="listCard" aria-label="현장 목록">
         <div class="card-head">
           <h2>현장</h2>
-          <span class="card-count" id="listCount"></span>
+          <div class="list-head-right">
+            <span class="card-count" id="listCount"></span>
+            <div class="view-toggle" id="viewToggle" role="group" aria-label="현장 보기 방식">
+              <button type="button" class="view-toggle-btn" id="btnViewList" data-view="list" aria-pressed="true">목록</button>
+              <button type="button" class="view-toggle-btn" id="btnViewCal" data-view="calendar" aria-pressed="false">캘린더</button>
+            </div>
+          </div>
         </div>
         <div class="chips filter-chips" id="filterChips" role="group" aria-label="정산 상태 필터">
           <button type="button" class="chip" data-filter="active">진행중</button>
@@ -2745,6 +3019,24 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
         </div>
         <div class="site-list" id="siteList"></div>
         <p class="empty" id="listEmpty">아직 등록한 현장이 없어요. ‘+ 새 현장 추가’로 첫 현장을 넣어 보세요.</p>
+        <div class="cal-view" id="calendarView" hidden>
+          <div class="cal-summary" id="calSummary"></div>
+          <div class="cal-note" id="calNote" hidden>
+            <span id="calNoteText">전체 기간 보기 중이에요. 이번 달 기준 달력이에요.</span>
+            <button type="button" class="cal-note-btn" id="btnCalMonthOnly">이번 달만 보기</button>
+          </div>
+          <div class="cal-weekdays" aria-hidden="true">
+            <span class="cal-weekday sun">일</span>
+            <span class="cal-weekday">월</span>
+            <span class="cal-weekday">화</span>
+            <span class="cal-weekday">수</span>
+            <span class="cal-weekday">목</span>
+            <span class="cal-weekday">금</span>
+            <span class="cal-weekday sat">토</span>
+          </div>
+          <div class="cal-grid" id="calGrid" role="group" aria-label="월별 작업 달력"></div>
+          <div class="cal-detail" id="calDetail" hidden></div>
+        </div>
       </section>
     </div>
 
@@ -2895,6 +3187,16 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
                 <span class="label">직원 출근</span>
                 <span class="section-count" id="attCount"></span>
               </div>
+              <div class="att-copy-row" id="attCopyRow" hidden>
+                <button type="button" class="att-copy-btn" id="btnCopyPrevAtt">⚡ 어제 출근 불러오기</button>
+                <div class="att-copy-confirm" id="attCopyConfirm" hidden>
+                  <p class="att-copy-confirm-text" id="attCopyConfirmText"></p>
+                  <div class="att-copy-confirm-actions">
+                    <button type="button" class="btn-sub" id="btnAttCopyCancel">취소</button>
+                    <button type="button" class="btn-primary" id="btnAttCopyYes">바꾸기</button>
+                  </div>
+                </div>
+              </div>
               <div class="att-list" id="attList"></div>
               <div id="attEmpty" hidden>
                 <p class="empty">아직 등록된 직원이 없어요. 먼저 이름과 일당을 등록해 주세요.</p>
@@ -2984,6 +3286,8 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
               </div>
               <p class="settle-hint"><b>현재 순수익</b> = 누적 작업금액 − 지출 · <b>예상 순수익</b> = 총공사비 − 총지출 · <b>남은 잔금</b> = 총공사비 − 받은 정산금</p>
             </div>
+
+            <button type="button" class="stmt-btn" id="btnStatement">📄 현장 정산서 공유</button>
 
             <div class="section-head">
               <span class="label">수익 계산</span>
@@ -3272,9 +3576,19 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
       <div class="payslip-total-line">
         <div class="payslip-total-label">
           <span class="payslip-total-k">총 급여</span>
-          <span class="payslip-eq">= 지급 예정액</span>
+          <span class="payslip-eq" id="payslipEq">= 지급 예정액</span>
         </div>
         <span class="payslip-total" id="payslipTotal">0원</span>
+      </div>
+      <div class="payslip-adv-box" id="payslipAdvBox" hidden>
+        <div class="payslip-adv-line">
+          <span class="payslip-adv-k">가불·선지급</span>
+          <span class="payslip-adv-v" id="payslipAdvAmt">-0원</span>
+        </div>
+        <div class="payslip-adv-line payslip-net-line">
+          <span class="payslip-adv-k">실지급액</span>
+          <span class="payslip-net-v" id="payslipNetAmt">0원</span>
+        </div>
       </div>
     </div>
     <div class="payslip-list-head">
@@ -3313,6 +3627,61 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     <p class="payslip-img-hint">이미지를 길게 눌러 저장하거나 아래 저장 버튼을 누르세요.</p>
     <div class="payslip-img-actions">
       <button type="button" class="payslip-btn payslip-btn-copy" id="btnPayslipImgSave">⬇️ 이미지 저장 (PNG)</button>
+    </div>
+  </div>
+</div>
+<!-- 현장 정산서 공유 모달 (원청·동업자 전달용 · 기본은 원청용 안전 모드) -->
+<div class="payslip-backdrop" id="stmtModal" hidden role="dialog" aria-modal="true" aria-labelledby="stmtTitle">
+  <div class="payslip-sheet stmt-sheet" id="stmtSheet" tabindex="-1">
+    <div class="payslip-head">
+      <div class="payslip-head-txt">
+        <span class="payslip-site" id="stmtSite"></span>
+        <h2 class="payslip-title" id="stmtTitle">현장 정산서</h2>
+      </div>
+      <button type="button" class="payslip-close" id="btnStmtClose" aria-label="정산서 닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <div class="stmt-body" id="stmtBody">
+      <div class="payslip-summary stmt-summary" id="stmtSummary"></div>
+      <div class="stmt-detail" id="stmtDetail"></div>
+      <label class="stmt-toggle" for="stmtIncludeInternal">
+        <input type="checkbox" id="stmtIncludeInternal">
+        <span class="stmt-toggle-txt">
+          <b>내 지출·순수익 포함</b>
+          <small>동업자 공유용 · 기본은 원청·거래처용(숨김)</small>
+        </span>
+      </label>
+    </div>
+    <div class="payslip-actions">
+      <button type="button" class="payslip-btn payslip-btn-copy" id="btnStmtCopy">📋 텍스트 복사</button>
+      <button type="button" class="payslip-btn payslip-btn-share" id="btnStmtShare">💛 이미지 카드 공유</button>
+    </div>
+    <p class="payslip-hint" id="stmtHint">원청·거래처용 기본 모드예요. 공사비·입금·남은 잔금만 들어가요.</p>
+    <details class="payslip-plain" id="stmtPlainBox">
+      <summary>정산서 문구 보기 (길게 눌러 복사)</summary>
+      <textarea class="payslip-plain-text" id="stmtPlainText" readonly rows="7" aria-label="정산서 문구"></textarea>
+    </details>
+  </div>
+</div>
+<!-- 현장 정산서 이미지 카드 미리보기 (길게 눌러 저장) -->
+<div class="payslip-backdrop payslip-img-backdrop" id="stmtImgModal" hidden role="dialog" aria-modal="true" aria-labelledby="stmtImgTitle">
+  <div class="payslip-img-sheet" id="stmtImgSheet" tabindex="-1">
+    <div class="payslip-img-head">
+      <div class="payslip-head-txt">
+        <span class="payslip-site" id="stmtImgSite"></span>
+        <h2 class="payslip-img-title" id="stmtImgTitle">현장 정산서 이미지 카드</h2>
+      </div>
+      <button type="button" class="payslip-close" id="btnStmtImgClose" aria-label="이미지 미리보기 닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <div class="payslip-img-frame" id="stmtImgFrame">
+      <img id="stmtImgPreview" alt="현장 정산서 이미지 카드" />
+    </div>
+    <p class="payslip-img-hint">이미지를 길게 눌러 저장하거나 아래 저장 버튼을 누르세요.</p>
+    <div class="payslip-img-actions">
+      <button type="button" class="payslip-btn payslip-btn-copy" id="btnStmtImgSave">⬇️ 이미지 저장 (PNG)</button>
     </div>
   </div>
 </div>
@@ -4451,6 +4820,26 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     var staffIds = {};
     for (var j = 0; j < staff.length; j++) staffIds[staff[j].id] = true;
 
+    // 2.2.36: 직원별 가불·선지급(옵셔널). 기존 저장값에 없으면 빈 배열 — 삭제된 직원·0원 이하·잘못된 항목은 버린다.
+    var staffAdvances = [];
+    var seenAdv = {};
+    if (Array.isArray(obj.staffAdvances)) {
+      for (var ai = 0; ai < obj.staffAdvances.length; ai++) {
+        var ad = obj.staffAdvances[ai];
+        if (!ad || typeof ad !== 'object') continue;
+        var advStaff = typeof ad.staffId === 'string' ? ad.staffId : '';
+        if (!advStaff || !staffIds[advStaff]) continue;
+        var advAmt = Math.round(Number(ad.amount));
+        if (!isFinite(advAmt) || advAmt <= 0) continue;
+        var advDate = (typeof ad.date === 'string' && isValidDate(ad.date)) ? ad.date : '';
+        var advMemo = typeof ad.memo === 'string' ? ad.memo.trim().slice(0, 40) : '';
+        var advId = typeof ad.id === 'string' && ad.id ? ad.id : '';
+        if (!advId || seenAdv[advId]) advId = makeId('adv');
+        seenAdv[advId] = true;
+        staffAdvances.push({ id: advId, staffId: advStaff, date: advDate, amount: advAmt, memo: advMemo });
+      }
+    }
+
     var daily = {};
     if (obj.daily && typeof obj.daily === 'object') {
       for (var k in obj.daily) {
@@ -4522,7 +4911,8 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
       memo: typeof obj.memo === 'string' ? obj.memo : '',
       settlements: settlements,
       staff: staff,
-      daily: daily
+      daily: daily,
+      staffAdvances: staffAdvances
     };
   }
 
@@ -4603,7 +4993,16 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     dayWageEditSid: null,
     pendingRestore: null,
     payslip: null,
-    payslipImage: null
+    payslipImage: null,
+    staffAdvEditSid: null,
+    staffAdvDate: '',
+    staffAdvAmount: 0,
+    staffAdvMemo: '',
+    attCopyPending: null,
+    view: 'list',
+    calDate: '',
+    statement: null,
+    statementImage: null
   };
 
   function $(id) { return document.getElementById(id); }
@@ -4983,7 +5382,19 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
         });
       }
     }
-    return {
+    // 2.2.36: 가불·선지급은 있을 때만 저장한다(없으면 기존 저장 바이트 그대로).
+    var staffAdvances = [];
+    if (Array.isArray(site.staffAdvances)) {
+      for (var adi = 0; adi < site.staffAdvances.length; adi++) {
+        var ad = site.staffAdvances[adi];
+        if (!ad) continue;
+        var adAmt = Math.round(Number(ad.amount) || 0);
+        if (!(adAmt > 0)) continue;
+        if (!findStaff(site, ad.staffId)) continue;
+        staffAdvances.push({ id: ad.id || makeId('adv'), staffId: ad.staffId, date: ad.date || '', amount: adAmt, memo: ad.memo || '' });
+      }
+    }
+    var out = {
       name: site.name || '',
       date: site.date || '',
       types: typesOut,
@@ -5001,6 +5412,8 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
       staff: staff,
       daily: daily
     };
+    if (staffAdvances.length) out.staffAdvances = staffAdvances;
+    return out;
   }
 
   function persistSite(site) {
@@ -5724,6 +6137,7 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     renderFilterChips();
     renderList();
     renderFirstRun();
+    renderCalendarView();
   }
 
   // ---- messages ----
@@ -6302,6 +6716,13 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
         statTxt.textContent = '누적 ' + fmtGongsu(stSum.gongsu) + '공 · 급여 ' + fmtWon(stSum.labor);
         subInfo.appendChild(curTxt);
         subInfo.appendChild(statTxt);
+        var advSumNow = staffAdvanceTotal(site, st.id);
+        if (advSumNow > 0) {
+          var advSumEl = document.createElement('span');
+          advSumEl.className = 'staff-adv-sum';
+          advSumEl.textContent = '가불 ' + fmtWon(advSumNow) + ' · 실지급 ' + fmtWon(stSum.labor - advSumNow);
+          subInfo.appendChild(advSumEl);
+        }
         var chgBtn = document.createElement('button');
         chgBtn.type = 'button';
         chgBtn.className = 'staff-wage-btn';
@@ -6349,6 +6770,16 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
         psBtn.setAttribute('aria-label', (st.name || '직원') + ' 급여명세서 보기');
         psBtn.textContent = '📄 급여명세서 보기';
         row.appendChild(psBtn);
+
+        var advBtn = document.createElement('button');
+        advBtn.type = 'button';
+        advBtn.className = 'staff-adv-btn';
+        advBtn.setAttribute('data-sid', st.id);
+        advBtn.setAttribute('aria-expanded', state.staffAdvEditSid === st.id ? 'true' : 'false');
+        advBtn.setAttribute('aria-label', (st.name || '직원') + ' 가불·선지급 추가');
+        advBtn.textContent = state.staffAdvEditSid === st.id ? '가불·선지급 닫기' : '+ 가불/선지급';
+        row.appendChild(advBtn);
+        if (state.staffAdvEditSid === st.id) row.appendChild(buildAdvanceEditor(site, st));
 
         if (state.staffWageEdit && state.staffWageEdit.sid === st.id) {
           var ed = state.staffWageEdit;
@@ -6611,6 +7042,226 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     wrap.appendChild(total);
   }
 
+  // ---- 2.2.36: 직원별 가불·선지급 (총지출 labor 는 그대로 두고 급여명세서 '실지급액'에서만 차감) ----
+  function ownProp(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function staffAdvancesOf(site, sid) {
+    var out = [];
+    if (site && Array.isArray(site.staffAdvances)) {
+      for (var i = 0; i < site.staffAdvances.length; i++) {
+        var a = site.staffAdvances[i];
+        if (a && a.staffId === sid) out.push(a);
+      }
+    }
+    out.sort(function (x, y) {
+      var dx = x.date || '', dy = y.date || '';
+      if (dx !== dy) return dx < dy ? -1 : 1;
+      return 0;
+    });
+    return out;
+  }
+  function staffAdvanceTotal(site, sid) {
+    var list = staffAdvancesOf(site, sid);
+    var sum = 0;
+    for (var i = 0; i < list.length; i++) sum += Math.max(0, Math.round(Number(list[i].amount) || 0));
+    return sum;
+  }
+  function buildAdvanceEditor(site, st) {
+    var advList = staffAdvancesOf(site, st.id);
+    var ed = document.createElement('div');
+    ed.className = 'adv-editor';
+    ed.setAttribute('data-sid', st.id);
+
+    var grid = document.createElement('div');
+    grid.className = 'adv-grid';
+
+    var f1 = document.createElement('div');
+    f1.className = 'field';
+    var l1 = document.createElement('label');
+    l1.className = 'label';
+    l1.textContent = '가불 날짜';
+    var dIn = document.createElement('input');
+    dIn.type = 'date';
+    dIn.className = 'input adv-date';
+    dIn.setAttribute('aria-label', (st.name || '직원') + ' 가불 날짜');
+    dIn.value = isValidDate(state.staffAdvDate) ? state.staffAdvDate : todayStr();
+    f1.appendChild(l1);
+    f1.appendChild(dIn);
+
+    var f2 = document.createElement('div');
+    f2.className = 'field';
+    var l2 = document.createElement('label');
+    l2.className = 'label';
+    l2.textContent = '가불 금액';
+    var mWrap = document.createElement('div');
+    mWrap.className = 'money-input';
+    var aIn = document.createElement('input');
+    aIn.type = 'text';
+    aIn.className = 'input adv-amount';
+    aIn.setAttribute('inputmode', 'numeric');
+    aIn.setAttribute('autocomplete', 'off');
+    aIn.setAttribute('placeholder', '0');
+    aIn.setAttribute('aria-label', (st.name || '직원') + ' 가불 금액');
+    aIn.value = state.staffAdvAmount ? fmtNum(state.staffAdvAmount) : '';
+    var sfx = document.createElement('span');
+    sfx.className = 'suffix';
+    sfx.textContent = '원';
+    mWrap.appendChild(aIn);
+    mWrap.appendChild(sfx);
+    f2.appendChild(l2);
+    f2.appendChild(mWrap);
+
+    grid.appendChild(f1);
+    grid.appendChild(f2);
+    ed.appendChild(grid);
+
+    var f3 = document.createElement('div');
+    f3.className = 'field';
+    var l3 = document.createElement('label');
+    l3.className = 'label';
+    l3.textContent = '메모 (선택)';
+    var mIn = document.createElement('input');
+    mIn.type = 'text';
+    mIn.className = 'input adv-memo';
+    mIn.setAttribute('maxlength', '40');
+    mIn.setAttribute('autocomplete', 'off');
+    mIn.setAttribute('placeholder', '예: 12월 둘째 주 식대');
+    mIn.setAttribute('aria-label', (st.name || '직원') + ' 가불 메모');
+    mIn.value = state.staffAdvMemo || '';
+    f3.appendChild(l3);
+    f3.appendChild(mIn);
+    ed.appendChild(f3);
+
+    var addB = document.createElement('button');
+    addB.type = 'button';
+    addB.className = 'adv-add-btn adv-add';
+    addB.setAttribute('data-sid', st.id);
+    addB.textContent = '+ 가불 추가';
+    ed.appendChild(addB);
+
+    if (advList.length) {
+      var al = document.createElement('div');
+      al.className = 'adv-list';
+      for (var i = 0; i < advList.length; i++) {
+        (function (adv) {
+          var item = document.createElement('div');
+          item.className = 'adv-item';
+          item.setAttribute('data-aid', adv.id);
+          var info = document.createElement('div');
+          info.className = 'adv-item-info';
+          var dt = document.createElement('span');
+          dt.className = 'adv-item-date';
+          dt.textContent = adv.date ? fmtPayslipDate(adv.date) : '날짜 없음';
+          var mm = document.createElement('span');
+          mm.className = 'adv-item-memo';
+          mm.textContent = adv.memo || '가불·선지급';
+          info.appendChild(dt);
+          info.appendChild(mm);
+          var amt = document.createElement('span');
+          amt.className = 'adv-item-amt';
+          amt.textContent = fmtWon(adv.amount);
+          var del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'exp-del adv-del';
+          del.setAttribute('data-aid', adv.id);
+          del.setAttribute('aria-label', (adv.memo || '가불') + ' 삭제');
+          del.appendChild(makeGlyph('trash'));
+          item.appendChild(info);
+          item.appendChild(amt);
+          item.appendChild(del);
+          al.appendChild(item);
+        })(advList[i]);
+      }
+      ed.appendChild(al);
+    } else {
+      var emp = document.createElement('p');
+      emp.className = 'adv-empty';
+      emp.textContent = '아직 기록한 가불·선지급이 없어요.';
+      ed.appendChild(emp);
+    }
+
+    dIn.addEventListener('change', function () {
+      if (isValidDate(dIn.value)) state.staffAdvDate = dIn.value;
+      clearMsg('staffMsg');
+    });
+    aIn.addEventListener('input', function () {
+      var digits = aIn.value.replace(/[^0-9]/g, '').slice(0, 10);
+      var val = digits ? parseInt(digits, 10) : 0;
+      aIn.value = digits ? fmtNum(val) : '';
+      state.staffAdvAmount = val;
+      clearMsg('staffMsg');
+    });
+    mIn.addEventListener('input', function () {
+      state.staffAdvMemo = String(mIn.value || '').slice(0, 40);
+      clearMsg('staffMsg');
+    });
+    return ed;
+  }
+  function onAddAdvance(site, sid) {
+    var st = findStaff(site, sid);
+    if (!st) return;
+    clearMsg('staffMsg');
+    var amt = Math.round(Number(state.staffAdvAmount) || 0);
+    if (!(amt > 0)) {
+      setMsg('staffMsg', '가불·선지급 금액을 입력해 주세요.', 'err');
+      return;
+    }
+    var date = isValidDate(state.staffAdvDate) ? state.staffAdvDate : todayStr();
+    var memo = String(state.staffAdvMemo || '').trim().slice(0, 40);
+    if (!Array.isArray(site.staffAdvances)) site.staffAdvances = [];
+    site.staffAdvances.push({ id: makeId('adv'), staffId: sid, date: date, amount: amt, memo: memo });
+    persistSite(site);
+    state.staffAdvAmount = 0;
+    state.staffAdvMemo = '';
+    state.staffAdvDate = date;
+    renderStaffList(site);
+    renderStaffSummary(site);
+    setMsg('staffMsg', (st.name || '직원') + ' 가불 ' + fmtWon(amt) + '을 기록했어요. 급여명세서 실지급액에 반영돼요.', 'ok');
+  }
+  function onDeleteAdvance(site, aid) {
+    if (!site || !Array.isArray(site.staffAdvances)) return;
+    var idx = -1;
+    for (var i = 0; i < site.staffAdvances.length; i++) {
+      if (site.staffAdvances[i] && site.staffAdvances[i].id === aid) { idx = i; break; }
+    }
+    if (idx === -1) return;
+    var removed = site.staffAdvances.splice(idx, 1)[0];
+    persistSite(site);
+    renderStaffList(site);
+    renderStaffSummary(site);
+    setMsg('staffMsg', '가불 ' + fmtWon(removed.amount) + ' 기록을 삭제했어요.', 'ok');
+  }
+  function appendPayslipAdvances(list, data) {
+    if (!data || !(data.advanceTotal > 0) || !data.advances || !data.advances.length) return;
+    var head = document.createElement('div');
+    head.className = 'payslip-adv-head';
+    var ht = document.createElement('span');
+    ht.textContent = '가불·선지급 내역';
+    var hc = document.createElement('span');
+    hc.className = 'payslip-adv-head-c';
+    hc.textContent = data.advances.length + '건 · 합계 -' + fmtWon(data.advanceTotal);
+    head.appendChild(ht);
+    head.appendChild(hc);
+    list.appendChild(head);
+    for (var i = 0; i < data.advances.length; i++) {
+      var a = data.advances[i];
+      var row = document.createElement('div');
+      row.className = 'payslip-adv-row';
+      var d = document.createElement('span');
+      d.className = 'payslip-adv-row-date';
+      d.textContent = a.date ? fmtPayslipDate(a.date) : '날짜 없음';
+      var m = document.createElement('span');
+      m.className = 'payslip-adv-row-memo';
+      m.textContent = a.memo || '가불·선지급';
+      var v = document.createElement('span');
+      v.className = 'payslip-adv-row-amt';
+      v.textContent = '-' + fmtWon(a.amount);
+      row.appendChild(d);
+      row.appendChild(m);
+      row.appendChild(v);
+      list.appendChild(row);
+    }
+  }
+
   // ---- 급여명세서 (직원별 정산 참고표) ----
   var PAYSLIP_PERIODS = { all: '전체', month: '이번 달', prev: '지난 달' };
 
@@ -6667,7 +7318,22 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
       total += amount;
     }
     rows.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
-    return { rows: rows, days: rows.length, gongsu: gongsu, total: total };
+    // 2.2.36: 선택한 기간의 가불·선지급만 차감한다 — 총 급여는 그대로, 실지급액 = 총 급여 − 가불 합계.
+    var advances = [];
+    var advanceTotal = 0;
+    if (site && Array.isArray(site.staffAdvances)) {
+      for (var ai = 0; ai < site.staffAdvances.length; ai++) {
+        var ad = site.staffAdvances[ai];
+        if (!ad || ad.staffId !== st.id) continue;
+        if (!payslipDateInPeriod(ad.date, period)) continue;
+        var amt = Math.round(Number(ad.amount) || 0);
+        if (!(amt > 0)) continue;
+        advances.push({ id: ad.id || '', date: ad.date || '', amount: amt, memo: ad.memo || '' });
+        advanceTotal += amt;
+      }
+    }
+    advances.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    return { rows: rows, days: rows.length, gongsu: gongsu, total: total, advances: advances, advanceTotal: advanceTotal, netPay: total - advanceTotal };
   }
 
   function buildPayslipText(site, st, period, data) {
@@ -6677,6 +7343,10 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     lines.push('─────────────');
     lines.push('총 출근: ' + data.days + '일 / ' + fmtGongsu(data.gongsu) + '공');
     lines.push('총 금액: ' + fmtWon(data.total));
+    if (data.advanceTotal > 0) {
+      lines.push('가불·선지급: -' + fmtWon(data.advanceTotal));
+      lines.push('실지급액: ' + fmtWon(data.netPay));
+    }
     lines.push('─────────────');
     if (data.rows.length) {
       for (var i = 0; i < data.rows.length; i++) {
@@ -6687,6 +7357,14 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
       }
     } else {
       lines.push('출근 기록이 없어요.');
+    }
+    if (data.advanceTotal > 0) {
+      lines.push('─────────────');
+      lines.push('[가불·선지급 내역]');
+      for (var ai = 0; ai < data.advances.length; ai++) {
+        var a = data.advances[ai];
+        lines.push((a.date ? fmtPayslipDate(a.date) + ' ' : '') + '-' + fmtWon(a.amount) + (a.memo ? ' · ' + a.memo : ''));
+      }
     }
     lines.push('─────────────');
     lines.push('※ 현장 기록 기반 정산 참고표입니다.');
@@ -6711,6 +7389,11 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     $('payslipDays').textContent = data.days + '일';
     $('payslipGongsu').textContent = fmtGongsu(data.gongsu) + '공';
     $('payslipTotal').textContent = fmtWon(data.total);
+    var hasAdv = data.advanceTotal > 0;
+    if ($('payslipEq')) $('payslipEq').textContent = hasAdv ? '= 지급 예정액 (가불 차감 전)' : '= 지급 예정액';
+    if ($('payslipAdvBox')) $('payslipAdvBox').hidden = !hasAdv;
+    if ($('payslipAdvAmt')) $('payslipAdvAmt').textContent = '-' + fmtWon(data.advanceTotal);
+    if ($('payslipNetAmt')) $('payslipNetAmt').textContent = fmtWon(data.netPay);
     $('payslipCount').textContent = data.days + '일';
     updatePayslipSmsLink();
 
@@ -6721,6 +7404,7 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
       em.className = 'payslip-empty';
       em.textContent = payslipPeriodLabel(period) + '에는 출근 기록이 없어요.';
       list.appendChild(em);
+      appendPayslipAdvances(list, data);
       return;
     }
     for (var i = 0; i < data.rows.length; i++) {
@@ -6745,6 +7429,7 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
       row.appendChild(aEl);
       list.appendChild(row);
     }
+    appendPayslipAdvances(list, data);
   }
 
   function openPayslip(sid) {
@@ -6957,7 +7642,12 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     var rowH = 82;
     var rowsH = data.rows.length ? data.rows.length * rowH : 132;
     var tableBottom = headTop + headH + rowsH;
-    var footTop = tableBottom + 46;
+    var hasAdv = !!(data.advanceTotal > 0 && data.advances && data.advances.length);
+    var advTitleTop = tableBottom + 40;
+    var advHeadTop = advTitleTop + 44 + 14;
+    var advRowH = 76;
+    var advBottom = hasAdv ? (advHeadTop + data.advances.length * advRowH) : tableBottom;
+    var footTop = advBottom + 46;
     var noteText = '※ 현장 기록 기반 정산 참고표입니다. 세무 신고·원천징수는 별도입니다.';
     m.font = payslipFont(600, 28);
     var noteLines = payslipWrapLines(m, noteText, cw);
@@ -7096,11 +7786,11 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     ctx.textAlign = 'left';
     ctx.font = payslipFont(800, 34);
     ctx.fillStyle = '#7C4A12';
-    ctx.fillText('총 급여', cx + 40, heroY + 78);
+    ctx.fillText(hasAdv ? '실지급액' : '총 급여', cx + 40, heroY + 78);
     ctx.font = payslipFont(700, 26);
     ctx.fillStyle = '#9A7B4F';
-    ctx.fillText('= 지급 예정액', cx + 40, heroY + 126);
-    var amtText = fmtWon(data.total);
+    ctx.fillText(hasAdv ? ('총 급여 ' + fmtWon(data.total) + ' − 가불 ' + fmtWon(data.advanceTotal)) : '= 지급 예정액', cx + 40, heroY + 126);
+    var amtText = fmtWon(hasAdv ? data.netPay : data.total);
     var amtSize = 92;
     var amtMaxW = cw - 80 - 232;
     while (amtSize > 48) {
@@ -7207,6 +7897,63 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
       ctx.textAlign = 'center';
       ctx.fillText(periodLabel + '에는 출근 기록이 없어요.', cx + cw / 2, htY + rowsH / 2);
       ctx.textAlign = 'left';
+    }
+
+    // 가불·선지급 내역 (있을 때만 · 텍스트·모달과 같은 금액)
+    if (hasAdv) {
+      var avY = CARD_Y + advTitleTop;
+      ctx.textAlign = 'left';
+      ctx.font = payslipFont(800, 34);
+      ctx.fillStyle = '#2B1F12';
+      ctx.fillText('가불·선지급 내역', cx + 4, avY + 22);
+      ctx.font = payslipFont(700, 30);
+      ctx.fillStyle = '#8A7458';
+      ctx.textAlign = 'right';
+      ctx.fillText(data.advances.length + '건 · −' + fmtWon(data.advanceTotal), cx + cw - 4, avY + 22);
+      ctx.textAlign = 'left';
+
+      var ahtY = CARD_Y + advHeadTop;
+      ctx.save();
+      payslipRoundRect(ctx, cx, ahtY, cw, data.advances.length * advRowH, 20);
+      ctx.clip();
+      ctx.fillStyle = '#FBF3E3';
+      ctx.fillRect(cx, ahtY, cw, data.advances.length * advRowH);
+      for (var az = 1; az < data.advances.length; az += 2) {
+        ctx.fillStyle = '#FAF7F1';
+        ctx.fillRect(cx, ahtY + az * advRowH, cw, advRowH);
+      }
+      ctx.restore();
+      for (var ai2 = 0; ai2 < data.advances.length; ai2++) {
+        var av = data.advances[ai2];
+        var ay = ahtY + ai2 * advRowH;
+        var amid = ay + advRowH / 2;
+        ctx.font = payslipFont(800, 32);
+        ctx.fillStyle = '#2B1F12';
+        ctx.fillText(av.date ? fmtPayslipDate(av.date) : '날짜 없음', cx + 28, amid);
+        ctx.font = payslipFont(600, 30);
+        ctx.fillStyle = '#8A7458';
+        ctx.fillText(payslipEllipsis(ctx, av.memo || '가불·선지급', 320), cx + 296, amid);
+        ctx.font = payslipFont(800, 34);
+        ctx.fillStyle = '#A8321A';
+        ctx.textAlign = 'right';
+        ctx.fillText('−' + fmtWon(av.amount), cx + cw - 28, amid);
+        ctx.textAlign = 'left';
+        if (ai2 < data.advances.length - 1) {
+          ctx.save();
+          ctx.setLineDash([10, 10]);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#E7DAC4';
+          ctx.beginPath();
+          ctx.moveTo(cx + 16, ay + advRowH);
+          ctx.lineTo(cx + cw - 16, ay + advRowH);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      payslipRoundRect(ctx, cx + 1, ahtY + 1, cw - 2, data.advances.length * advRowH - 2, 19);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#EADCC4';
+      ctx.stroke();
     }
 
     // 하단 참고 문구 + 구분선 + 도배통 워터마크
@@ -7478,6 +8225,1167 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
       return;
     }
     showToast('이 화면에서는 이미지 바로 공유가 지원되지 않아요. [이미지 카드] 버튼을 눌러 저장해 보세요.');
+  }
+
+  // ---- 2.2.36: 직전 출근 그대로 불러오기 ----
+  function countAttOf(rec) {
+    var n = 0, g = 0;
+    if (rec && rec.att) {
+      for (var sid in rec.att) {
+        if (!ownProp(rec.att, sid)) continue;
+        var v = Number(rec.att[sid]) || 0;
+        if (v > 0) { n++; g = round2(g + v); }
+      }
+    }
+    return { count: n, gongsu: g };
+  }
+  function findPrevAttDate(site, currentDate) {
+    if (!site || !site.daily || !isValidDate(currentDate)) return '';
+    var best = '';
+    for (var d in site.daily) {
+      if (!ownProp(site.daily, d)) continue;
+      if (!isValidDate(d) || d >= currentDate) continue;
+      var rec = site.daily[d];
+      if (!rec || !rec.att) continue;
+      var any = false;
+      for (var sid in rec.att) {
+        if (!ownProp(rec.att, sid)) continue;
+        if ((Number(rec.att[sid]) || 0) > 0 && findStaff(site, sid)) { any = true; break; }
+      }
+      if (any && (!best || d > best)) best = d;
+    }
+    return best;
+  }
+  function prevAttEntries(site, prevDate) {
+    var out = [];
+    var rec = site && site.daily ? site.daily[prevDate] : null;
+    if (!site || !rec || !rec.att) return out;
+    for (var i = 0; i < site.staff.length; i++) {
+      var st = site.staff[i];
+      var g = Number(rec.att[st.id]) || 0;
+      if (g > 0) out.push({ sid: st.id, gongsu: round2(g) });
+    }
+    return out;
+  }
+  function updatePrevAttUI(site) {
+    var row = $('attCopyRow');
+    var btn = $('btnCopyPrevAtt');
+    var box = $('attCopyConfirm');
+    if (!row || !btn) return;
+    var hasStaff = !!(site && site.staff && site.staff.length);
+    row.hidden = !hasStaff;
+    if (!hasStaff) return;
+    var cur = state.day;
+    var prev = findPrevAttDate(site, cur);
+    var entries = prev ? prevAttEntries(site, prev) : [];
+    var isYesterday = !!(prev && prev === shiftDateStr(cur, -1));
+    btn.textContent = isYesterday ? '⚡ 어제 출근 불러오기' : (prev ? ('⚡ 직전 출근 불러오기 (' + fmtShortDate(prev) + ')') : '⚡ 어제 출근 불러오기');
+    btn.disabled = entries.length === 0;
+    btn.setAttribute('aria-disabled', entries.length === 0 ? 'true' : 'false');
+    btn.setAttribute('title', entries.length === 0 ? '불러올 직전 출근 기록이 없어요' : ((prev ? fmtShortDate(prev) + ' ' : '') + entries.length + '명 출근 기록 불러오기'));
+    var showConfirm = !!(state.attCopyPending && state.attCopyPending === prev && entries.length > 0);
+    if (box) box.hidden = !showConfirm;
+    btn.hidden = showConfirm;
+    if (showConfirm) {
+      var curCnt = countAttOf(site.daily[cur]).count;
+      var t = $('attCopyConfirmText');
+      if (t) t.textContent = '이미 입력된 출근(' + curCnt + '명)이 있어요. 직전 기록(' + fmtShortDate(prev) + ' · ' + entries.length + '명)으로 바꿀까요?';
+    }
+  }
+  function applyPrevAttCopy() {
+    var site = getActiveSite();
+    if (!site) return false;
+    var cur = state.day;
+    var prev = findPrevAttDate(site, cur);
+    var entries = prev ? prevAttEntries(site, prev) : [];
+    state.attCopyPending = null;
+    if (!prev || !entries.length) {
+      updatePrevAttUI(site);
+      showToast('불러올 직전 출근 기록이 없어요.');
+      return false;
+    }
+    var prevRec = site.daily[prev];
+    var curRec = site.daily[cur];
+    var hadCurrent = countAttOf(curRec).count > 0;
+    var curMeal = curRec ? Math.round(Number(curRec.meal) || 0) : 0;
+    var prevMeal = prevRec ? Math.round(Number(prevRec.meal) || 0) : 0;
+    var rec = ensureDay(site, cur);
+    rec.att = {};
+    for (var i = 0; i < entries.length; i++) rec.att[entries[i].sid] = entries[i].gongsu;
+    // 식대는 '비어 있던 날'에만 직전 날 식대를 함께 채운다. 일당 예외(wages)·작업 세대수(workByType)·기타경비는 절대 복사하지 않는다.
+    if (!hadCurrent && !(curMeal > 0) && prevMeal > 0) rec.meal = prevMeal;
+    persistSite(site);
+    if ($('inMeal')) $('inMeal').value = rec.meal ? fmtNum(rec.meal) : '';
+    renderAttList(site);
+    renderEtcList(site);
+    updateDayTotals(site);
+    updateCalc(site);
+    updateToday(site);
+    updateProgress(site);
+    renderStaffSummary(site);
+    renderSummary();
+    renderList();
+    showToast(fmtShortDate(prev) + ' 출근 ' + entries.length + '명 불러왔어요');
+    return true;
+  }
+  function onCopyPrevAttClick() {
+    var site = getActiveSite();
+    if (!site) return;
+    var prev = findPrevAttDate(site, state.day);
+    var entries = prev ? prevAttEntries(site, prev) : [];
+    if (!prev || !entries.length) {
+      showToast('불러올 직전 출근 기록이 없어요.');
+      return;
+    }
+    if (countAttOf(site.daily[state.day]).count > 0) {
+      state.attCopyPending = prev;
+      updatePrevAttUI(site);
+      return;
+    }
+    applyPrevAttCopy();
+  }
+  function cancelPrevAttCopy() {
+    state.attCopyPending = null;
+    var site = getActiveSite();
+    if (site) updatePrevAttUI(site);
+  }
+
+  // ---- 2.2.36: 현장 정산서 공유 (원청·거래처 전달용 · 기본은 내 지출·순수익 숨김) ----
+  function stmtTypeLine(site) {
+    var types = typesOf(site);
+    var parts = [];
+    var seen = {};
+    var scopes = [];
+    for (var i = 0; i < types.length; i++) {
+      parts.push(typeDisplayName(types[i]) + ' ' + unitsOfType(types[i]) + '세대');
+      var lbl = scopeLabel(types[i].scope);
+      if (!seen[lbl]) { seen[lbl] = true; scopes.push(lbl); }
+    }
+    return parts.join(' · ') + (scopes.length ? ' · ' + scopes.join(', ') : '');
+  }
+  function buildStatementData(site, includeInternal) {
+    var t = siteTotals(site);
+    var settlements = [];
+    if (site && Array.isArray(site.settlements)) {
+      for (var i = 0; i < site.settlements.length; i++) {
+        var se = site.settlements[i];
+        if (!se) continue;
+        settlements.push({ date: se.date || '', label: se.label || '중간정산', amount: Math.max(0, Math.round(Number(se.amount) || 0)), memo: se.memo || '' });
+      }
+    }
+    settlements.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    var data = {
+      name: displayName(site),
+      startDate: site.date || '',
+      done: !!site.done,
+      statusText: site.done ? '정산완료' : '진행중',
+      paid: !!site.paid,
+      paidText: site.paid ? '입금완료' : '미수',
+      typeLine: stmtTypeLine(site),
+      contractGross: t.contractGross,
+      texOutsource: t.texOutsource,
+      contract: t.contract,
+      received: t.received,
+      remaining: t.remaining,
+      settlements: settlements,
+      progressText: fmtPct1(progressPct(site)),
+      generatedDate: todayStr(),
+      includeInternal: !!includeInternal
+    };
+    if (includeInternal) {
+      data.internal = {
+        labor: t.labor, meal: t.meal, etc: t.etc, expense: t.expense,
+        nowNet: t.nowNet, net: t.net, takeNet: t.takeNet, hasSettle: t.hasSettle
+      };
+    }
+    return data;
+  }
+  function buildStatementText(site, data) {
+    var d = data || buildStatementData(site, false);
+    var lines = [];
+    lines.push('[' + d.name + '] 현장 정산서');
+    lines.push('─────────────');
+    lines.push('현장명: ' + d.name);
+    lines.push('시작일: ' + (d.startDate ? dateLong(d.startDate) : '-'));
+    lines.push('정산상태: ' + d.statusText + ' · 입금상태: ' + d.paidText);
+    lines.push('평형: ' + d.typeLine);
+    lines.push('─────────────');
+    if (d.texOutsource > 0) {
+      lines.push('원 총공사비: ' + fmtWon(d.contractGross));
+      lines.push('− 텍스 외주 차감: ' + fmtWon(d.texOutsource));
+    }
+    lines.push('총공사비: ' + fmtWon(d.contract));
+    lines.push('받은 정산금: ' + fmtWon(d.received));
+    lines.push('남은 잔금: ' + fmtWon(d.remaining));
+    lines.push('진행도: ' + d.progressText);
+    lines.push('─────────────');
+    lines.push('[중간정산 입금 내역]');
+    if (d.settlements.length) {
+      for (var i = 0; i < d.settlements.length; i++) {
+        var se = d.settlements[i];
+        lines.push((se.date ? fmtShortDate(se.date) + ' ' : '') + se.label + ' · ' + fmtWon(se.amount) + (se.memo ? ' (' + se.memo + ')' : ''));
+      }
+      lines.push('입금 합계: ' + fmtWon(d.received));
+    } else {
+      lines.push(d.paid ? ('입금완료 ' + fmtWon(d.received)) : '아직 중간정산 내역이 없어요.');
+    }
+    if (d.internal) {
+      var it = d.internal;
+      lines.push('─────────────');
+      lines.push('[내 지출·순수익]');
+      lines.push('직원 인건비: ' + fmtWon(it.labor));
+      lines.push('식대: ' + fmtWon(it.meal));
+      lines.push('기타경비: ' + fmtWon(it.etc));
+      lines.push('총지출: ' + fmtWon(it.expense));
+      lines.push('예상 순수익 (총공사비 − 총지출): ' + fmtWon(it.net));
+      if (it.hasSettle) lines.push('실수령 순수익 (받은 정산금 − 총지출): ' + fmtWon(it.takeNet));
+    }
+    lines.push('─────────────');
+    lines.push('생성일: ' + dateLong(d.generatedDate));
+    lines.push('※ 도배통으로 만든 정산서입니다.');
+    return lines.join('\n');
+  }
+  function stmtRow(k, v, cls) {
+    var row = document.createElement('div');
+    row.className = 'stmt-row' + (cls ? ' ' + cls : '');
+    var kk = document.createElement('span');
+    kk.className = 'stmt-row-k';
+    kk.textContent = k;
+    var vv = document.createElement('span');
+    vv.className = 'stmt-row-v';
+    vv.textContent = v;
+    row.appendChild(kk);
+    row.appendChild(vv);
+    return row;
+  }
+  function renderStatement() {
+    var site = getActiveSite();
+    var stt = state.statement;
+    if (!site || !stt) return;
+    var d = buildStatementData(site, !!stt.includeInternal);
+    if ($('stmtSite')) $('stmtSite').textContent = d.name;
+    if ($('stmtTitle')) $('stmtTitle').textContent = '현장 정산서';
+
+    var box = $('stmtSummary');
+    box.textContent = '';
+    var hl = document.createElement('div');
+    hl.className = 'stmt-headline';
+    var p1 = document.createElement('span');
+    p1.className = 'stmt-pill ' + (d.done ? 'done' : 'ing');
+    p1.textContent = d.statusText;
+    var p2 = document.createElement('span');
+    p2.className = 'stmt-pill ' + (d.paid ? 'paid-on' : 'paid-off');
+    p2.textContent = d.paidText;
+    hl.appendChild(p1);
+    hl.appendChild(p2);
+    box.appendChild(hl);
+    box.appendChild(stmtRow('시작일', d.startDate ? dateLong(d.startDate) : '-'));
+    box.appendChild(stmtRow('평형 · 작업범위', d.typeLine));
+    if (d.texOutsource > 0) {
+      box.appendChild(stmtRow('원 총공사비', fmtWon(d.contractGross), 'stmt-sub'));
+      box.appendChild(stmtRow('− 텍스 외주 차감', '−' + fmtWon(d.texOutsource), 'stmt-sub'));
+    }
+    box.appendChild(stmtRow('총공사비', fmtWon(d.contract), 'stmt-hero'));
+    box.appendChild(stmtRow('받은 정산금', fmtWon(d.received)));
+    box.appendChild(stmtRow('남은 잔금', fmtWon(d.remaining), 'stmt-remain'));
+    box.appendChild(stmtRow('진행도', d.progressText));
+
+    var det = $('stmtDetail');
+    det.textContent = '';
+    var sec = document.createElement('div');
+    sec.className = 'stmt-sec-title';
+    var st1 = document.createElement('span');
+    st1.textContent = '중간정산 입금 내역';
+    var st2 = document.createElement('span');
+    st2.className = 'stmt-sec-count';
+    st2.textContent = d.settlements.length ? (d.settlements.length + '건 · 입금 합계 ' + fmtWon(d.received)) : '';
+    sec.appendChild(st1);
+    sec.appendChild(st2);
+    det.appendChild(sec);
+    if (d.settlements.length) {
+      var lst = document.createElement('div');
+      lst.className = 'stmt-list';
+      for (var i = 0; i < d.settlements.length; i++) {
+        var se = d.settlements[i];
+        var item = document.createElement('div');
+        item.className = 'stmt-item';
+        var info = document.createElement('div');
+        info.className = 'stmt-item-info';
+        var top = document.createElement('div');
+        top.className = 'stmt-item-top';
+        var dt = document.createElement('span');
+        dt.className = 'stmt-item-date';
+        dt.textContent = se.date ? fmtShortDate(se.date) : '날짜 없음';
+        var lb = document.createElement('span');
+        lb.className = 'stmt-item-label';
+        lb.textContent = se.label;
+        top.appendChild(dt);
+        top.appendChild(lb);
+        info.appendChild(top);
+        if (se.memo) {
+          var mm = document.createElement('span');
+          mm.className = 'stmt-item-memo';
+          mm.textContent = se.memo;
+          info.appendChild(mm);
+        }
+        var amt = document.createElement('span');
+        amt.className = 'stmt-item-amt';
+        amt.textContent = fmtWon(se.amount);
+        item.appendChild(info);
+        item.appendChild(amt);
+        lst.appendChild(item);
+      }
+      det.appendChild(lst);
+    } else {
+      var em = document.createElement('p');
+      em.className = 'stmt-empty';
+      em.textContent = d.paid ? ('입금완료 ' + fmtWon(d.received)) : '아직 중간정산 내역이 없어요.';
+      det.appendChild(em);
+    }
+    if (d.internal) {
+      var ib = document.createElement('div');
+      ib.className = 'stmt-internal';
+      var it = d.internal;
+      var ih = document.createElement('div');
+      ih.className = 'stmt-sec-title';
+      var ih1 = document.createElement('span');
+      ih1.textContent = '내 지출·순수익';
+      var ih2 = document.createElement('span');
+      ih2.className = 'stmt-sec-count';
+      ih2.textContent = '동업자 공유용';
+      ih.appendChild(ih1);
+      ih.appendChild(ih2);
+      ib.appendChild(ih);
+      ib.appendChild(stmtRow('직원 인건비', fmtWon(it.labor), 'stmt-sub'));
+      ib.appendChild(stmtRow('식대', fmtWon(it.meal), 'stmt-sub'));
+      ib.appendChild(stmtRow('기타경비', fmtWon(it.etc), 'stmt-sub'));
+      ib.appendChild(stmtRow('총지출', fmtWon(it.expense)));
+      ib.appendChild(stmtRow('예상 순수익', fmtWon(it.net)));
+      if (it.hasSettle) ib.appendChild(stmtRow('실수령 순수익', fmtWon(it.takeNet)));
+      det.appendChild(ib);
+    }
+    var chk = $('stmtIncludeInternal');
+    if (chk) chk.checked = !!stt.includeInternal;
+    if ($('stmtHint')) $('stmtHint').textContent = stt.includeInternal ? '동업자 공유용: 사장님 지출·순수익까지 함께 들어가요.' : '원청·거래처용 기본 모드예요. 공사비·입금·남은 잔금만 들어가요.';
+    var plainEl = $('stmtPlainText');
+    if (plainEl) plainEl.value = buildStatementText(site, d);
+  }
+  function stmtRevealPlainText() {
+    var box = $('stmtPlainBox');
+    if (box) box.open = true;
+    var ta = $('stmtPlainText');
+    if (ta) {
+      try { ta.focus(); if (typeof ta.select === 'function') ta.select(); } catch (e) {}
+    }
+  }
+  function openStatement() {
+    var site = getActiveSite();
+    if (!site) return;
+    if (state.payslip) closePayslip();
+    state.statement = { includeInternal: false };
+    state.statementImage = null;
+    renderStatement();
+    var modal = $('stmtModal');
+    if (modal) modal.hidden = false;
+    if (document.body && document.body.classList) document.body.classList.add('payslip-open');
+    var sheet = $('stmtSheet');
+    if (sheet) focusEl(sheet);
+  }
+  function closeStatement() {
+    state.statement = null;
+    state.statementImage = null;
+    closeStatementImagePreview();
+    var modal = $('stmtModal');
+    if (modal) modal.hidden = true;
+    if (document.body && document.body.classList) document.body.classList.remove('payslip-open');
+  }
+  function statementCurrentText() {
+    var site = getActiveSite();
+    if (!site || !state.statement) return '';
+    return buildStatementText(site, buildStatementData(site, !!state.statement.includeInternal));
+  }
+  function copyStatementText() {
+    var text = statementCurrentText();
+    if (!text) return;
+    payslipCopyText(text,
+      function () { showToast('정산서를 복사했어요! 카톡에 붙여 넣으세요'); },
+      function () { stmtRevealPlainText(); showToast('복사에 실패했어요. 문구를 길게 눌러 복사해 주세요.'); });
+  }
+  // 현장 정산서 이미지 카드 (Canvas 2D · 급여명세서와 같은 따뜻한 영수증 스타일)
+  function drawStatementCardCanvas(site, data) {
+    var W = PAYSLIP_CARD_W;
+    var M = 48;
+    var CARD_X = M, CARD_W = W - M * 2, CARD_Y = M;
+    var IN = 48;
+    var cx = CARD_X + IN, cw = CARD_W - IN * 2;
+    var mc = document.createElement('canvas');
+    var m = mc.getContext('2d');
+    if (!m) return null;
+
+    var name = data.name || '이름 없는 현장';
+    var titleSize = 68;
+    var titleLines = [];
+    while (titleSize >= 40) {
+      m.font = payslipFont(800, titleSize);
+      titleLines = payslipWrapLines(m, name, cw);
+      if (titleLines.length <= 2) break;
+      titleSize -= 4;
+    }
+    if (titleLines.length > 2) {
+      m.font = payslipFont(800, titleSize);
+      titleLines = [titleLines[0], payslipEllipsis(m, titleLines.slice(1).join(' '), cw)];
+    }
+    var tlh = Math.round(titleSize * 1.16);
+
+    var HEAD_PADT = 44, HEAD_PADB = 42;
+    var headerH = HEAD_PADT + 54 + 24 + titleLines.length * tlh + 18 + 50 + HEAD_PADB;
+
+    // 영수증 정보 줄 (값이 길면 줄바꿈)
+    var INFO_ROWS = [];
+    INFO_ROWS.push({ k: '시작일', v: data.startDate ? dateLong(data.startDate) : '-' });
+    INFO_ROWS.push({ k: '평형 · 작업범위', v: data.typeLine });
+    if (data.texOutsource > 0) {
+      INFO_ROWS.push({ k: '원 총공사비', v: fmtWon(data.contractGross), sub: true });
+      INFO_ROWS.push({ k: '− 텍스 외주 차감', v: '−' + fmtWon(data.texOutsource), sub: true });
+    }
+    INFO_ROWS.push({ k: '받은 정산금', v: fmtWon(data.received) });
+    INFO_ROWS.push({ k: '남은 잔금', v: fmtWon(data.remaining), strong: true });
+    INFO_ROWS.push({ k: '진행도', v: data.progressText });
+    var LABEL_W = 250;
+    var VAL_W = cw - 56 - LABEL_W;
+    var infoH = 0;
+    for (var ri = 0; ri < INFO_ROWS.length; ri++) {
+      var row = INFO_ROWS[ri];
+      var fs = row.strong ? 36 : (row.sub ? 28 : 30);
+      m.font = payslipFont(row.strong ? 800 : 700, fs);
+      row.lines = payslipWrapLines(m, row.v, VAL_W);
+      row.lh = row.strong ? 48 : 42;
+      row.fs = fs;
+      row.h = (row.lines.length || 1) * row.lh + (row.sub ? 12 : 24);
+      infoH += row.h;
+    }
+
+    // 중간정산 입금 내역 줄
+    var settles = data.settlements || [];
+    var setRows = [];
+    var setH = 0;
+    for (var si = 0; si < settles.length; si++) {
+      var se = settles[si];
+      var rh = se.memo ? 100 : 84;
+      setRows.push({ se: se, h: rh });
+      setH += rh;
+    }
+    if (!setRows.length) setH = 108;
+
+    // 내 지출·순수익 (토글 ON 일 때만)
+    var INT_ROWS = [];
+    if (data.internal) {
+      var it = data.internal;
+      INT_ROWS.push({ k: '직원 인건비', v: fmtWon(it.labor) });
+      INT_ROWS.push({ k: '식대', v: fmtWon(it.meal) });
+      INT_ROWS.push({ k: '기타경비', v: fmtWon(it.etc) });
+      INT_ROWS.push({ k: '총지출', v: fmtWon(it.expense), strong: true });
+      INT_ROWS.push({ k: '예상 순수익', v: fmtWon(it.net), accent: true });
+      if (it.hasSettle) INT_ROWS.push({ k: '실수령 순수익', v: fmtWon(it.takeNet), accent: true });
+    }
+    var intRowH = 58;
+    var intH = INT_ROWS.length ? (54 + INT_ROWS.length * intRowH + 14) : 0;
+
+    var heroTop = headerH + 30;
+    var heroH = 204;
+    var infoTop = heroTop + heroH + 22;
+    var settleTitleTop = infoTop + infoH + 38;
+    var settleBoxTop = settleTitleTop + 44 + 12;
+    var afterSettle = settleBoxTop + setH;
+    var intTitleTop = afterSettle + 36;
+    var intBoxTop = intTitleTop + 44 + 10;
+    var afterInt = INT_ROWS.length ? (intBoxTop + intH) : afterSettle;
+    var footTop = afterInt + 42;
+    var noteText = '※ 현장 기록 기반 정산서입니다.';
+    m.font = payslipFont(600, 26);
+    var noteLines = payslipWrapLines(m, noteText, cw);
+    var noteLH = 40;
+    var noteH = noteLines.length * noteLH;
+    var dividerY = footTop + noteH + 30;
+    var wmY = dividerY + 48;
+    var cardH = wmY + 22 + 44;
+    var H = CARD_Y + cardH + M;
+
+    var canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.fillStyle = '#F6F3EC';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(74, 46, 8, 0.16)';
+    ctx.shadowBlur = 44;
+    ctx.shadowOffsetY = 16;
+    payslipRoundRect(ctx, CARD_X, CARD_Y, CARD_W, cardH, 44);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.restore();
+    payslipRoundRect(ctx, CARD_X + 1, CARD_Y + 1, CARD_W - 2, cardH - 2, 43);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ECE2D0';
+    ctx.stroke();
+
+    // 헤더 배너
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(CARD_X, CARD_Y + 44);
+    ctx.arcTo(CARD_X, CARD_Y, CARD_X + 44, CARD_Y, 44);
+    ctx.lineTo(CARD_X + CARD_W - 44, CARD_Y);
+    ctx.arcTo(CARD_X + CARD_W, CARD_Y, CARD_X + CARD_W, CARD_Y + 44, 44);
+    ctx.lineTo(CARD_X + CARD_W, CARD_Y + headerH);
+    ctx.lineTo(CARD_X, CARD_Y + headerH);
+    ctx.closePath();
+    ctx.clip();
+    var hg = ctx.createLinearGradient(CARD_X, CARD_Y, CARD_X + CARD_W, CARD_Y + headerH);
+    hg.addColorStop(0, '#2A1C0F');
+    hg.addColorStop(1, '#4B3014');
+    ctx.fillStyle = hg;
+    ctx.fillRect(CARD_X, CARD_Y, CARD_W, headerH);
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.10)';
+    ctx.beginPath();
+    ctx.arc(CARD_X + CARD_W - 70, CARD_Y + 40, 170, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.06)';
+    ctx.beginPath();
+    ctx.arc(CARD_X + CARD_W - 290, CARD_Y + headerH + 10, 120, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+
+    // 배지
+    var by = CARD_Y + HEAD_PADT;
+    ctx.font = payslipFont(800, 28);
+    var badgeText = '도배통 · 현장 정산서';
+    var bw = ctx.measureText(badgeText).width + 48;
+    payslipRoundRect(ctx, cx, by, bw, 54, 27);
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(252, 211, 77, 0.45)';
+    ctx.stroke();
+    ctx.fillStyle = '#FCD34D';
+    ctx.fillText(badgeText, cx + 24, by + 28);
+
+    // 현장명
+    var ty = by + 54 + 24;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = payslipFont(800, titleSize);
+    for (var tl = 0; tl < titleLines.length; tl++) {
+      ctx.fillText(titleLines[tl], cx, ty + tl * tlh + tlh / 2);
+    }
+
+    // 상태 배지 두 개 (정산상태 · 입금상태)
+    var sy = ty + titleLines.length * tlh + 18;
+    function stmtPill(x, text, fill, color, stroke) {
+      ctx.font = payslipFont(800, 28);
+      var w = ctx.measureText(text).width + 46;
+      payslipRoundRect(ctx, x, sy, w, 50, 25);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) {
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = stroke;
+        ctx.stroke();
+      }
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.fillText(text, x + w / 2, sy + 26);
+      ctx.textAlign = 'left';
+      return w;
+    }
+    var w1p = stmtPill(cx, data.statusText, '#FCD34D', '#2A1C0F', '');
+    stmtPill(cx + w1p + 12, data.paidText, 'rgba(255, 246, 230, 0.16)', '#FDE68A', 'rgba(252, 211, 77, 0.45)');
+
+    // 총공사비 히어로
+    var heroY = CARD_Y + heroTop;
+    payslipRoundRect(ctx, cx, heroY, cw, heroH, 32);
+    ctx.fillStyle = '#FDF0D5';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#F2D8A2';
+    ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.font = payslipFont(800, 34);
+    ctx.fillStyle = '#7C4A12';
+    ctx.fillText('총공사비', cx + 40, heroY + 66);
+    var amtText = fmtWon(data.contract);
+    var amtSize = 84;
+    var amtMaxW = cw - 80 - 230;
+    while (amtSize > 44) {
+      ctx.font = payslipFont(800, amtSize);
+      if (ctx.measureText(amtText).width <= amtMaxW) break;
+      amtSize -= 4;
+    }
+    ctx.font = payslipFont(800, amtSize);
+    ctx.fillStyle = '#92400E';
+    ctx.textAlign = 'right';
+    ctx.fillText(payslipEllipsis(ctx, amtText, amtMaxW), cx + cw - 40, heroY + 112);
+    ctx.textAlign = 'left';
+    ctx.save();
+    ctx.setLineDash([10, 10]);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#E8C990';
+    ctx.beginPath();
+    ctx.moveTo(cx + 40, heroY + 162);
+    ctx.lineTo(cx + cw - 40, heroY + 162);
+    ctx.stroke();
+    ctx.restore();
+    ctx.font = payslipFont(700, 28);
+    ctx.fillStyle = '#7C4A12';
+    ctx.fillText(payslipEllipsis(ctx, '받은 정산금 ' + fmtWon(data.received) + '  ·  남은 잔금 ' + fmtWon(data.remaining), cw - 80), cx + 40, heroY + 186);
+
+    // 정보 박스
+    var iy = CARD_Y + infoTop;
+    payslipRoundRect(ctx, cx, iy, cw, infoH, 24);
+    ctx.fillStyle = '#FBF3E3';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#EADCC4';
+    ctx.stroke();
+    var cy = iy;
+    for (var rj = 0; rj < INFO_ROWS.length; rj++) {
+      var rw = INFO_ROWS[rj];
+      var firstMid = cy + rw.h / 2;
+      if (rw.sub || rw.strong) firstMid = cy + (rw.sub ? 24 : 28);
+      else firstMid = cy + 26;
+      ctx.textAlign = 'left';
+      ctx.font = payslipFont(rw.strong ? 800 : 700, rw.sub ? 26 : 28);
+      ctx.fillStyle = rw.sub ? '#8A7458' : '#7C4A12';
+      ctx.fillText(rw.k, cx + 28, firstMid);
+      ctx.textAlign = 'right';
+      ctx.font = payslipFont(rw.strong ? 800 : 700, rw.fs);
+      ctx.fillStyle = rw.strong ? '#92400E' : (rw.sub ? '#8A7458' : '#2B1F12');
+      for (var li = 0; li < rw.lines.length; li++) {
+        ctx.fillText(rw.lines[li], cx + cw - 28, firstMid + li * rw.lh);
+      }
+      ctx.textAlign = 'left';
+      cy += rw.h;
+      if (rj < INFO_ROWS.length - 1) {
+        ctx.save();
+        ctx.setLineDash([10, 10]);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#E7DAC4';
+        ctx.beginPath();
+        ctx.moveTo(cx + 16, cy);
+        ctx.lineTo(cx + cw - 16, cy);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 중간정산 입금 내역
+    var sty = CARD_Y + settleTitleTop;
+    ctx.textAlign = 'left';
+    ctx.font = payslipFont(800, 34);
+    ctx.fillStyle = '#2B1F12';
+    ctx.fillText('중간정산 입금 내역', cx + 4, sty + 22);
+    ctx.font = payslipFont(700, 28);
+    ctx.fillStyle = '#8A7458';
+    ctx.textAlign = 'right';
+    ctx.fillText(settles.length ? (settles.length + '건 · 받은 정산금 ' + fmtWon(data.received)) : (data.paid ? '입금완료' : '내역 없음'), cx + cw - 4, sty + 22);
+    ctx.textAlign = 'left';
+
+    var sby = CARD_Y + settleBoxTop;
+    if (setRows.length) {
+      ctx.save();
+      payslipRoundRect(ctx, cx, sby, cw, setH, 20);
+      ctx.clip();
+      ctx.fillStyle = '#FBF3E3';
+      ctx.fillRect(cx, sby, cw, setH);
+      for (var sz = 1; sz < setRows.length; sz += 2) {
+        ctx.fillStyle = '#FAF7F1';
+        var zy = sby;
+        for (var zk = 0; zk < sz; zk++) zy += setRows[zk].h;
+        ctx.fillRect(cx, zy, cw, setRows[sz].h);
+      }
+      ctx.restore();
+      var ry2 = sby;
+      for (var sk = 0; sk < setRows.length; sk++) {
+        var sr = setRows[sk];
+        var se = sr.se;
+        var l1y = ry2 + (se.memo ? 32 : 34);
+        ctx.font = payslipFont(800, 32);
+        ctx.fillStyle = '#2B1F12';
+        ctx.fillText(se.date ? fmtShortDate(se.date) : '날짜 없음', cx + 28, l1y);
+        ctx.textAlign = 'right';
+        ctx.font = payslipFont(800, 34);
+        ctx.fillStyle = '#2B1F12';
+        ctx.fillText(fmtWon(se.amount), cx + cw - 28, l1y);
+        ctx.textAlign = 'left';
+        var desc2 = (se.label || '중간정산') + (se.memo ? ' · ' + se.memo : '');
+        ctx.font = payslipFont(600, 26);
+        ctx.fillStyle = '#8A7458';
+        ctx.fillText(payslipEllipsis(ctx, desc2, cw - 56), cx + 28, ry2 + (se.memo ? 74 : 68));
+        if (sk < setRows.length - 1) {
+          ctx.save();
+          ctx.setLineDash([10, 10]);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#E7DAC4';
+          ctx.beginPath();
+          ctx.moveTo(cx + 16, ry2 + sr.h);
+          ctx.lineTo(cx + cw - 16, ry2 + sr.h);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ry2 += sr.h;
+      }
+      payslipRoundRect(ctx, cx + 1, sby + 1, cw - 2, setH - 2, 19);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#EADCC4';
+      ctx.stroke();
+    } else {
+      payslipRoundRect(ctx, cx, sby, cw, setH, 20);
+      ctx.fillStyle = '#FBF3E3';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#EADCC4';
+      ctx.stroke();
+      ctx.font = payslipFont(600, 32);
+      ctx.fillStyle = '#8A7458';
+      ctx.textAlign = 'center';
+      ctx.fillText(data.paid ? ('입금완료 ' + fmtWon(data.received)) : '아직 중간정산 내역이 없어요.', cx + cw / 2, sby + setH / 2);
+      ctx.textAlign = 'left';
+    }
+
+    // 내 지출·순수익 (토글 ON)
+    if (INT_ROWS.length) {
+      var ity = CARD_Y + intTitleTop;
+      ctx.font = payslipFont(800, 34);
+      ctx.fillStyle = '#2B1F12';
+      ctx.textAlign = 'left';
+      ctx.fillText('내 지출·순수익', cx + 4, ity + 22);
+      ctx.font = payslipFont(700, 28);
+      ctx.fillStyle = '#8A7458';
+      ctx.textAlign = 'right';
+      ctx.fillText('동업자 공유용', cx + cw - 4, ity + 22);
+      ctx.textAlign = 'left';
+      var iby = CARD_Y + intBoxTop;
+      payslipRoundRect(ctx, cx, iby, cw, intH, 22);
+      ctx.fillStyle = '#FBF3E3';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#EADCC4';
+      ctx.stroke();
+      for (var ir = 0; ir < INT_ROWS.length; ir++) {
+        var irw = INT_ROWS[ir];
+        var iym = iby + 30 + ir * intRowH + intRowH / 2;
+        ctx.font = payslipFont(irw.strong ? 800 : 700, 30);
+        ctx.fillStyle = '#7C4A12';
+        ctx.textAlign = 'left';
+        ctx.fillText(irw.k, cx + 30, iym);
+        ctx.font = payslipFont(800, 32);
+        ctx.fillStyle = irw.accent ? '#92400E' : '#2B1F12';
+        ctx.textAlign = 'right';
+        ctx.fillText(String(irw.v), cx + cw - 30, iym);
+        ctx.textAlign = 'left';
+        if (ir < INT_ROWS.length - 1) {
+          ctx.save();
+          ctx.setLineDash([10, 10]);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#E7DAC4';
+          ctx.beginPath();
+          ctx.moveTo(cx + 20, iby + 30 + (ir + 1) * intRowH);
+          ctx.lineTo(cx + cw - 20, iby + 30 + (ir + 1) * intRowH);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    // 하단 참고 문구 + 구분선 + 워터마크
+    var fy = CARD_Y + footTop;
+    ctx.font = payslipFont(600, 26);
+    ctx.fillStyle = '#8A7458';
+    ctx.textAlign = 'left';
+    for (var nl = 0; nl < noteLines.length; nl++) {
+      ctx.fillText(noteLines[nl], cx + 4, fy + nl * noteLH + noteLH / 2);
+    }
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#EADCC4';
+    ctx.beginPath();
+    ctx.moveTo(cx, CARD_Y + dividerY);
+    ctx.lineTo(cx + cw, CARD_Y + dividerY);
+    ctx.stroke();
+    ctx.restore();
+    var wmYAbs = CARD_Y + wmY;
+    var wm1 = '도배통', wm2 = ' · 도배 현장 정산';
+    ctx.font = payslipFont(800, 36);
+    var ww1 = ctx.measureText(wm1).width;
+    ctx.font = payslipFont(700, 28);
+    var ww2 = ctx.measureText(wm2).width;
+    var wx = cx + (cw - (ww1 + ww2)) / 2;
+    ctx.textAlign = 'left';
+    ctx.font = payslipFont(800, 36);
+    ctx.fillStyle = '#B45309';
+    ctx.fillText(wm1, wx, wmYAbs);
+    ctx.font = payslipFont(700, 28);
+    ctx.fillStyle = '#8A7458';
+    ctx.fillText(wm2, wx + ww1, wmYAbs + 2);
+    ctx.textAlign = 'left';
+    return canvas;
+  }
+  function buildStatementImage() {
+    var site = getActiveSite();
+    if (!site || !state.statement) return null;
+    var d = buildStatementData(site, !!state.statement.includeInternal);
+    var canvas = drawStatementCardCanvas(site, d);
+    if (!canvas) return null;
+    var dataUrl = '';
+    try { dataUrl = canvas.toDataURL('image/png'); } catch (e) { dataUrl = ''; }
+    if (!dataUrl || dataUrl.indexOf('data:image/png') !== 0) return null;
+    var blob = payslipDataUrlToBlob(dataUrl);
+    var base = payslipSafeFileName(d.name);
+    var filename = (state.statement.includeInternal ? '도배통_정산서_동업자용_' : '도배통_정산서_') + base + '.png';
+    var file = null;
+    if (blob) {
+      try { file = new File([blob], filename, { type: 'image/png' }); } catch (e) { file = null; }
+    }
+    return {
+      dataUrl: dataUrl, blob: blob, file: file, filename: filename,
+      width: canvas.width, height: canvas.height,
+      title: d.name + ' 현장 정산서',
+      alt: d.name + ' 현장 정산서 이미지 카드'
+    };
+  }
+  function openStatementImagePreview(img) {
+    var modal = $('stmtImgModal');
+    if (!modal || !img) return;
+    var site = getActiveSite();
+    if ($('stmtImgSite')) $('stmtImgSite').textContent = site ? displayName(site) : '';
+    if ($('stmtImgTitle')) $('stmtImgTitle').textContent = '현장 정산서 이미지 카드';
+    var pv = $('stmtImgPreview');
+    if (pv) {
+      pv.src = img.dataUrl;
+      pv.alt = img.alt || '현장 정산서 이미지 카드';
+    }
+    modal.hidden = false;
+    var frame = $('stmtImgFrame');
+    if (frame) { try { frame.scrollTop = 0; } catch (e) {} }
+    var sheet = $('stmtImgSheet');
+    if (sheet) focusEl(sheet);
+  }
+  function closeStatementImagePreview() {
+    var modal = $('stmtImgModal');
+    if (modal) modal.hidden = true;
+  }
+  function statementImageFallback(img) {
+    var ok = img && img.file ? downloadPayslipCardFile(img.file) : false;
+    openStatementImagePreview(img);
+    if (ok) showToast('정산서 이미지 카드를 저장했어요! 안 되면 이미지를 길게 눌러 저장하세요.');
+    else showToast('정산서 이미지 카드를 만들었어요. 이미지를 길게 눌러 저장해 주세요.');
+  }
+  function onStatementShareClick() {
+    var text = statementCurrentText();
+    if (!text) { showToast('보낼 정산서가 없어요.'); return; }
+    var img = null;
+    try { img = buildStatementImage(); } catch (e) { img = null; }
+    if (!img || !img.dataUrl) { showToast('이미지 카드를 만들지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
+    state.statementImage = img;
+    if (canSharePayslipFile(img.file)) {
+      try {
+        var p = navigator.share({ files: [img.file], title: img.title });
+        if (p && typeof p.then === 'function') {
+          p.then(function () { showToast('정산서 이미지를 공유했어요'); }, function (err) {
+            if (err && err.name === 'AbortError') return;
+            statementImageFallback(img);
+          });
+          return;
+        }
+      } catch (e) {}
+    }
+    statementImageFallback(img);
+  }
+  function saveStatementImageClick() {
+    var img = state.statementImage;
+    if (!img || !img.dataUrl) { showToast('저장할 이미지가 없어요. 이미지 카드를 다시 만들어 주세요.'); return; }
+    if (img.file && downloadPayslipCardFile(img.file)) showToast('정산서 이미지 파일(PNG)을 저장했어요. 안 되면 이미지를 길게 눌러 저장하세요.');
+    else showToast('저장이 막혀 있어요. 이미지를 길게 눌러 저장해 주세요.');
+  }
+
+  // ---- 2.2.36: 월별 작업 캘린더 보기 (읽기 전용 집계 — 저장값 구조·자동 쓰기 0) ----
+  function calDisplayMonth() {
+    if (state.scope === 'all') {
+      var n = new Date();
+      return { y: n.getFullYear(), m: n.getMonth() };
+    }
+    return { y: state.viewYear, m: state.viewMonth };
+  }
+  function siteDayGongsu(site, date) {
+    var rec = site && site.daily ? site.daily[date] : null;
+    if (!rec || !rec.att) return 0;
+    var g = 0;
+    for (var sid in rec.att) {
+      if (!ownProp(rec.att, sid)) continue;
+      var v = Number(rec.att[sid]) || 0;
+      if (v > 0) g = round2(g + v);
+    }
+    return g;
+  }
+  function siteDayHasRecord(site, date) {
+    var rec = site && site.daily ? site.daily[date] : null;
+    if (!rec) return false;
+    if (siteDayGongsu(site, date) > 0) return true;
+    if ((Number(rec.meal) || 0) > 0) return true;
+    if (rec.etc && rec.etc.length) return true;
+    return hasAnyWork(rec);
+  }
+  function dayDetailOf(site, date) {
+    var rec = site && site.daily ? site.daily[date] : null;
+    var ds = dayStats(site, date);
+    var members = [];
+    var gongsu = 0;
+    if (rec && rec.att) {
+      for (var i = 0; i < site.staff.length; i++) {
+        var st = site.staff[i];
+        var g = Number(rec.att[st.id]) || 0;
+        if (g > 0) { members.push({ name: st.name || '이름 없는 직원', gongsu: round2(g) }); gongsu = round2(gongsu + g); }
+      }
+    }
+    var etcItems = [];
+    if (rec && rec.etc) {
+      for (var j = 0; j < rec.etc.length; j++) {
+        var e = rec.etc[j];
+        if (e && ((Number(e.amount) || 0) > 0 || e.label)) etcItems.push({ label: e.label || '기타', amount: Math.round(Number(e.amount) || 0) });
+      }
+    }
+    return {
+      members: members, staffCount: members.length, gongsu: gongsu,
+      labor: ds.labor, meal: ds.meal, etc: ds.etc,
+      totalExpense: ds.labor + ds.meal + ds.etc,
+      etcItems: etcItems,
+      work: hasAnyWork(rec),
+      workAmount: dayWorkAmount(site, date),
+      hasRecord: siteDayHasRecord(site, date)
+    };
+  }
+  function buildCalendarMonth(y, m) {
+    var prefix = y + '-' + pad2(m + 1);
+    var days = {};
+    var workDays = 0, gongsu = 0, siteSet = {};
+    for (var id in state.sites) {
+      if (!ownProp(state.sites, id)) continue;
+      var site = state.sites[id];
+      if (!site || !site.daily) continue;
+      for (var d in site.daily) {
+        if (!ownProp(site.daily, d)) continue;
+        if (!isValidDate(d) || d.slice(0, 7) !== prefix) continue;
+        if (!siteDayHasRecord(site, d)) continue;
+        if (!days[d]) days[d] = { date: d, sites: [], gongsu: 0, staffCount: 0, work: false };
+        var det = dayDetailOf(site, d);
+        days[d].sites.push({ site: site, det: det });
+        days[d].gongsu = round2(days[d].gongsu + det.gongsu);
+        days[d].staffCount += det.staffCount;
+        if (det.work) days[d].work = true;
+        siteSet[id] = true;
+      }
+    }
+    var dates = [];
+    for (var k in days) if (ownProp(days, k)) dates.push(k);
+    for (var ii = 0; ii < dates.length; ii++) {
+      workDays += 1;
+      gongsu = round2(gongsu + days[dates[ii]].gongsu);
+      days[dates[ii]].sites.sort(function (a, b) {
+        var na = displayName(a.site), nb = displayName(b.site);
+        if (na !== nb) return na < nb ? -1 : (na > nb ? 1 : 0);
+        return a.site.id < b.site.id ? -1 : (a.site.id > b.site.id ? 1 : 0);
+      });
+    }
+    var siteCount = 0;
+    for (var s in siteSet) if (ownProp(siteSet, s)) siteCount++;
+    return { y: y, m: m, prefix: prefix, days: days, workDays: workDays, gongsu: round2(gongsu), siteCount: siteCount };
+  }
+  function renderCalendar() {
+    var grid = $('calGrid');
+    if (!grid) return;
+    var scopeAll = state.scope === 'all';
+    var dm = calDisplayMonth();
+    var y = dm.y, m = dm.m;
+    var cal = buildCalendarMonth(y, m);
+    if (state.calDate && state.calDate.slice(0, 7) !== cal.prefix) state.calDate = '';
+    var nowD = new Date();
+    var isThisMonth = (y === nowD.getFullYear() && m === nowD.getMonth());
+    var sum = $('calSummary');
+    if (sum) sum.textContent = (isThisMonth ? '이번 달' : (m + 1) + '월') + ' 근무 ' + cal.workDays + '일 · 누적 ' + fmtGongsu(cal.gongsu) + '공 · 현장 ' + cal.siteCount + '곳';
+    var note = $('calNote');
+    if (note) note.hidden = !scopeAll;
+
+    var today = todayStr();
+    var firstWd = new Date(y, m, 1).getDay();
+    var daysInMonth = new Date(y, m + 1, 0).getDate();
+    grid.textContent = '';
+    for (var b = 0; b < firstWd; b++) {
+      var blank = document.createElement('span');
+      blank.className = 'cal-cell blank';
+      blank.setAttribute('aria-hidden', 'true');
+      grid.appendChild(blank);
+    }
+    for (var dn = 1; dn <= daysInMonth; dn++) {
+      (function (dn) {
+        var date = ymd(y, m, dn);
+        var info = cal.days[date];
+        var cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'cal-cell' + (info ? ' has-rec' : ' no-rec') + (date === today ? ' is-today' : '') + (state.calDate === date ? ' is-sel' : '');
+        cell.setAttribute('data-date', date);
+        cell.setAttribute('aria-label', (m + 1) + '월 ' + dn + '일' + (info ? (' · ' + (info.gongsu > 0 ? fmtGongsu(info.gongsu) + '공' : '기록 있음')) : ' · 기록 없음'));
+        cell.setAttribute('aria-pressed', state.calDate === date ? 'true' : 'false');
+        var num = document.createElement('span');
+        num.className = 'cal-day';
+        num.textContent = String(dn);
+        cell.appendChild(num);
+        var dot = document.createElement('span');
+        dot.className = 'cal-dot';
+        cell.appendChild(dot);
+        if (info) {
+          var gg = document.createElement('span');
+          gg.className = 'cal-gong';
+          gg.textContent = info.gongsu > 0 ? (fmtGongsu(info.gongsu) + '공') : '기록';
+          cell.appendChild(gg);
+        }
+        grid.appendChild(cell);
+      })(dn);
+    }
+    renderCalendarDetail(cal);
+  }
+  function renderCalendarDetail(cal) {
+    var box = $('calDetail');
+    if (!box) return;
+    box.textContent = '';
+    if (!state.calDate) { box.hidden = true; return; }
+    box.hidden = false;
+    var info = cal.days[state.calDate];
+    var head = document.createElement('div');
+    head.className = 'cal-detail-head';
+    var dt = document.createElement('span');
+    dt.className = 'cal-detail-date';
+    dt.textContent = dateLong(state.calDate);
+    var sm = document.createElement('span');
+    sm.className = 'cal-detail-sum';
+    head.appendChild(dt);
+    head.appendChild(sm);
+    box.appendChild(head);
+    if (!info) {
+      sm.textContent = '기록 없음';
+      var em = document.createElement('p');
+      em.className = 'cal-detail-empty';
+      em.textContent = '이 날은 출근·작업·지출 기록이 없어요.';
+      box.appendChild(em);
+      return;
+    }
+    var totalExpense = 0, totalGong = 0, totalStaff = 0;
+    for (var i = 0; i < info.sites.length; i++) {
+      var d0 = info.sites[i].det;
+      totalExpense += d0.totalExpense;
+      totalGong = round2(totalGong + d0.gongsu);
+      totalStaff += d0.staffCount;
+    }
+    sm.textContent = '출근 ' + totalStaff + '명 · ' + fmtGongsu(totalGong) + '공 · 지출 ' + fmtWon(totalExpense) + ' · ' + info.sites.length + '곳';
+    for (var j = 0; j < info.sites.length; j++) {
+      var ent = info.sites[j];
+      var site = ent.site;
+      var det = ent.det;
+      var card = document.createElement('div');
+      card.className = 'cal-site';
+      card.setAttribute('data-site-id', site.id);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cal-site-btn';
+      btn.setAttribute('data-site-id', site.id);
+      btn.setAttribute('data-date', state.calDate);
+      btn.setAttribute('aria-label', displayName(site) + ' 매일 탭 ' + fmtShortDate(state.calDate) + ' 날짜로 이동');
+      var nm = document.createElement('span');
+      nm.className = 'cal-site-name';
+      nm.textContent = displayName(site);
+      var go = document.createElement('span');
+      go.className = 'cal-site-go';
+      go.textContent = '매일 탭으로 →';
+      btn.appendChild(nm);
+      btn.appendChild(go);
+      card.appendChild(btn);
+
+      var meta = document.createElement('div');
+      meta.className = 'cal-site-meta';
+      var m1 = document.createElement('span');
+      if (det.staffCount > 0) m1.textContent = '출근 ' + det.staffCount + '명 · ' + fmtGongsu(det.gongsu) + '공';
+      else m1.textContent = '출근 없음';
+      var m2 = document.createElement('span');
+      m2.textContent = '지출 ' + fmtWon(det.totalExpense);
+      meta.appendChild(m1);
+      meta.appendChild(m2);
+      if (det.workAmount > 0) {
+        var m3 = document.createElement('span');
+        m3.textContent = '오늘 기성 ' + fmtWon(det.workAmount);
+        meta.appendChild(m3);
+      }
+      card.appendChild(meta);
+
+      if (det.totalExpense > 0) {
+        var brk = document.createElement('div');
+        brk.className = 'cal-site-who';
+        brk.textContent = '인건비 ' + fmtWon(det.labor) + ' · 식대 ' + fmtWon(det.meal) + ' · 기타 ' + fmtWon(det.etc);
+        card.appendChild(brk);
+      }
+      if (det.members.length) {
+        var who = document.createElement('div');
+        who.className = 'cal-site-who';
+        var names = [];
+        for (var k = 0; k < det.members.length; k++) names.push(det.members[k].name + ' ' + fmtGongsu(det.members[k].gongsu) + '공');
+        who.textContent = '출근: ' + names.join(' · ');
+        card.appendChild(who);
+      }
+      var memos = [];
+      if (det.etcItems.length) {
+        var eparts = [];
+        for (var e2 = 0; e2 < det.etcItems.length; e2++) eparts.push(det.etcItems[e2].label + ' ' + fmtWon(det.etcItems[e2].amount));
+        memos.push('기타: ' + eparts.join(', '));
+      }
+      if (site.memo && String(site.memo).trim()) memos.push('현장 메모: ' + String(site.memo).trim());
+      if (memos.length) {
+        var mmemo = document.createElement('div');
+        mmemo.className = 'cal-site-memo';
+        mmemo.textContent = memos.join(' · ');
+        card.appendChild(mmemo);
+      }
+      box.appendChild(card);
+    }
+  }
+  function renderCalendarView() {
+    var cal = state.view === 'calendar';
+    var calEl = $('calendarView');
+    if (calEl) calEl.hidden = !cal;
+    var chips = $('filterChips');
+    if (chips) chips.hidden = cal;
+    var listEl = $('siteList');
+    if (listEl) listEl.hidden = cal;
+    if (cal) {
+      var emptyEl = $('listEmpty');
+      if (emptyEl) emptyEl.hidden = true;
+      renderCalendar();
+    }
+    var bl = $('btnViewList');
+    var bc = $('btnViewCal');
+    if (bl) bl.setAttribute('aria-pressed', cal ? 'false' : 'true');
+    if (bc) bc.setAttribute('aria-pressed', cal ? 'true' : 'false');
+    var toggle = $('viewToggle');
+    if (toggle) toggle.hidden = shouldShowFirstRun();
+  }
+  function jumpToSiteDay(siteId, date) {
+    var s = state.sites[siteId];
+    if (!s) return;
+    openSite(siteId);
+    if (isValidDate(date)) setDay(date);
+    try { if ($('panel') && !isWide()) $('panel').scrollTop = 0; } catch (e) {}
   }
 
   // ---- daily record ----
@@ -7755,6 +9663,7 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
       if ((Number(att[site.staff[ai].id]) || 0) > 0) attPresent += 1;
     }
     if ($('attCount')) $('attCount').textContent = hasStaff ? (attPresent ? attPresent + '명 출근' : '출근 0명') : '';
+    updatePrevAttUI(site);
     if (!hasStaff) return;
     for (var i = 0; i < site.staff.length; i++) {
       (function (st) {
@@ -7990,6 +9899,7 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     if (!isValidDate(d)) d = todayStr();
     state.day = d;
     state.dayWageEditSid = null;
+    state.attCopyPending = null;
     $('dayDate').value = d;
     updateDayMeta();
     var rec = site.daily[d];
@@ -8006,6 +9916,7 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
 
   function renderDay(site) {
     state.dayWageEditSid = null;
+    state.attCopyPending = null;
     $('dayDate').value = state.day;
     updateDayMeta();
     var rec = site.daily[state.day];
@@ -8049,6 +9960,9 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     }
     if (idx === -1) return;
     var removed = site.staff.splice(idx, 1)[0];
+    if (Array.isArray(site.staffAdvances)) {
+      site.staffAdvances = site.staffAdvances.filter(function (a) { return a && a.staffId !== sid; });
+    }
     for (var d in site.daily) {
       if (!Object.prototype.hasOwnProperty.call(site.daily, d)) continue;
       var rec = site.daily[d];
@@ -8726,11 +10640,14 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
 
   function closePanel() {
     if (state.payslip) closePayslip();
+    if (state.statement) closeStatement();
     state.activeSiteId = null;
     state.newSite = null;
     state.pendingStaffDelete = null;
     state.staffWageEdit = null;
     state.dayWageEditSid = null;
+    state.staffAdvEditSid = null;
+    state.attCopyPending = null;
     var panel = $('panel');
     panel.classList.remove('has-site');
     panel.classList.remove('open');
@@ -8771,6 +10688,8 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     var s = state.sites[id];
     if (!s) return;
     if (state.payslip) closePayslip();
+    if (state.statement) closeStatement();
+    state.attCopyPending = null;
     state.activeSiteId = id;
     state.newSite = null;
     state.pendingStaffDelete = null;
@@ -9182,6 +11101,65 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     renderList();
   });
 
+  // ---- 2.2.36: 새 기능 이벤트 (직전 출근 · 가불 · 정산서 · 캘린더) ----
+  if ($('btnCopyPrevAtt')) $('btnCopyPrevAtt').addEventListener('click', onCopyPrevAttClick);
+  if ($('btnAttCopyCancel')) $('btnAttCopyCancel').addEventListener('click', cancelPrevAttCopy);
+  if ($('btnAttCopyYes')) $('btnAttCopyYes').addEventListener('click', function () { applyPrevAttCopy(); });
+  if ($('viewToggle')) {
+    $('viewToggle').addEventListener('click', function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest('.view-toggle-btn') : null;
+      if (!btn) return;
+      var v = btn.getAttribute('data-view');
+      if (v !== 'list' && v !== 'calendar') return;
+      if (state.view === v) return;
+      state.view = v;
+      renderAll();
+    });
+  }
+  if ($('calGrid')) {
+    $('calGrid').addEventListener('click', function (ev) {
+      var cell = ev.target && ev.target.closest ? ev.target.closest('.cal-cell[data-date]') : null;
+      if (!cell) return;
+      var d = cell.getAttribute('data-date');
+      if (!isValidDate(d)) return;
+      state.calDate = d;
+      renderCalendar();
+    });
+  }
+  if ($('calDetail')) {
+    $('calDetail').addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('.cal-site-btn') : null;
+      if (!b) return;
+      var sid = b.getAttribute('data-site-id');
+      var d = b.getAttribute('data-date');
+      if (sid) jumpToSiteDay(sid, d);
+    });
+  }
+  if ($('btnCalMonthOnly')) {
+    $('btnCalMonthOnly').addEventListener('click', function () {
+      var n = new Date();
+      state.scope = 'month';
+      state.viewYear = n.getFullYear();
+      state.viewMonth = n.getMonth();
+      renderAll();
+    });
+  }
+  if ($('btnStatement')) $('btnStatement').addEventListener('click', openStatement);
+  if ($('btnStmtClose')) $('btnStmtClose').addEventListener('click', closeStatement);
+  if ($('stmtModal')) $('stmtModal').addEventListener('click', function (ev) { if (ev && ev.target === $('stmtModal')) closeStatement(); });
+  if ($('stmtIncludeInternal')) $('stmtIncludeInternal').addEventListener('change', function () {
+    if (!state.statement) return;
+    state.statement.includeInternal = !!$('stmtIncludeInternal').checked;
+    state.statementImage = null;
+    closeStatementImagePreview();
+    renderStatement();
+  });
+  if ($('btnStmtCopy')) $('btnStmtCopy').addEventListener('click', copyStatementText);
+  if ($('btnStmtShare')) $('btnStmtShare').addEventListener('click', onStatementShareClick);
+  if ($('stmtImgModal')) $('stmtImgModal').addEventListener('click', function (ev) { if (ev && ev.target === $('stmtImgModal')) closeStatementImagePreview(); });
+  if ($('btnStmtImgClose')) $('btnStmtImgClose').addEventListener('click', closeStatementImagePreview);
+  if ($('btnStmtImgSave')) $('btnStmtImgSave').addEventListener('click', saveStatementImageClick);
+
   $('btnAddSite').addEventListener('click', function () { openNewSite(); });
   if ($('btnFirstRunAdd')) $('btnFirstRunAdd').addEventListener('click', function () { openNewSite(); });
   if ($('btnFirstRunSample')) $('btnFirstRunSample').addEventListener('click', function () { enterSamplePreview(); });
@@ -9218,9 +11196,14 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
   $('scrim').addEventListener('click', function () { closePanel(); });
   document.addEventListener('keydown', function (ev) {
     if (!ev || ev.key !== 'Escape') return;
+    var stmtImgModal = $('stmtImgModal');
+    if (stmtImgModal && !stmtImgModal.hidden) { closeStatementImagePreview(); return; }
+    var stmtModal = $('stmtModal');
+    if (stmtModal && !stmtModal.hidden) { closeStatement(); return; }
     var imgModal = $('payslipImgModal');
     if (imgModal && !imgModal.hidden) { closePayslipImagePreview(); return; }
     if (state.payslip) { closePayslip(); return; }
+    if (!$('attCopyConfirm') || $('attCopyConfirm').hidden) { if (state.attCopyPending) { cancelPrevAttCopy(); return; } }
     if (state.activeSiteId || state.newSite) closePanel();
   });
 
@@ -9404,6 +11387,26 @@ body.dobae-sample-active .wrap { padding-top: calc(var(--dobae-sample-banner-h, 
     if (!t || !t.closest) return;
     var site = getActiveSite();
     if (!site) return;
+    var advToggle = t.closest('.staff-adv-btn');
+    if (advToggle) {
+      var asid = advToggle.getAttribute('data-sid');
+      if (!findStaff(site, asid)) return;
+      if (state.staffAdvEditSid === asid) state.staffAdvEditSid = null;
+      else { state.staffAdvEditSid = asid; state.staffAdvDate = isValidDate(state.day) ? state.day : todayStr(); state.staffAdvAmount = 0; state.staffAdvMemo = ''; }
+      clearMsg('staffMsg');
+      renderStaffList(site);
+      return;
+    }
+    var advAddBtn = t.closest('.adv-add');
+    if (advAddBtn) {
+      onAddAdvance(site, advAddBtn.getAttribute('data-sid'));
+      return;
+    }
+    var advDelBtn = t.closest('.adv-del');
+    if (advDelBtn) {
+      onDeleteAdvance(site, advDelBtn.getAttribute('data-aid'));
+      return;
+    }
     var psBtn = t.closest('.staff-payslip-btn');
     if (psBtn) {
       var psSid = psBtn.getAttribute('data-sid');
