@@ -3112,7 +3112,7 @@ body.dobae-sample-active { --sheet-banner-h: var(--dobae-sample-banner-h, 48px);
   background: var(--card);
   box-shadow: 0 10px 12px -14px rgb(15 23 42 / .30);
 }
-.tabs { top: var(--panel-head-h, 62px); }
+.tabs { top: calc(var(--panel-head-h, 62px) - var(--pad, 16px)); }
 @media (min-width: 880px) {
   .panel { max-height: calc(100vh - 40px); }
   .panel-head { position: static; margin: 0 0 12px; padding: 0; box-shadow: none; }
