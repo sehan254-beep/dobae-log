@@ -42,12 +42,20 @@
   var PAY_COPY_TOAST = '복사됐어요! 결제창에 붙여넣어 주세요';
   var PAY_CTA_COPY_TOAST = '가입 이메일이 복사됐어요! 결제창에 붙여넣어 주세요';
   var PAY_COPY_FAIL_TOAST = '복사가 안 됐어요. 이메일을 길게 눌러 직접 복사해 주세요';
-  var PAY_EMAIL_MISSING_K = '카카오 로그인 — 가입 이메일이 없어요';
-  var PAY_EMAIL_MISSING_TEXT = '결제창에 받으실 이메일을 적어 주세요';
-  var PAY_EMAIL_MISSING_SUB_PRE = '결제 후 ';
-  var PAY_EMAIL_MISSING_SUB_POST = '으로 가입 이름(닉네임)과 결제 이메일을 보내 주시면 바로 연장해 드려요.';
+  // 이메일이 없는 카카오 가입자 — 결제 이메일 입력칸 + 원클릭 연결 요청(submit_feedback RPC, DB 변경 없음)
+  var PAY_EMAIL_INPUT_LABEL = '결제하실 이메일 주소';
+  var PAY_EMAIL_INPUT_PLACEHOLDER = '예: hong@naver.com';
+  var PAY_EMAIL_INPUT_HELP = '결제창에 적으실 이메일을 넣어 주시면 자동 복사되고, 관리자 확인함에 바로 전달돼요.';
+  var PAY_EMAIL_INPUT_ERR = '이메일 주소를 정확히 입력해 주세요';
+  var PAY_EMAIL_SENT_TOAST = '이메일 복사 + 연결 요청 완료! 그로블 결제창에서 같은 이메일을 붙여넣어 주세요.';
+  var PAY_EMAIL_RATE_TOAST = '이미 연결 요청됐어요! 그로블 결제창에서 같은 이메일을 붙여넣어 주세요.';
+  var PAY_EMAIL_FAIL_TOAST = '이메일은 복사됐어요! 연결 요청은 전달되지 않았어요. 결제 후 메일로 직접 문의해 주세요.';
+  var PAY_EMAIL_SENT_COPY_FAIL_TOAST = '연결 요청 완료! 이메일은 직접 복사해서 결제창에 붙여넣어 주세요.';
+  var PAY_EMAIL_RATE_COPY_FAIL_TOAST = '이미 연결 요청됐어요! 같은 이메일을 결제창에 적어 주세요.';
+  var PAY_EMAIL_FAIL_COPY_FAIL_TOAST = '연결 요청을 보내지 못했어요. 결제 후 메일로 직접 문의해 주세요.';
+  var PAY_EMAIL_REQUEST_TAG = '[결제 이메일 연결] ';
+  var PAY_EMAIL_MAIL_LINK = '메일로 직접 문의';
   var PAY_MISSING_MAIL_SUBJECT = '도배통 이용권 연장 요청 (가입 이름·결제 이메일)';
-  var PAY_MISSING_TOAST = '결제창에서 받으실 이메일을 적어 주세요';
   var PAY_TRANSFER_EMAIL = 'sehan254@naver.com';
   var PAY_TRANSFER_SUBJECT = '도배통 이용권 계좌이체 문의';
   // 3단 요금 요약(읽기 전용 비교). 확정 가격표 — 3개월 9,900원 · 6개월 18,000원 · 1년 30,000원(3개월권 기준 9,600원 절약 · 24% 할인)
@@ -570,6 +578,9 @@
   var payToastTimer = null;
   var payCopyTimer = null;
   var paySelectedTier = '12';   // 요금 줄 시각적 선택 표시(기본: 추천 1년)
+  var payEmailDraft = '';       // 이메일 없는 가입자가 결제 모달에서 입력한 이메일(세션 중 재오픈 시 마지막 값 유지)
+  var payEmailSentFor = '';     // sentEmail 체크 — 같은 이메일로 연결 요청을 이미 전달한 경우 중복 전송 방지
+  var payEmailSendingFor = '';  // 요청이 아직 끝나지 않은 이메일(연타 방지)
 
   // ------------------------------------------------------------ 3. DOM 헬퍼
   function $(id) { return doc.getElementById(id); }
@@ -963,10 +974,22 @@
       '.pay-copy:active { transform: scale(.97); }',
       '.pay-copy.is-done { background: #0E8A5F; }',
       '.pay-copy:focus-visible { outline: 3px solid var(--key); outline-offset: 2px; }',
-      '.pay-email-missing { margin: 4px 0 0; font-size: 14.5px; font-weight: 800; color: var(--amber); line-height: 1.4; word-break: keep-all; }',
-      '.pay-email-missing-sub { margin: 5px 0 0; font-size: 14px; font-weight: 700; color: var(--text); line-height: 1.45; word-break: keep-all; }',
-      '.pay-email-missing-sub a { color: var(--key-strong); font-weight: 800; text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }',
-      '@media (prefers-color-scheme: dark) { .pay-email-missing-sub a { color: #8AB4FF; } }',
+      '.pay-email-label { display: block; font-size: 14px; font-weight: 800; color: var(--text); line-height: 1.35; }',
+      '.pay-email-input { display: block; width: 100%; box-sizing: border-box; min-height: 48px; margin-top: 6px; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--card); color: var(--text); font-family: inherit; font-size: 17px; font-weight: 700; line-height: 1.3; box-shadow: inset 0 0 0 1.5px rgb(180 83 9 / .45); }',
+      '.pay-email-input::placeholder { color: #64748B; font-weight: 600; opacity: 1; }',
+      '.pay-email-input:focus { outline: 3px solid var(--key); outline-offset: 1px; }',
+      '.pay-email-box.is-invalid .pay-email-input { box-shadow: inset 0 0 0 2px #B42318; }',
+      '@media (prefers-color-scheme: dark) { .pay-email-input { box-shadow: inset 0 0 0 1.5px rgb(251 191 36 / .50); } .pay-email-input::placeholder { color: #A2ACBC; } .pay-email-box.is-invalid .pay-email-input { box-shadow: inset 0 0 0 2px #FF7B7B; } }',
+      '.pay-email-help { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: #475569; line-height: 1.45; word-break: keep-all; }',
+      '@media (prefers-color-scheme: dark) { .pay-email-help { color: #A2ACBC; } }',
+      '.pay-email-err { margin: 6px 0 0; font-size: 13.5px; font-weight: 800; color: #B42318; line-height: 1.4; word-break: keep-all; }',
+      '@media (prefers-color-scheme: dark) { .pay-email-err { color: #FF7B7B; } }',
+      '.pay-email-status { margin: 6px 0 0; font-size: 13.5px; font-weight: 800; color: #0B6B47; line-height: 1.4; word-break: keep-all; }',
+      '@media (prefers-color-scheme: dark) { .pay-email-status { color: #6EE7B7; } }',
+      '.pay-email-mail { margin: 8px 0 0; font-size: 12.5px; font-weight: 700; color: #475569; line-height: 1.45; word-break: keep-all; }',
+      '@media (prefers-color-scheme: dark) { .pay-email-mail { color: #A2ACBC; } }',
+      '.pay-email-mail a { color: var(--key-strong); font-weight: 800; text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }',
+      '@media (prefers-color-scheme: dark) { .pay-email-mail a { color: #8AB4FF; } }',
       '.pay-steps { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 5px; }',
       '.pay-step { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.4; word-break: keep-all; }',
       '.pay-step-n { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #1B64DA; color: #FFFFFF; font-size: 11.5px; font-weight: 800; line-height: 1; }',
@@ -2531,6 +2554,111 @@
     done(legacyCopyText(text));
   }
 
+  // ------------------------------------------------------------ 이메일 없는 카카오 가입자: 결제 이메일 입력 → 자동 복사 + 관리자 확인함 연결 요청
+  function isValidPayEmail(v) {
+    var s = trim(v);
+    // 로컬@도메인 — 점으로 이어진 도메인 라벨, 마지막 라벨(TLD) 2자 이상, 공백·연속 점 불가
+    return /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[^\s@.]{2,}$/.test(s);
+  }
+
+  function setPayEmailError(show) {
+    var err = $('payEmailErr');
+    if (err) err.hidden = !show;
+    var box = $('payEmailBox');
+    if (box && box.classList) box.classList[show ? 'add' : 'remove']('is-invalid');
+    var inp = $('payEmailInput');
+    if (inp && inp.setAttribute) inp.setAttribute('aria-invalid', show ? 'true' : 'false');
+  }
+
+  function setPayEmailStatus(text) {
+    var st = $('payEmailStatus');
+    if (!st) return;
+    st.textContent = text || '';
+    st.hidden = !text;
+  }
+
+  function paySelectedPeriodText() {
+    for (var i = 0; i < PAY_TIERS_INFO.length; i++) {
+      if (PAY_TIERS_INFO[i].key === paySelectedTier) {
+        return String(PAY_TIERS_INFO[i].term || '').replace(/\s*\(추천\)\s*$/, '');
+      }
+    }
+    return '';
+  }
+
+  function submitPayEmailLink(entered) {
+    // sentEmail 체크 — 이미 전달했거나 전송 중인 같은 이메일은 다시 보내지 않는다.
+    if (payEmailSentFor === entered || payEmailSendingFor === entered) {
+      return Promise.resolve({ data: { ok: true, deduped: true }, error: null });
+    }
+    if (!app.client || typeof app.client.rpc !== 'function') {
+      return Promise.resolve({ data: null, error: { message: 'no_client' } });
+    }
+    payEmailSendingFor = entered;
+    var name = displayNameOf();
+    var periodText = paySelectedPeriodText();
+    var message = PAY_EMAIL_REQUEST_TAG + name + ' / ' + entered + ' / ' + periodText;
+    return Promise.resolve().then(function () {
+      return app.client.rpc('submit_feedback', { p_category: '기타', p_message: message });
+    }).then(function (res) {
+      if (payEmailSendingFor === entered) payEmailSendingFor = '';
+      var data = res && res.data;
+      if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { data = null; } }
+      if (Array.isArray(data) && data.length === 1) data = data[0];
+      if (res && !res.error && data && data.ok) payEmailSentFor = entered;
+      return res;
+    }, function (err) {
+      if (payEmailSendingFor === entered) payEmailSendingFor = '';
+      throw err;
+    });
+  }
+
+  function handleMissingEmailPayClick(ev) {
+    var inp = $('payEmailInput');
+    var entered = trim(inp ? inp.value : '');
+    if (!isValidPayEmail(entered)) {
+      // 외부 결제창으로 잘못 이동하지 않도록 막고 인라인 오류 + 입력칸 포커스
+      if (ev && ev.preventDefault) ev.preventDefault();
+      setPayEmailError(true);
+      setPayEmailStatus('');
+      if (inp) { try { inp.focus(); } catch (e) {} }
+      return;
+    }
+    payEmailDraft = entered;
+    setPayEmailError(false);
+    setPayEmailStatus('');
+    var copyState = 'pending';
+    var reqState = 'pending';
+    var finish = function () {
+      if (copyState === 'pending' || reqState === 'pending') return;
+      var copied = copyState === 'ok';
+      var msg;
+      if (reqState === 'sent') msg = copied ? PAY_EMAIL_SENT_TOAST : PAY_EMAIL_SENT_COPY_FAIL_TOAST;
+      else if (reqState === 'rate') msg = copied ? PAY_EMAIL_RATE_TOAST : PAY_EMAIL_RATE_COPY_FAIL_TOAST;
+      else msg = copied ? PAY_EMAIL_FAIL_TOAST : PAY_EMAIL_FAIL_COPY_FAIL_TOAST;
+      setPayEmailStatus(msg);
+      showPayToast(msg);
+    };
+    copyPayEmail(entered, function (ok) {
+      copyState = ok ? 'ok' : 'fail';
+      finish();
+    });
+    submitPayEmailLink(entered).then(function (res) {
+      var data = res && res.data;
+      if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e2) { data = null; } }
+      if (Array.isArray(data) && data.length === 1) data = data[0];
+      if (res && res.error) reqState = 'fail';
+      else if (data && data.ok) reqState = 'sent';
+      else if (data && data.reason === 'rate_limited') reqState = 'rate';
+      else reqState = 'fail';
+      finish();
+    }).catch(function () {
+      reqState = 'fail';
+      finish();
+    });
+    // ★ preventDefault 를 부르지 않는다 — <a target="_blank"> 기본 이동으로 그로블 결제 페이지가 새 창에 열린다.
+  }
+
   function setPayCopyBtnDone(ok) {
     var b = $('payCopyBtn');
     if (!b || !ok) return;
@@ -2556,16 +2684,17 @@
     });
   }
 
-  function onPayCtaClick() {
-    // ★ preventDefault 를 절대 부르지 않는다 — 복사 실패·차단과 무관하게 <a target="_blank"> 기본 이동으로 그로블 결제 페이지가 열린다.
+  function onPayCtaClick(ev) {
+    // 이메일이 있는 가입자는 기존 그대로 — preventDefault 없이 <a target="_blank"> 기본 이동으로 그로블 결제 페이지가 열리고 가입 이메일을 복사한다.
     var email = userEmailOf();
-    if (!email) {
-      showPayToast(PAY_MISSING_TOAST);
+    if (email) {
+      copyPayEmail(email, function (ok) {
+        showPayToast(ok ? PAY_CTA_COPY_TOAST : PAY_COPY_FAIL_TOAST);
+      });
       return;
     }
-    copyPayEmail(email, function (ok) {
-      showPayToast(ok ? PAY_CTA_COPY_TOAST : PAY_COPY_FAIL_TOAST);
-    });
+    // 이메일이 없는 카카오 가입자 — 입력한 결제 이메일 검증·자동 복사·submit_feedback 연결 요청
+    handleMissingEmailPayClick(ev);
   }
 
   function payStep(num, parts) {
@@ -2637,11 +2766,11 @@
     scroll.appendChild(tiers);
     scroll.appendChild(mk('p', 'pay-tier-note', PAY_MODAL_NOTE));
 
-    // 내 가입 이메일 확인 & 원탭 복사 박스
+    // 내 가입 이메일 확인 & 원탭 복사 박스 (이메일 없는 카카오 가입자는 결제 이메일 입력칸)
     var emailBox = mk('div', 'pay-email-box' + (email ? '' : ' is-missing'));
     emailBox.id = 'payEmailBox';
-    emailBox.appendChild(mk('div', 'pay-email-k', email ? '내 가입 이메일 — 결제창에 그대로 붙여넣기' : PAY_EMAIL_MISSING_K));
     if (email) {
+      emailBox.appendChild(mk('div', 'pay-email-k', '내 가입 이메일 — 결제창에 그대로 붙여넣기'));
       var eRow = mk('div', 'pay-email-row');
       var addr = mk('span', 'pay-email-addr', email);
       addr.id = 'payEmailAddr';
@@ -2651,20 +2780,50 @@
       eRow.appendChild(copyBtn);
       emailBox.appendChild(eRow);
     } else {
-      var miss = mk('p', 'pay-email-missing', PAY_EMAIL_MISSING_TEXT);
-      miss.id = 'payEmailMissing';
-      emailBox.appendChild(miss);
-      var missSub = mk('p', 'pay-email-missing-sub');
-      missSub.id = 'payEmailMissingSub';
-      missSub.appendChild(doc.createTextNode(PAY_EMAIL_MISSING_SUB_PRE));
-      var missMail = mk('a', null, PAY_TRANSFER_EMAIL);
+      var emailLabel = mk('label', 'pay-email-k pay-email-label', PAY_EMAIL_INPUT_LABEL);
+      emailLabel.id = 'payEmailLabel';
+      emailLabel.setAttribute('for', 'payEmailInput');
+      emailBox.appendChild(emailLabel);
+      var emailInput = mk('input', 'pay-email-input');
+      emailInput.id = 'payEmailInput';
+      emailInput.type = 'email';
+      emailInput.setAttribute('inputmode', 'email');
+      emailInput.setAttribute('autocomplete', 'email');
+      emailInput.setAttribute('placeholder', PAY_EMAIL_INPUT_PLACEHOLDER);
+      emailInput.setAttribute('aria-describedby', 'payEmailHelp payEmailErr');
+      emailInput.maxLength = 254;
+      emailInput.value = payEmailDraft || '';
+      emailInput.addEventListener('input', function () {
+        payEmailDraft = emailInput.value || '';
+        setPayEmailError(false);
+        setPayEmailStatus('');
+      });
+      emailBox.appendChild(emailInput);
+      var emailHelp = mk('p', 'pay-email-help', PAY_EMAIL_INPUT_HELP);
+      emailHelp.id = 'payEmailHelp';
+      emailBox.appendChild(emailHelp);
+      var emailErr = mk('p', 'pay-email-err', PAY_EMAIL_INPUT_ERR);
+      emailErr.id = 'payEmailErr';
+      emailErr.setAttribute('role', 'alert');
+      emailErr.hidden = true;
+      emailBox.appendChild(emailErr);
+      var emailStatus = mk('p', 'pay-email-status', '');
+      emailStatus.id = 'payEmailStatus';
+      emailStatus.setAttribute('role', 'status');
+      emailStatus.setAttribute('aria-live', 'polite');
+      emailStatus.hidden = true;
+      emailBox.appendChild(emailStatus);
+      var mailLine = mk('p', 'pay-email-mail');
+      mailLine.id = 'payEmailContact';
+      mailLine.appendChild(doc.createTextNode('또는 '));
+      var missMail = mk('a', null, PAY_EMAIL_MAIL_LINK);
       missMail.id = 'payEmailMissingMail';
       missMail.href = missingPayMailto();
       missMail.setAttribute('data-action', 'pay-missing-mail');
       missMail.setAttribute('aria-label', PAY_TRANSFER_EMAIL + '으로 연장 요청 메일 보내기 (가입 이름·결제 이메일 자동 입력)');
-      missSub.appendChild(missMail);
-      missSub.appendChild(doc.createTextNode(PAY_EMAIL_MISSING_SUB_POST));
-      emailBox.appendChild(missSub);
+      mailLine.appendChild(missMail);
+      mailLine.appendChild(doc.createTextNode('해 주세요.'));
+      emailBox.appendChild(mailLine);
     }
     scroll.appendChild(emailBox);
 
@@ -2675,7 +2834,7 @@
     if (email) {
       steps.appendChild(payStep('3.', ['복사된 가입 이메일 ', { tag: 'b', text: '붙여넣고' }, ' 결제 완료 → ', { tag: 'b', cls: 'pay-step-em', text: '자동 연장!' }]));
     } else {
-      steps.appendChild(payStep('3.', ['결제창에 받으실 이메일을 입력해 결제 → ', { tag: 'b', text: '가입 이름·결제 이메일' }, '을 ', PAY_TRANSFER_EMAIL, '으로 보내면 ', { tag: 'b', cls: 'pay-step-em', text: '바로 연장!' }]));
+      steps.appendChild(payStep('3.', ['결제창에 ', { tag: 'b', text: '같은 이메일' }, '을 붙여넣고 결제 → ', { tag: 'b', text: '연결 요청 전달' }, '돼서 ', { tag: 'b', cls: 'pay-step-em', text: '바로 연장!' }]));
     }
     scroll.appendChild(steps);
     sheet.appendChild(scroll);
@@ -2789,7 +2948,7 @@
 
   // ------------------------------------------------------------ 7. 인증 흐름
   var EMAIL_MISSING_LABEL = '카카오 로그인 (이메일 미제공)';
-  var EMAIL_MISSING_PAY_HINT = '결제 후 sehan254@naver.com으로 가입 이름·결제 이메일을 알려 주세요';
+  var EMAIL_MISSING_PAY_HINT = '결제 버튼 누르시고 결제하실 이메일만 적으면 바로 연결해 드려요';
 
   function userEmailOf() {
     return trim((app.profile && app.profile.email) || (app.user && app.user.email) || '');
