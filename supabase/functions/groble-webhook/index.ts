@@ -23,9 +23,12 @@
 //      · content.paymentType === 'ONE_TIME' 인 경우에만 처리(아니면 ignored)
 //      · 대상 이메일: questionAnswers 중 질문에 "이메일"이 포함된 답 → 형식 검증 → 없으면 buyer.email
 //      · 소문자·trim 정규화 후 public.profiles 조회
+//          - ① lower(profiles.email) = email → ② 없으면 lower(profiles.payment_email) = email
+//            (이메일 없는 카카오 가입자가 결제 모달에서 연결한 결제 이메일 — payment_events.note 에 matched_by_payment_email 기록)
 //          - 기존 회원(role='user', expires_at 유한) : expires_at = max(now, expires_at) + N일, status='active', payment_events.granted_days=N
 //          - 관리자(role='admin')/평생 무료(expires_at IS NULL) : 절대 건드리지 않고 ignored 로 기록 후 200
-//          - 미가입 이메일 : public.pending_license_grants 에 days=N 으로 적재(가입 시 handle_new_user 가 days 일수 즉시 지급)
+//          - 미가입 이메일 : public.pending_license_grants 에 days=N 으로 적재
+//            (나중에 사용자가 결제 모달에서 payment_email 을 연결하면 set_my_payment_email() 이 즉시 자동 연장)
 //   4) payment.refunded
 //      · merchantUid 로 이전 payment.completed 이벤트를 찾아 그 이벤트의 granted_days(실제 지급 일수)를 읽어 정확히 같은 일수만 차감
 //        (granted_days 가 없는 과거 기록·예약은 pending_license_grants.days → 그래도 없으면 365일 폴백)
@@ -438,16 +441,27 @@ function pickTargetEmail(object: JsonObject): string | null {
   return normalizeEmail(buyer.email);
 }
 
-async function findProfileByEmail(email: string): Promise<JsonObject | null> {
+type ProfileMatch = { profile: JsonObject; matchedBy: "email" | "payment_email" };
+
+async function findProfileByEmail(email: string): Promise<ProfileMatch | null> {
   // 대소문자 차이를 흡수하기 위해 ilike 로 넓게 조회한 뒤 JS 에서 정확히 비교한다.
   // (이메일의 '_' 가 ilike 와일드카드로 동작할 수 있어 정확 일치 행을 우선 선택)
   const rows = await restSelect(
     "profiles",
-    `select=id,email,role,status,expires_at,admin_note&email=ilike.${encodeURIComponent(email)}&limit=20`,
+    `select=id,email,payment_email,role,status,expires_at,admin_note&email=ilike.${encodeURIComponent(email)}&limit=20`,
   );
   const exact = rows.filter((r) => normalizeEmail(r.email) === email);
   const pool = exact.length > 0 ? exact : rows;
-  return pool.length > 0 ? pool[0] : null;
+  if (pool.length > 0) return { profile: pool[0], matchedBy: "email" };
+
+  // ② 이메일이 없는 카카오 가입자가 결제 모달에서 연결한 결제 이메일(payment_email)로 찾는다.
+  const payRows = await restSelect(
+    "profiles",
+    `select=id,email,payment_email,role,status,expires_at,admin_note&payment_email=eq.${encodeURIComponent(email)}&limit=20`,
+  );
+  const payExact = payRows.filter((r) => normalizeEmail(r.payment_email) === email);
+  if (payExact.length > 0) return { profile: payExact[0], matchedBy: "payment_email" };
+  return null;
 }
 
 function isAdminOrLifetime(profile: JsonObject): boolean {
@@ -652,16 +666,19 @@ Deno.serve(async (req: Request): Promise<Response> => {
         );
       }
 
-      const profile = await findProfileByEmail(targetEmail);
+      const match = await findProfileByEmail(targetEmail);
 
-      if (profile) {
+      if (match) {
+        const profile = match.profile;
+        const matchedBy = match.matchedBy;
+        const matchTag = matchedBy === "payment_email" ? "matched_by_payment_email" : "matched_by_email";
         if (isAdminOrLifetime(profile)) {
           // 관리자·평생 무료 계정은 절대 건드리지 않는다.
           return await finish(
             "ignored",
-            `관리자/평생 무료 계정(${String(profile.email ?? targetEmail)}) — 자동 연장 건너뜀 (수동 확인)`,
+            `관리자/평생 무료 계정(${String(profile.email || profile.payment_email || targetEmail)}) — 자동 연장 건너뜀 (수동 확인, ${matchTag})`,
             { granted_days: null },
-            { ignored: true, reason: "admin_or_lifetime_account", email: targetEmail },
+            { ignored: true, reason: "admin_or_lifetime_account", email: targetEmail, matchedBy },
           );
         }
 
@@ -671,7 +688,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
           ? currentExpires
           : now;
         const newExpires = addDays(base, licenseDays);
-        const adminNote = `그로블 자동 연장 (${merchantUid}, ${licenseDays}일)`;
+        const adminNote = matchedBy === "payment_email"
+          ? `그로블 자동 연장 (${merchantUid}, ${licenseDays}일 · 결제 이메일 연결)`
+          : `그로블 자동 연장 (${merchantUid}, ${licenseDays}일)`;
 
         await restUpdate("profiles", `id=eq.${encodeURIComponent(String(profile.id))}`, {
           expires_at: newExpires.toISOString(),
@@ -686,12 +705,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
           amount,
           granted_days: licenseDays,
           status: "applied",
-          note: `+${licenseDays}일 연장 [${resolved.source}${nameDays !== null && nameDays !== licenseDays ? `, 옵션명 ${nameDays}일` : ""}]: ${profile.expires_at ?? "(만료)"} → ${newExpires.toISOString()} (${targetEmail})`,
+          note: `+${licenseDays}일 연장 [${resolved.source}${nameDays !== null && nameDays !== licenseDays ? `, 옵션명 ${nameDays}일` : ""}]: ${profile.expires_at ?? "(만료)"} → ${newExpires.toISOString()} (${targetEmail} · ${matchTag})`,
         });
         return jsonResponse(200, {
           ok: true,
           applied: true,
           email: targetEmail,
+          matchedBy,
           days: licenseDays,
           previousExpiresAt: profile.expires_at ?? null,
           expiresAt: newExpires.toISOString(),
@@ -826,8 +846,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       }
 
       // 5-2) 이미 지급된 회원 → expires_at 에서 원 결제 지급 일수만큼 차감 (status='suspended' 로 바꾸지 않는다)
-      const profile = await findProfileByEmail(targetEmail);
-      if (!profile) {
+      const refundMatch = await findProfileByEmail(targetEmail);
+      if (!refundMatch) {
         return await finishRefund(
           "ignored",
           `환불 대상 계정(${targetEmail}) 없음 — 차감할 프로필 없음, 수동 확인 필요`,
@@ -835,10 +855,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
           { ignored: true, reason: "profile_not_found" },
         );
       }
+      const profile = refundMatch.profile;
       if (isAdminOrLifetime(profile)) {
         return await finishRefund(
           "ignored",
-          `관리자/평생 무료 계정(${String(profile.email ?? targetEmail)}) — 환불 차감 건너뜀 (수동 확인)`,
+          `관리자/평생 무료 계정(${String(profile.email || profile.payment_email || targetEmail)}) — 환불 차감 건너뜀 (수동 확인)`,
           targetEmail,
           { ignored: true, reason: "admin_or_lifetime_account" },
         );

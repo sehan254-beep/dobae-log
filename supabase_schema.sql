@@ -30,6 +30,7 @@ create extension if not exists pgcrypto;
 create table if not exists public.profiles (
   id            uuid primary key references auth.users(id) on delete cascade,
   email         text not null default '',
+  payment_email text,                          -- 이메일 없는 카카오 가입자가 연결한 결제 이메일(소문자 정규화, 2027-01-02)
   display_name  text not null default '',
   phone         text not null default '',
   role          text not null default 'user'    check (role in ('user', 'admin')),
@@ -45,9 +46,36 @@ create table if not exists public.profiles (
 
 -- 이미 만들어진 DB에도 친구 초대 컬럼을 추가한다(기존 데이터 보존).
 alter table public.profiles
+  add column if not exists payment_email text,
   add column if not exists referral_code  text,
   add column if not exists referred_by    uuid references public.profiles(id) on delete set null,
   add column if not exists referral_count integer not null default 0;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+     where conname = 'profiles_payment_email_norm'
+       and conrelid = 'public.profiles'::regclass
+  ) then
+    alter table public.profiles
+      add constraint profiles_payment_email_norm
+      check (
+        payment_email is null
+        or (
+          char_length(payment_email) between 3 and 254
+          and payment_email = lower(btrim(payment_email))
+          and payment_email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'
+        )
+      );
+  end if;
+end $$;
+
+comment on column public.profiles.payment_email is '이메일이 없는 카카오 가입자가 결제 모달에서 연결한 결제 이메일(소문자·trim 정규화). RPC set_my_payment_email() 로만 저장되며, 그로블 웹훅은 profiles.email 이 일치하지 않을 때 이 값으로 회원을 찾아 자동 연장한다.';
+
+create unique index if not exists profiles_payment_email_uidx
+  on public.profiles (payment_email)
+  where payment_email is not null;
 
 comment on column public.profiles.referral_code is '내 친구 초대 코드(대문자 영숫자 8자, 0/O/1/I 제외). 기존 회원·신규 가입 모두 자동 발급되며 UNIQUE 다.';
 comment on column public.profiles.referred_by is '나를 초대한 사람의 profiles.id. 한 번만 기록되며(중복 보상 차단), 초대한 사람이 탈퇴하면 NULL 이 된다.';
@@ -140,10 +168,16 @@ create table if not exists public.pending_license_grants (
   email        text not null,
   days         integer not null default 365,
   applied_at   timestamptz,
+  applied_user_id uuid references auth.users(id) on delete set null,
   revoked_at   timestamptz,
   note         text,
   created_at   timestamptz not null default now()
 );
+
+alter table public.pending_license_grants
+  add column if not exists applied_user_id uuid references auth.users(id) on delete set null;
+
+comment on column public.pending_license_grants.applied_user_id is '이 예약을 지급받은 회원(auth.users.id). 가입 트리거 지급은 null, set_my_payment_email() 자동 지급은 해당 회원 id.';
 
 comment on table  public.pending_license_grants is '그로블 사전 결제 예약. 결제 후 아직 가입하지 않은 이메일도 가입 시 예약 일수(days: 90/180/365) 이용권을 자동 지급받는다(service_role 전용).';
 comment on column public.pending_license_grants.applied_at is '회원가입 트리거(handle_new_user)가 지급을 완료한 시각. null 이면 미지급.';
@@ -776,6 +810,152 @@ revoke all on function public.submit_feedback(text, text) from public;
 revoke all on function public.submit_feedback(text, text) from anon;
 grant execute on function public.submit_feedback(text, text) to authenticated, service_role;
 
+-- 2-8) RPC set_my_payment_email(p_email text) — 이메일 없는 카카오 가입자 결제 이메일 연결 + 즉시 자동 연장
+--      · auth.uid() 본인만, profiles.email 이 이미 있으면 already_has_email
+--      · lower(trim) 정규화 + 형식 검증, 다른 회원의 email·payment_email 과 겹치면 already_taken
+--      · 저장 후 같은 이메일의 미적용 pending_license_grants 를 즉시 가산하고 applied_user_id 기록
+--      · 반환 { ok:true, payment_email, applied_count, expires_at } / { ok:false, reason }
+create or replace function public.set_my_payment_email(p_email text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid       uuid := auth.uid();
+  v_email     text := lower(btrim(coalesce(p_email, '')));
+  v_me        record;
+  v_conflict  boolean := false;
+  v_days      integer := 0;
+  v_merchants text := '';
+  v_count     integer := 0;
+  v_now       timestamptz := now();
+  v_base      timestamptz;
+  v_new_exp   timestamptz;
+begin
+  if v_uid is null then
+    raise exception 'not_authenticated' using errcode = '28000';
+  end if;
+
+  if v_email = ''
+     or char_length(v_email) > 254
+     or v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
+    return jsonb_build_object('ok', false, 'reason', 'invalid_email');
+  end if;
+
+  select p.id, p.email, p.payment_email, p.role, p.status, p.expires_at
+    into v_me
+    from public.profiles p
+   where p.id = v_uid
+   for update;
+
+  if not found then
+    raise exception 'profile_not_found' using errcode = 'P0002';
+  end if;
+
+  if btrim(coalesce(v_me.email, '')) <> '' then
+    return jsonb_build_object('ok', false, 'reason', 'already_has_email');
+  end if;
+
+  select exists (
+    select 1
+      from public.profiles p
+     where p.id <> v_uid
+       and (
+         lower(btrim(coalesce(p.email, ''))) = v_email
+         or lower(btrim(coalesce(p.payment_email, ''))) = v_email
+       )
+  ) into v_conflict;
+
+  if v_conflict then
+    return jsonb_build_object('ok', false, 'reason', 'already_taken');
+  end if;
+
+  begin
+    update public.profiles
+       set payment_email = v_email
+     where id = v_uid;
+  exception when unique_violation then
+    return jsonb_build_object('ok', false, 'reason', 'already_taken');
+  end;
+
+  if v_me.role = 'admin' or v_me.expires_at is null then
+    return jsonb_build_object(
+      'ok', true,
+      'payment_email', v_email,
+      'applied_count', 0,
+      'expires_at', v_me.expires_at
+    );
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('set_payment_email:' || v_uid::text));
+
+  perform 1
+    from public.pending_license_grants g
+   where lower(btrim(g.email)) = v_email
+     and g.applied_at is null
+     and g.revoked_at is null
+   for update;
+
+  select coalesce(sum(g.days), 0),
+         coalesce(string_agg(g.merchant_uid, ', ' order by g.created_at), ''),
+         count(*)
+    into v_days, v_merchants, v_count
+    from public.pending_license_grants g
+   where lower(btrim(g.email)) = v_email
+     and g.applied_at is null
+     and g.revoked_at is null;
+
+  if v_count > 0 and v_days > 0 then
+    v_base := greatest(v_now, v_me.expires_at);
+    v_new_exp := v_base + make_interval(days => v_days);
+
+    update public.profiles
+       set expires_at = v_new_exp,
+           status = 'active',
+           admin_note = '카카오 결제 이메일 연결 자동 연장 (' || v_merchants || ', ' || v_days || '일)'
+     where id = v_uid;
+
+    update public.pending_license_grants g
+       set applied_at = v_now,
+           applied_user_id = v_uid,
+           note = case
+                    when coalesce(g.note, '') = '' then '카카오 결제 이메일 연결 시 자동 지급'
+                    else g.note || ' / 카카오 결제 이메일 연결 시 자동 지급'
+                  end
+     where lower(btrim(g.email)) = v_email
+       and g.applied_at is null
+       and g.revoked_at is null;
+
+    update public.payment_events e
+       set status = 'applied',
+           note = coalesce(e.note, '') || ' / 카카오 결제 이메일 연결(set_my_payment_email) 즉시 적용'
+     where e.event_type = 'payment.completed'
+       and e.status = 'queued_signup'
+       and lower(btrim(coalesce(e.target_email, ''))) = v_email;
+
+    return jsonb_build_object(
+      'ok', true,
+      'payment_email', v_email,
+      'applied_count', v_count,
+      'applied_days', v_days,
+      'expires_at', v_new_exp
+    );
+  end if;
+
+  return jsonb_build_object(
+    'ok', true,
+    'payment_email', v_email,
+    'applied_count', 0,
+    'expires_at', v_me.expires_at
+  );
+end;
+$$;
+
+revoke all on function public.set_my_payment_email(text) from public;
+revoke all on function public.set_my_payment_email(text) from anon;
+grant execute on function public.set_my_payment_email(text) to authenticated, service_role;
+
 -- ----------------------------------------------------------------------------
 -- 3) 트리거 함수
 -- ----------------------------------------------------------------------------
@@ -893,12 +1073,13 @@ begin
      or new.expires_at     is distinct from old.expires_at
      or new.admin_note     is distinct from old.admin_note
      or new.email          is distinct from old.email
+     or new.payment_email  is distinct from old.payment_email
      or new.id             is distinct from old.id
      or new.created_at     is distinct from old.created_at
      or new.referral_code  is distinct from old.referral_code
      or new.referred_by    is distinct from old.referred_by
      or new.referral_count is distinct from old.referral_count then
-    raise exception '보호된 프로필 항목(role, status, expires_at, admin_note, email, referral_code, referred_by, referral_count)은 관리자만 변경할 수 있습니다.'
+    raise exception '보호된 프로필 항목(role, status, expires_at, admin_note, email, payment_email, referral_code, referred_by, referral_count)은 관리자만 변경할 수 있습니다.'
       using errcode = '42501';
   end if;
 
